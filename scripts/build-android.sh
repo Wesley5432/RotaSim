@@ -77,12 +77,17 @@ if [ ! -f "$key" ] && [ -n "${ANDROID_KEYSTORE_B64:-}" ]; then
 fi
 if [ ! -f "$key" ]; then
     "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storepass android -keypass android \
-        -alias openomsi -keyalg RSA -keysize 2048 -validity 10000 \
-        -dname "CN=openOMSI, O=openOMSI, C=DE" >/dev/null 2>&1
+        -alias rotasim -keyalg RSA -keysize 2048 -validity 10000 \
+        -dname "CN=RotaSim, O=RotaSim, C=BR" >/dev/null 2>&1
+fi
+# (the key is `rotasim`; a keystore made before the rename holds it as `openomsi`)
+alias=rotasim
+if ! "$JAVA_HOME/bin/keytool" -list -keystore "$key" -storepass android -alias rotasim >/dev/null 2>&1; then
+    alias=openomsi
 fi
 apk="dist/android/RotaSim-$version.apk"
 "$BUILD_TOOLS/apksigner" sign --ks "$key" --ks-pass pass:android --key-pass pass:android \
-    --ks-key-alias rotasim --out "$apk" "$build/aligned.apk"
+    --ks-key-alias "$alias" --out "$apk" "$build/aligned.apk"
 rm -f "$apk.idsig"
 printf '\nRotaSim %s for Android: %s (%s)\n' "$version" "$PWD/$apk" "$(du -h "$apk" | cut -f1)"
 if [ "${1:-}" = install ]; then

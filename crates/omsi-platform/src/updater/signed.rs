@@ -272,9 +272,9 @@ mod tests {
 
     /// A manifest signed by `openssl pkeyutl -sign -rawin` (what release.yml runs) with a
     /// throwaway key: ring reads OpenSSL's Ed25519 signatures as they are.
-    const OPENSSL_KEY: &str = "25974b5206caf23ab10679924bc14ea674b132c6f8737c877f281547baea30a9";
+    const OPENSSL_KEY: &str = "48de098116c1442f55e2adf2b88a0074bd3612c6a8f938696edb25275034b71f";
     const OPENSSL_JSON: &str = r#"{"format":1,"version":"0.9.2","assets":{"RotaSim-0.9.2-linux-x64.zip":{"size":3,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}}}"#;
-    const OPENSSL_SIG: &str = "85000bc34cc226997ba37efdbbda696da1a9ee5c130d4d8ed104ff9bc7156d5e3e14a7bf729f229e916e8303011340d9227001e218326338757e4c746a95d908";
+    const OPENSSL_SIG: &str = "584c1cc63dc29cc0bd2fa383ad83ab57f20e77d8221a44900159654ce0a4ffca910040d87b83978c91339517fa330899bcebf48cf4c88373698aaf42fb479d09";
 
     fn key() -> Vec<Vec<u8>> {
         vec![hex_bytes(OPENSSL_KEY).unwrap()]

@@ -482,7 +482,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
-      # the signing key (base64 of a keystore, alias openomsi, password android); without
+      # the signing key (base64 of a keystore, alias rotasim or openomsi, password android); without
       # it every build is signed with a new key and does not install over the last one
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
       # a pull request's APK is an app of its own beside the release (scripts/build-android.sh)

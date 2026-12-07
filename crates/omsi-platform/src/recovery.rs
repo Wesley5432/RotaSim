@@ -386,7 +386,7 @@ mod tests {
         let d = temp("asides");
         for f in [
             "rotasim.old-update",
-            "openomsi.2.old-update",
+            "rotasim.2.old-update",
             "LICENSE.old-update",
             "README.md",
         ] {
@@ -397,7 +397,7 @@ mod tests {
         assert_eq!(a.len(), 2);
         assert_eq!(a[0].0, "LICENSE");
         assert_eq!(a[1].0, "rotasim");
-        assert!(a[1].1.ends_with("openomsi.2.old-update"));
+        assert!(a[1].1.ends_with("rotasim.2.old-update"));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -414,7 +414,7 @@ mod tests {
         std::fs::write(d.join("new-lib.dll"), "new lib").unwrap();
         std::fs::write(d.join("rotasim.old-update"), "old").unwrap();
         std::fs::write(d.join("gone.txt.old-update"), "a file the update took away").unwrap();
-        std::fs::write(d.join(updater::MANIFEST), "openomsi\nnew-lib.dll\n").unwrap();
+        std::fs::write(d.join(updater::MANIFEST), "rotasim\nnew-lib.dll\n").unwrap();
         std::fs::write(d.join(PREVIOUS), "0.2.29").unwrap();
         std::fs::write(d.join("Mods-of-the-player.txt"), "mine").unwrap();
         assert_eq!(previous_version(&place).as_deref(), Some("0.2.29"));
@@ -427,7 +427,7 @@ mod tests {
         );
         assert!(!d.join("new-lib.dll").exists());
         assert!(d.join("new-lib.dll.bad-update").exists());
-        assert!(d.join("openomsi.bad-update").exists());
+        assert!(d.join("rotasim.bad-update").exists());
         assert!(!d.join(PREVIOUS).exists());
         assert_eq!(
             std::fs::read_to_string(d.join("Mods-of-the-player.txt")).unwrap(),
@@ -446,7 +446,7 @@ mod tests {
         let d = temp("roundtrip");
         std::fs::write(d.join("rotasim"), "old game").unwrap();
         std::fs::write(d.join("retired.dll"), "old lib").unwrap();
-        std::fs::write(d.join(updater::MANIFEST), "openomsi\nretired.dll\n").unwrap();
+        std::fs::write(d.join(updater::MANIFEST), "rotasim\nretired.dll\n").unwrap();
         std::fs::create_dir_all(d.join("Vehicles")).unwrap();
         std::fs::write(d.join("Vehicles/bus.bus"), "mod").unwrap();
         let zip_path = d.join("new.zip");
@@ -486,7 +486,7 @@ mod tests {
         assert!(!d.join("added.dll").exists());
         assert_eq!(
             std::fs::read_to_string(d.join(updater::MANIFEST)).unwrap(),
-            "openomsi\nretired.dll\n"
+            "rotasim\nretired.dll\n"
         );
         assert_eq!(
             std::fs::read_to_string(d.join("Vehicles/bus.bus")).unwrap(),
