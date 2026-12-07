@@ -6,9 +6,9 @@
 
 Releases are started by hand from `main` as the beta `MAJOR.MINOR.PATCH`, and tested betas are
 promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the downloads are on the
-[Releases](https://github.com/openOMSI-org/openOMSI/releases) page.
+[Releases](https://github.com/Wesley5432/RotaSim/releases) page.
 
-## RotaSim 0.1.1 (fork, not released yet)
+## 0.1.1 (RotaSim, 2026-12-07)
 
 ### Wheelchair passengers and the bus's own lift
 
@@ -32,7 +32,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the graphics API its library is for, frame generation stays off, and its `ReShade.ini` is
   told of RotaSim's reversed depth for its depth effects.
 
-## RotaSim 0.1.0 (fork)
+### Languages, sound and fixes
+
+- RotaSim's new texts (wheelchair passengers and the lift, the Home page, the loading screen
+  and the Photorealistic preset) are translated into all 29 languages.
+- Sound runs on symphonia 0.6 and cpal 0.18 (on Android straight on AAudio); voice chat's
+  microphone too.
+- serde_json 1.0.157, for RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+- RotaSim's releases are signed with RotaSim's own update key.
+
+## 0.1.0 (RotaSim)
 
 RotaSim's first version: 0.1.0 (the `VERSION` file holds `0.1`; the patch number comes from
 the release tags).

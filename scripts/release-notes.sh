@@ -43,12 +43,12 @@ else
 fi
 printf '%s' "$changes" | grep -q '[^[:space:]]' || changes="Small changes and fixes."
 
-echo "**openOMSI $version**"
+echo "**RotaSim $version**"
 echo
 if [ -z "$since" ]; then
-  echo "> **Beta, for testing.** The launcher keeps players on the stable release; this build is for anyone who wants to try what comes next. Report what breaks in an issue, with the version. openOMSI needs an original OMSI 2 installation to run; it contains no game content."
+  echo "> **Beta, for testing.** The launcher keeps players on the stable release; this build is for anyone who wants to try what comes next. Report what breaks in an issue, with the version. RotaSim needs an original OMSI 2 installation to run; it contains no game content."
 else
-  echo "> **Early release, expect bugs.** openOMSI needs an original OMSI 2 installation to run; it contains no game content."
+  echo "> **Early release, expect bugs.** RotaSim needs an original OMSI 2 installation to run; it contains no game content."
   echo
   echo "Changes since $since:"
 fi
