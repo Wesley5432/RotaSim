@@ -629,6 +629,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "passenger_mass" => s.passenger_mass,
         "passenger_full_bus_reaction" => s.passenger_full_bus_reaction,
         "pax_short_rides_stand" => s.pax_short_rides_stand,
+        "pax_wheelchair_lift" => s.pax_wheelchair_lift,
         "navigator" => {
             if app.vr_active() {
                 app.vr_nav_profile().enabled
@@ -835,6 +836,7 @@ fn toggle_set_gameplay(
             }
             Some(("passenger_full_bus_reaction", bit))
         }
+        "pax_wheelchair_lift" => crate::humans::set_wheelchair_lift(app, on),
         "pax_short_rides_stand" => {
             app.settings.pax_short_rides_stand = on;
             if let Some(h) = app.session.humans.as_mut() {

@@ -826,6 +826,14 @@ impl App {
                     self.toggle_flashlight();
                     return true;
                 }
+                // RotaSim: the wheelchair lift of the bus (Alt+L), unless the bus binds it
+                _ if bound!("wheelchair_lift")
+                    && self.player.is_some()
+                    && !self.chord_bound(code, shift_now, ctrl, alt) =>
+                {
+                    crate::humans::lift_key(self);
+                    return true;
+                }
                 // OMSI's `view_toggle_informationdisplay` (Shift+Y: 21 / 2)
                 _ if bound!("info_bar") => {
                     self.set_info_bar(!self.menus.info_bar);

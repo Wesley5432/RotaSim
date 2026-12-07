@@ -68,6 +68,26 @@ RotaSim is an independent fork of openOMSI, based on openOMSI's main branch afte
 - Known limits: OMSI's people have no wheelchair model, so the chair itself is not drawn; the
   others of a LAN game see the host's people as the host draws them.
 
+### Wheelchair lift
+
+- **A wheelchair lift on the bus you drive** (new; Settings → Gameplay → Passengers,
+  *Wheelchair lift*, on by default; also in the game's menu). It lies under the floor at the
+  door on the kerb side nearest the middle of the bus. The driver works it with the new
+  *Wheelchair lift* shortcut (**Alt+L**, on the Controls page) or the wheelchair button of the
+  touch cab panel: one press folds it out (3 s) and down to the kerb (5 s), the next raises it
+  to the floor, the next stows it. It moves only with the bus stopped and that door open; the
+  screen says what it does and why it waits, and warns once if the bus moves off with it out.
+- Wheelchair passengers of the bus you drive use it: they wait on the kerb in front of it,
+  roll on once it is down, ride it up and roll in at the floor; getting off, they wait at the
+  door for it to come out, ride it down and roll off onto the pavement. The driver is told
+  which door and which key. Timetable (AI) buses keep the ramp that goes out by itself.
+- Drawn by the game: a steel platform with yellow side guards, a roll-stop and handrails
+  that rise as it comes out, following the section of the bus its door is in. A bus whose own
+  model or script names `RotaSim_Lift_Out` draws its own lift instead: the game hands it
+  `RotaSim_Lift_Out` (0 under the floor .. 1 out at the floor), `RotaSim_Lift_Low` (0 at the
+  floor .. 1 at the kerb) and `RotaSim_Lift_Goal` (0 stowed, 1 floor, 2 kerb), which also
+  drive a model's own animations of those variables.
+
 ## Unreleased
 
 ### Renderer integration

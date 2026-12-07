@@ -64,6 +64,8 @@ enum Btn {
     CloseMenu,
     /// On foot: down on the knees and up again (C).
     Kneel,
+    /// RotaSim: the wheelchair lift's next move (Alt+L).
+    Lift,
     Sit,
     /// The voice chat's talk keys, held: nearby, and the radio.
     VoiceNearby,
@@ -1121,6 +1123,7 @@ impl App {
                 self.vehicle_action("ticket_give", true);
                 self.vehicle_action("ticket_give", false);
             }
+            Btn::Lift => crate::humans::lift_key(self),
             Btn::Announce => self.tap_key(event_loop, KeyCode::KeyQ, false, down),
             Btn::VoiceNearby => self.input.touch.voice_held[0] = down,
             Btn::VoiceRadio => self.input.touch.voice_held[1] = down,

@@ -5265,11 +5265,11 @@ _version: 2
   en: "Beta"
 "Beta: every new version as soon as it is built, before it is tested. Back on Stable, the beta you have stays until a newer stable version comes out.":
   en: "Beta: every new version as soon as it is built, before it is tested. Back on Stable, the beta you have stays until a newer stable version comes out."
-"Welcome to openOMSI":
+"Welcome to RotaSim":
   en: "Welcome to RotaSim"
 "Drive the buses of OMSI 2 wherever you are: its maps, its buses and its lines, at your fingertips.":
   en: "Drive the buses of OMSI 2 wherever you are: its maps, its buses and its lines, at your fingertips."
-"openOMSI plays the content of your own copy of OMSI 2 (Steam or another copy): the game itself is not included.":
+"RotaSim plays the content of your own copy of OMSI 2 (Steam or another copy): the game itself is not included.":
   en: "RotaSim plays the content of your own copy of OMSI 2 (Steam or another copy): the game itself is not included."
 "Get started":
   en: "Get started"
@@ -5277,7 +5277,7 @@ _version: 2
   en: "I already have it: choose the folder"
 "Copy OMSI 2 onto this device":
   en: "Copy OMSI 2 onto this device"
-"openOMSI needs the whole OMSI 2 folder of your computer: the one with Omsi.exe, maps and Vehicles in it.":
+"RotaSim needs the whole OMSI 2 folder of your computer: the one with Omsi.exe, maps and Vehicles in it.":
   en: "RotaSim needs the whole OMSI 2 folder of your computer: the one with Omsi.exe, maps and Vehicles in it."
 "On Steam: right-click OMSI 2, then Manage, then Browse local files.":
   en: "On Steam: right-click OMSI 2, then Manage, then Browse local files."
@@ -5291,7 +5291,7 @@ _version: 2
   en: "Connect the iPhone or iPad to the Mac with a cable."
 "In the Finder, select it in the sidebar, then Files.":
   en: "In the Finder, select it in the sidebar, then Files."
-"Drag the OMSI 2 folder onto openOMSI.":
+"Drag the OMSI 2 folder onto RotaSim.":
   en: "Drag the OMSI 2 folder onto RotaSim."
 "From a Windows PC":
   en: "From a Windows PC"
@@ -5307,9 +5307,9 @@ _version: 2
   en: "Choose the folder on the drive."
 "Choose the folder":
   en: "Choose the folder"
-"Or copy it into openOMSI in the Files app: the drive is then no longer needed.":
+"Or copy it into RotaSim in the Files app: the drive is then no longer needed.":
   en: "Or copy it into RotaSim in the Files app: the drive is then no longer needed."
-"Open openOMSI in Files":
+"Open RotaSim in Files":
   en: "Open RotaSim in Files"
 "OMSI 2 is there but not complete yet: is the copy still running?":
   en: "OMSI 2 is there but not complete yet: is the copy still running?"
@@ -6895,7 +6895,7 @@ _version: 2
   en: "Tilt steering is switched in the game (the steering wheel button). A game controller (Xbox, PlayStation, MFi) works as soon as it is connected."
 "Key bindings":
   en: "Key bindings"
-"The keys of the game are OMSI's Inputs/keyboard.cfg: the openOMSI launcher of Windows and Linux sets them on its Controls page, which reads and writes the same file.":
+"The keys of the game are OMSI's Inputs/keyboard.cfg: the RotaSim launcher of Windows and Linux sets them on its Controls page, which reads and writes the same file.":
   en: "The keys of the game are OMSI's Inputs/keyboard.cfg: the RotaSim launcher of Windows and Linux sets them on its Controls page, which reads and writes the same file."
 "Anything put into this folder is installed by itself once it has finished copying.":
   en: "Anything put into this folder is installed by itself once it has finished copying."
@@ -6903,7 +6903,7 @@ _version: 2
   en: "No mods yet. Choose a folder or an archive."
 "The original OMSI 2 was not found.":
   en: "The original OMSI 2 was not found."
-"Copy a complete OMSI 2 (the folder with Omsi.exe, maps and Vehicles) into openOMSI in the Files app (On My iPhone / iPad), or from a Mac's Finder over a cable, and choose it here. A copy on iCloud Drive or a USB drive can be chosen as well.":
+"Copy a complete OMSI 2 (the folder with Omsi.exe, maps and Vehicles) into RotaSim in the Files app (On My iPhone / iPad), or from a Mac's Finder over a cable, and choose it here. A copy on iCloud Drive or a USB drive can be chosen as well.":
   en: "Copy a complete OMSI 2 (the folder with Omsi.exe, maps and Vehicles) into RotaSim in the Files app (On My iPhone / iPad), or from a Mac's Finder over a cable, and choose it here. A copy on iCloud Drive or a USB drive can be chosen as well."
 "The OMSI 2 folder is the one with maps and Vehicles in it (any complete installation).":
   en: "The OMSI 2 folder is the one with maps and Vehicles in it (any complete installation)."
@@ -6921,9 +6921,9 @@ _version: 2
   en: "From {stop} - {time}"
 "OMSI 2 not found":
   en: "OMSI 2 not found"
-"openOMSI finds and joins the multiplayer sessions of other players on your network, and lets your phone or tablet reach the remote cockpit once you switch it on.":
+"RotaSim finds and joins the multiplayer sessions of other players on your network, and lets your phone or tablet reach the remote cockpit once you switch it on.":
   en: "RotaSim finds and joins the multiplayer sessions of other players on your network, and lets your phone or tablet reach the remote cockpit once you switch it on."
-"openOMSI uses the microphone for voice chat in multiplayer, only while you hold a talk key (or with the open microphone) and only if you switch voice chat on. Nothing is recorded.":
+"RotaSim uses the microphone for voice chat in multiplayer, only while you hold a talk key (or with the open microphone) and only if you switch voice chat on. Nothing is recorded.":
   en: "RotaSim uses the microphone for voice chat in multiplayer, only while you hold a talk key (or with the open microphone) and only if you switch voice chat on. Nothing is recorded."
 "Tilt steering turns the bus's steering wheel with the device.":
   en: "Tilt steering turns the bus's steering wheel with the device."
@@ -9395,3 +9395,31 @@ _version: 2
   en: "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp":
   en: "Wheelchair passenger gets off at the next stop: keep the door open for the ramp"
+"Wheelchair lift":
+  en: "Wheelchair lift"
+"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off":
+  en: "The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off"
+"The wheelchair lift is off in the passenger settings":
+  en: "The wheelchair lift is off in the passenger settings"
+"This bus has no door for a wheelchair lift":
+  en: "This bus has no door for a wheelchair lift"
+"There are no passengers in this game":
+  en: "There are no passengers in this game"
+"Wheelchair lift: out and down to the kerb":
+  en: "Wheelchair lift: out and down to the kerb"
+"Wheelchair lift: up to the floor":
+  en: "Wheelchair lift: up to the floor"
+"Wheelchair lift: stowed away":
+  en: "Wheelchair lift: stowed away"
+"stop the bus first":
+  en: "stop the bus first"
+"open door {n}":
+  en: "open door {n}"
+"Wheelchair passenger waits at the lift by door {door}: stop, open it and lower the lift ({key})":
+  en: "Wheelchair passenger waits at the lift by door {door}: stop, open it and lower the lift ({key})"
+"Wheelchair passenger gets off at the next stop by the lift at door {door}: open it and bring the lift out ({key})":
+  en: "Wheelchair passenger gets off at the next stop by the lift at door {door}: open it and bring the lift out ({key})"
+"The wheelchair lift is still out!":
+  en: "The wheelchair lift is still out!"
+"no key":
+  en: "no key"

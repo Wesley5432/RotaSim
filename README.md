@@ -60,6 +60,13 @@ e as correções que vieram depois dela) e tem como foco:
   só entram ou saem depois que a porta fica aberta com o ônibus parado o tempo da rampa
   (8 segundos). Sem espaço livre, esperam o próximo ônibus. O motorista recebe um aviso quando
   um cadeirante está na porta, quando vai descer e quando ficou no ponto por falta de espaço.
+* **Elevador PCD no ônibus** - o ônibus que você dirige tem um elevador na porta do lado da
+  calçada mais perto do meio. **Alt+L** (ou o botão de cadeira de rodas no painel de toque do
+  celular) abre e desce o elevador até a calçada, depois sobe até o piso e recolhe, com
+  animação e o ônibus parado com a porta aberta. Os cadeirantes esperam na calçada, sobem e
+  descem pelo elevador. Mods podem animar o próprio elevador pelas variáveis
+  `RotaSim_Lift_Out`, `RotaSim_Lift_Low` e `RotaSim_Lift_Goal` (*Configurações → Jogabilidade →
+  Passageiros → Elevador PCD*).
 
 Todas as mudanças estão no [CHANGELOG](CHANGELOG.md), na seção *RotaSim*.
 

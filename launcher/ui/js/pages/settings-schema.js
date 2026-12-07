@@ -406,6 +406,7 @@ const gameplay = {
         { type: 'toggle', key: 'pax_board_when_stopped', label: 'Passengers wait for open doors' },
         // (RotaSim)
         { type: 'slider', key: 'pax_wheelchair_percent', label: 'Wheelchair passengers', help: 'Adults waiting at the stops who come in a wheelchair: they take a standing place by an entry, never a seat, ride free, and get on and off only once the door has stood open for the ramp; 0 % as in OMSI 2', min: 0, max: 20, step: 1, def: 3, format: (v) => `${v}%` },
+        { type: 'toggle', key: 'pax_wheelchair_lift', label: 'Wheelchair lift', help: 'The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off', def: true },
         { type: 'toggle', key: 'pax_no_ticket', label: 'Pay without a ticket' },
         { type: 'slider', key: 'pax_late_tolerance_min', label: 'Accepted lateness', min: 0, max: 30, step: 1, def: 5, format: (v) => `${v} min` },
         { type: 'select', key: 'pax_free_drive', label: 'Stops fill up in free drive', options: [['auto', 'Auto'], ['on', 'Always'], ['off', 'Only for due trips']] },

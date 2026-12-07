@@ -3482,6 +3482,8 @@ fn passenger_defaults(v: &mut Value) {
     v["passenger_transfer_percent"] = json!(20.0);
     // (RotaSim: adults at the stops who come in a wheelchair, %)
     v["pax_wheelchair_percent"] = json!(3.0);
+    // (RotaSim: the player's bus has a wheelchair lift the driver works)
+    v["pax_wheelchair_lift"] = json!(true);
     v["passenger_hailing"] = json!(false);
     v["passenger_full_bus_reaction"] = json!(false);
     v["pax_short_rides_stand"] = json!(false);
@@ -4575,6 +4577,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "passenger_mass"
             | "passenger_weight_fixed"
             | "pax_short_rides_stand"
+            | "pax_wheelchair_lift"
             | "auto_announce"
             | "rear_door_boarding"
             | "ambient" => v[&k] = json!(b(val)),
@@ -5457,8 +5460,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("passenger_transfer_percent", 20.0).clamp(0.0, 100.0)
     ));
     text.push_str(&format!(
-        "pax_wheelchair_percent={}\n",
-        f("pax_wheelchair_percent", 3.0).clamp(0.0, 100.0)
+        "pax_wheelchair_percent={}\npax_wheelchair_lift={}\n",
+        f("pax_wheelchair_percent", 3.0).clamp(0.0, 100.0),
+        b("pax_wheelchair_lift", true)
     ));
     text.push_str(&format!(
         "passenger_hailing={}\n",

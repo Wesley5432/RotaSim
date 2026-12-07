@@ -27,6 +27,7 @@ use std::sync::Arc;
 
 mod animation;
 mod avatars;
+pub(crate) mod lift;
 pub(crate) use avatars::{set_hour, speak};
 
 /// About how long one person's pose and skinning takes (s), and the work worth a helper
@@ -81,6 +82,8 @@ pub(crate) struct PeopleView {
     pub(crate) trace: Option<std::io::BufWriter<std::fs::File>>,
     /// The tear-off ticket blocks of the player's bus (`money::TicketBlocks`).
     pub(crate) ticket_blocks: Option<crate::money::TicketBlocks>,
+    /// RotaSim: the wheelchair lift of the player's bus (`lift`).
+    pub(crate) lift: Option<lift::LiftDrawn>,
 }
 
 /// Local visual-only treatment for a compatible bus, separate from actual boarding.
@@ -275,6 +278,7 @@ impl PeopleView {
                     w
                 }),
             ticket_blocks: None,
+            lift: None,
         }
     }
 
@@ -577,6 +581,8 @@ pub(crate) fn drop_ticket_blocks(view: &mut PeopleView, renderer: &Renderer, sce
     if let Some(b) = view.ticket_blocks.take() {
         b.remove(renderer, scene);
     }
+    // (and the wheelchair lift: no bus driven, none to draw)
+    lift::hide(&mut view.lift, renderer, scene);
 }
 
 impl Humans {
@@ -668,6 +674,8 @@ impl Humans {
             }
             b.sync(renderer, scene, bus);
         }
+        let cabin = self.sim.player_cabin.as_deref();
+        lift::sync(&mut view.lift, self.sim.lift_now(), cabin, renderer, scene, bus);
     }
 
     /// Skin the people due for a new pose and push transforms to the renderer: the people

@@ -342,7 +342,8 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             *cx.ui.service_msg = Some((m, 6.0));
         }
         if let Some(n) = h.take_wheelchair_note() {
-            *cx.ui.service_msg = Some((wheelchair_note(n), 8.0));
+            let key = lift_key_name(&cx.common.settings.shortcuts);
+            *cx.ui.service_msg = Some((wheelchair_note(n, &key), 8.0));
         }
         if let Some(t) = h.take_dialog().and_then(|n| passenger_dialog(&n)) {
             *cx.ui.service_msg = Some((t, 5.0));
@@ -367,6 +368,14 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 p.vehicle.trigger("int_kinderwagenwunsch");
             }
             h.write_pax_vars(&mut p.vehicle);
+            // (RotaSim: the lift's state for a bus that models its own lift)
+            let lift = h.lift_now().map_or([0.0; 3], |l| [l.out, l.low, l.goal.number()]);
+            for (name, v) in ["RotaSim_Lift_Out", "RotaSim_Lift_Low", "RotaSim_Lift_Goal"]
+                .into_iter()
+                .zip(lift)
+            {
+                p.vehicle.set_var(name, v);
+            }
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
             p.vehicle.host.humans_on_seat = h.seat_counts();
             let mut coins: Vec<usize> = std::mem::take(&mut p.vehicle.host.change_coins);
@@ -401,12 +410,8 @@ pub(super) fn on_foot(mut cx: crate::on_foot::OnFootCx, dt: f32) {
     crate::on_foot::remote_walkers(&mut cx);
 }
 
-/// OMSI's hint for what a passenger has just said (`TooCold_1`: "Passengers complain about
-/// the low temperature in your bus!"), from the game's language files
-/// (`Languages/<LANG>_basic*.olf`, `RL_PassDlg_<name>`): Omsi.exe shows them as the riders
-/// speak. None for what has no hint (a greeting).
 /// RotaSim: what the driver is told about a wheelchair passenger (doors counted from 1).
-fn wheelchair_note(n: omsi_sim::people::wheelchair::WheelchairNote) -> String {
+fn wheelchair_note(n: omsi_sim::people::wheelchair::WheelchairNote, key: &str) -> String {
     use omsi_sim::people::wheelchair::WheelchairNote as Note;
     use omsi_ui::i18n::{tr, tr_fill};
     match n {
@@ -422,9 +427,28 @@ fn wheelchair_note(n: omsi_sim::people::wheelchair::WheelchairNote) -> String {
         Note::WantsOff { door: None } => {
             tr("Wheelchair passenger gets off at the next stop: keep the door open for the ramp").into_owned()
         }
+        Note::Lift { door } => tr_fill(
+            "Wheelchair passenger waits at the lift by door {door}: stop, open it and lower the lift ({key})",
+            &[("{door}", &(door + 1)), ("{key}", &key)],
+        ),
+        Note::LiftOff { door } => tr_fill(
+            "Wheelchair passenger gets off at the next stop by the lift at door {door}: open it and bring the lift out ({key})",
+            &[("{door}", &(door + 1)), ("{key}", &key)],
+        ),
+        Note::LiftOut => tr("The wheelchair lift is still out!").into_owned(),
     }
 }
 
+/// The key the driver works the wheelchair lift with, as the Controls page shows it.
+pub(crate) fn lift_key_name(keys: &omsi_input::shortcuts::Bindings) -> String {
+    keys.chord("wheelchair_lift")
+        .map_or_else(|| omsi_ui::i18n::tr("no key").into_owned(), |c| c.display())
+}
+
+/// OMSI's hint for what a passenger has just said (`TooCold_1`: "Passengers complain about
+/// the low temperature in your bus!"), from the game's language files
+/// (`Languages/<LANG>_basic*.olf`, `RL_PassDlg_<name>`): Omsi.exe shows them as the riders
+/// speak. None for what has no hint (a greeting).
 fn passenger_dialog(name: &str) -> Option<String> {
     static TEXTS: std::sync::OnceLock<Option<omsi_content::language::Language>> =
         std::sync::OnceLock::new();

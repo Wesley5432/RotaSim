@@ -34,6 +34,8 @@ impl PeopleSim {
         taken_ticket: &mut bool,
         remove: &mut Vec<usize>,
     ) {
+        // (RotaSim) the lift of the player's bus
+        self.lift_frame(dt, buses);
         // the requests the buses' scripts read this frame
         for r in self.entry_req.iter_mut().chain(self.exit_req.iter_mut()) {
             *r = false;

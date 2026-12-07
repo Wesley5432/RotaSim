@@ -37,6 +37,7 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "quicksave", label: "Quicksave", default: "Alt+S" },
     Shortcut { id: "cruise", label: "Cruise control", default: "Num0" },
     Shortcut { id: "flashlight", label: "Flashlight", default: "Alt+F" },
+    Shortcut { id: "wheelchair_lift", label: "Wheelchair lift", default: "Alt+L" },
     Shortcut { id: "info_bar", label: "Information bar", default: "Shift+Y" },
     Shortcut { id: "timetable", label: "Timetable window", default: "Insert" },
     Shortcut { id: "devtools", label: "Developer tools", default: "Ctrl+Shift+D" },

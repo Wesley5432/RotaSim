@@ -476,6 +476,17 @@ fn wheelchair_percent_reads_and_writes_back() {
 }
 
 #[test]
+fn wheelchair_lift_is_on_unless_turned_off() {
+    assert!(Settings::from_text("version=4\n").pax_wheelchair_lift);
+    assert!(!Settings::from_text("version=4\npax_wheelchair_lift=0\n").pax_wheelchair_lift);
+    let s = Settings {
+        pax_wheelchair_lift: false,
+        ..Default::default()
+    };
+    assert_eq!(Settings::from_text(&s.to_text()), s);
+}
+
+#[test]
 fn standing_chance_is_a_percentage() {
     assert_eq!(
         Settings::from_text("standing_chance=25\n").standing_chance,

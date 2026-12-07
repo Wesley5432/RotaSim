@@ -175,6 +175,8 @@ impl PeopleSim {
             wheelchair_share: 0.0,
             wheelchair_note: None,
             wheelchair_request: false,
+            lift_on: false,
+            lift: None,
             stand_chance: 0.05,
             short_rides_stand: false,
             give_ticket: false,

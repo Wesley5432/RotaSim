@@ -244,7 +244,7 @@ impl PeopleSim {
                     self.free_seat(bn.id, k);
                 }
                 if self.people[i].wheelchair {
-                    self.chair_asks_off(i, bn.id);
+                    self.chair_asks_off(i, bn);
                 }
             }
             Task::WalkingToBusstop => {
@@ -724,6 +724,11 @@ impl PeopleSim {
             self.set_task(i, Task::WalkingToBusstop, buses, bus_ix, world);
             return;
         };
+        // (RotaSim: a wheelchair user of the player's bus with its lift)
+        if self.uses_lift(i, bn) {
+            self.board_by_lift(i, bn, buses, bus_ix, world);
+            return;
+        }
         let door_x = p
             .door
             .and_then(|d| bn.cabin.entries.get(d))
@@ -929,6 +934,14 @@ impl PeopleSim {
         remove: &mut Vec<usize>,
     ) {
         let p = self.pax(i).unwrap().clone();
+        // (RotaSim: a wheelchair user of the player's bus with its lift)
+        if let Some(bn) = p.bus.or(p.inside).and_then(|b| bus_ix.get(&b)).map(|k| &buses[*k])
+            && self.uses_lift(i, bn)
+        {
+            let stop = at_stops.get(&bn.id).and_then(|r| r.next);
+            self.leave_by_lift(i, bn, stop, world, remove);
+            return;
+        }
         let Some(b) = p.inside else { return };
         let Some(bn) = bus_ix.get(&b).map(|k| &buses[*k]) else {
             return;

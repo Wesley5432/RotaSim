@@ -639,6 +639,9 @@ impl App {
         // --- the cab panel: the rest of the switches, over the middle
         let p = self.player.as_ref().unwrap();
         let t = &self.input.touch;
+        // (RotaSim: lit while the lift is out of the floor)
+        let lift = self.session.humans.as_ref().and_then(|h| h.lift_now());
+        let lift_out = lift.is_some_and(|l| !l.stowed());
         let items: Vec<(Btn, &'static str, &str, bool)> = vec![
             (
                 Btn::Battery,
@@ -679,6 +682,7 @@ impl App {
             ),
             (Btn::SaloonLights, "highlight", "Saloon lights", false),
             (Btn::Ticket, "confirmation_number", "Sell ticket", false),
+            (Btn::Lift, "accessible", "Wheelchair lift", lift_out),
             (Btn::Announce, "campaign", "Announcement (Q)", false),
             (
                 Btn::VoiceNearby,
@@ -713,6 +717,7 @@ impl App {
         let items: Vec<_> = items
             .into_iter()
             .filter(|i| voice_on || !matches!(i.0, Btn::VoiceNearby | Btn::VoiceRadio))
+            .filter(|i| lift.is_some() || i.0 != Btn::Lift)
             .collect();
         for (rect, (btn, icon, label, on)) in panel_rects(items.len(), w, h, pad, r, u)
             .into_iter()

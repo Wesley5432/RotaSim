@@ -195,6 +195,7 @@ impl App {
             }
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
+            "wheelchair_lift" => crate::humans::lift_key(self),
             "headlight_flash" => self.tap_headlight_flash(),
             "cruise_control" => self.toggle_cruise(),
             "clean_screen" => self.toggle_clean_screen(),

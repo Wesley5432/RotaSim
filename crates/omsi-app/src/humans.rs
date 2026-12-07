@@ -90,6 +90,7 @@ impl Humans {
         self.boarding = s.boarding.clone();
         self.rear_door_boarding = s.rear_door_boarding;
         self.wheelchair_share = s.pax_wheelchair_percent.clamp(0.0, 100.0) / 100.0;
+        self.lift_on = s.pax_wheelchair_lift;
         self.stand_chance = s.standing_chance;
         self.short_rides_stand = s.pax_short_rides_stand;
         self.voices = match s.pax_voices.as_str() {
@@ -290,4 +291,45 @@ pub(crate) fn set_wheelchair_percent(
         "pax_wheelchair_percent",
         app.settings.pax_wheelchair_percent.to_string(),
     ))
+}
+
+/// RotaSim: the in-game menu's switch for the player's bus's wheelchair lift.
+pub(crate) fn set_wheelchair_lift(
+    app: &mut crate::App,
+    on: bool,
+) -> Option<(&'static str, String)> {
+    app.settings.pax_wheelchair_lift = on;
+    if let Some(h) = app.session.humans.as_mut() {
+        h.lift_on = on;
+    }
+    Some(("pax_wheelchair_lift", (on as u8).to_string()))
+}
+
+/// RotaSim: the driver works the wheelchair lift (the `wheelchair_lift` shortcut, Alt+L, or
+/// the touch button): what it does now, for the screen.
+pub(crate) fn lift_key(app: &mut crate::App) {
+    use omsi_sim::people::lift::LiftGoal;
+    use omsi_ui::i18n::{tr, tr_fill};
+    let goal = app.session.humans.as_mut().and_then(|h| h.lift_command());
+    let text = match goal {
+        None if app.session.humans.is_none() => tr("There are no passengers in this game"),
+        None if !app.settings.pax_wheelchair_lift => {
+            tr("The wheelchair lift is off in the passenger settings")
+        }
+        None => tr("This bus has no door for a wheelchair lift"),
+        Some(LiftGoal::Ground) => tr("Wheelchair lift: out and down to the kerb"),
+        Some(LiftGoal::Level) => tr("Wheelchair lift: up to the floor"),
+        Some(LiftGoal::Stowed) => tr("Wheelchair lift: stowed away"),
+    };
+    let mut text = text.into_owned();
+    // (it moves only with the bus stopped and its door open)
+    if let Some(l) = app.session.humans.as_ref().and_then(|h| h.lift_now()) {
+        if l.rolling {
+            text = format!("{text} - {}", tr("stop the bus first"));
+        } else if l.door_shut {
+            let n = l.door + 1;
+            text = format!("{text} - {}", tr_fill("open door {n}", &[("{n}", &n)]));
+        }
+    }
+    app.service_msg = Some((text, 3.0));
 }

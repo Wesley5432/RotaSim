@@ -11,7 +11,7 @@ file 1703 crates/omsi-app/src/lan_world.rs
 file 2065 crates/omsi-app/src/on_foot.rs
 file 1876 crates/omsi-app/src/player.rs
 file 1740 crates/omsi-app/src/plugins.rs
-file 1589 crates/omsi-app/src/settings.rs
+file 1592 crates/omsi-app/src/settings.rs
 file 2270 crates/omsi-app/src/ui.rs
 file 2707 crates/omsi-input/src/controllers.rs
 file 2758 crates/omsi-lan/src/game.rs
@@ -116,3 +116,5 @@ fn 410 crates/omsi-sim::step_trolley crates/omsi-sim/src/vehicle/trolley.rs
 fn 391 crates/omsi-sim::weigh_crossings crates/omsi-sim/src/ai_traffic/junctions.rs
 fn 441 crates/omsi-soundscape::events crates/omsi-soundscape/src/rules.rs
 fn 386 crates/omsi-trolley::sub crates/omsi-trolley/src/pole.rs
+# settings.rs raised 1585 -> 1592 by hand: RotaSim's wheelchair passenger share and lift switch
+# (pax_wheelchair_percent, pax_wheelchair_lift), a field, default, parse and write line each.

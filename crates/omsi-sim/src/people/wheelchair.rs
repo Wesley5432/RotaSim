@@ -45,10 +45,16 @@ pub enum WheelchairNote {
     NoRoom,
     /// They get off at the next stop, by exit `door` (from 0) where it is known.
     WantsOff { door: Option<usize> },
+    /// Waiting on the kerb in front of the lift at door `door` (from 0, front to back).
+    Lift { door: usize },
+    /// They get off at the next stop by the lift at door `door`.
+    LiftOff { door: usize },
+    /// The bus moves off with the lift still out.
+    LiftOut,
 }
 
 /// Bits of `Pax::chair_told`: what the driver was told while this bus was at the stop.
-const TOLD_RAMP: u8 = 1;
+pub(super) const TOLD_RAMP: u8 = 1;
 const TOLD_NO_ROOM: u8 = 2;
 
 /// The ramp's clock at a door: since when it has stood open with the bus still (`since` the
@@ -141,6 +147,10 @@ impl PeopleSim {
         off: &[bool],
         side: Option<f32>,
     ) -> Option<usize> {
+        // (the player's bus with its lift: by the lift's door)
+        if let Some(d) = self.lift_door_of(bn) {
+            return self.reserve_by_a_door(bn.id, &bn.cabin.seats, off, &[d]);
+        }
         let count = bn.cabin.entries.len();
         let player = bn.id == BusId::Player;
         let doors: Vec<Door> = bn
@@ -198,13 +208,17 @@ impl PeopleSim {
 
     /// Wheelchair user `i` wants to get off bus `bus` (`Task::InBusToExit`): the ramp starts
     /// afresh at the exit, and the player's bus is asked for the pram and wheelchair space.
-    pub(super) fn chair_asks_off(&mut self, i: usize, bus: BusId) {
+    pub(super) fn chair_asks_off(&mut self, i: usize, bn: &BusNow) {
+        let lift = self.uses_lift(i, bn).then_some(self.lift).flatten();
         let Some(p) = self.pax_mut(i) else { return };
         p.ramp_since = None;
         let door = p.door;
-        if bus == BusId::Player {
+        if bn.id == BusId::Player {
             self.wheelchair_request = true;
-            self.wheelchair_note = Some(WheelchairNote::WantsOff { door });
+            self.wheelchair_note = Some(match lift {
+                Some(l) => WheelchairNote::LiftOff { door: l.door },
+                None => WheelchairNote::WantsOff { door },
+            });
         }
     }
 

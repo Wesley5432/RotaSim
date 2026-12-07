@@ -212,6 +212,8 @@ pub struct Pax {
     /// stood open with the bus still (the ramp), and what the driver was told (bits).
     pub ramp_since: Option<f64>,
     pub chair_told: u8,
+    /// RotaSim: on the platform of the lift (see `lift`), drawn and carried with it.
+    pub on_lift: bool,
 }
 
 impl Pax {
@@ -287,6 +289,7 @@ impl Pax {
             late: None,
             ramp_since: None,
             chair_told: 0,
+            on_lift: false,
         }
     }
 

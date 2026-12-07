@@ -480,6 +480,10 @@ pub struct PeopleSim {
     /// trigger `int_kinderwagenwunsch`).
     pub wheelchair_note: Option<super::wheelchair::WheelchairNote>,
     pub wheelchair_request: bool,
+    /// RotaSim: the player's bus has a wheelchair lift the driver works (`pax_wheelchair_lift`
+    /// in the settings), and the lift as it is (see `lift`).
+    pub lift_on: bool,
+    pub lift: Option<super::lift::Lift>,
     /// The chance a boarding passenger takes a standing place although a seat is free
     /// (`standing_chance` in the settings).
     pub stand_chance: f32,
