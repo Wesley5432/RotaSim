@@ -208,6 +208,10 @@ pub struct Pax {
     /// Late for a bus pulling in to the stop: walking up to it, then hurrying for it (see
     /// `runners`).
     pub late: Option<Late>,
+    /// RotaSim, a wheelchair user (see `wheelchair`): since when the door they wait at has
+    /// stood open with the bus still (the ramp), and what the driver was told (bits).
+    pub ramp_since: Option<f64>,
+    pub chair_told: u8,
 }
 
 impl Pax {
@@ -281,6 +285,8 @@ impl Pax {
             bad_at: [0.0; 3],
             moved: 0.0,
             late: None,
+            ramp_since: None,
+            chair_told: 0,
         }
     }
 

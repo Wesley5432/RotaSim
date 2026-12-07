@@ -492,6 +492,8 @@ impl PeopleSim {
         let near = placed
             .filter(|&j| self.walks_near(net, j, pave))
             .or_else(|| self.stroller_near(net, pave).filter(|&j| (self.people[j].position - pave).truncate().length() > 5.0))
+            // (RotaSim: nobody in a wheelchair hurries for a bus)
+            .filter(|&j| !self.people[j].wheelchair)
             .map(Source::Stroller);
         // (not for the player's bus: whoever runs for it was there to be seen before)
         let from = near

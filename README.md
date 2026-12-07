@@ -53,6 +53,13 @@ e as correções que vieram depois dela) e tem como foco:
   compartilhado ou pequenos; usa menos memória de textura em máquinas com pouca RAM; e, se as
   mesmas configurações gráficas fizerem o driver reiniciar a placa em duas viagens, passa a
   usar gráficos mais leves até você mudar alguma delas (`OMSI_FULL_GPU=1` desativa tudo isso).
+* **Passageiros cadeirantes (PCD)** - uma parte dos adultos que esperam nos pontos vem de
+  cadeira de rodas (*Configurações → Jogabilidade → Passageiros → Passageiros cadeirantes*,
+  3 % por padrão). Eles esperam sentados na cadeira, ocupam só o espaço em pé junto a uma porta
+  de entrada (nunca um assento), entram pela porta mais próxima desse espaço, viajam de graça e
+  só entram ou saem depois que a porta fica aberta com o ônibus parado o tempo da rampa
+  (8 segundos). Sem espaço livre, esperam o próximo ônibus. O motorista recebe um aviso quando
+  um cadeirante está na porta, quando vai descer e quando ficou no ponto por falta de espaço.
 
 Todas as mudanças estão no [CHANGELOG](CHANGELOG.md), na seção *RotaSim*.
 

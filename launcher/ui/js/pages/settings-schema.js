@@ -404,6 +404,8 @@ const gameplay = {
         { type: 'toggle', key: 'rear_door_boarding', label: 'Rear door boarding', help: 'Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)' },
         { type: 'select', key: 'pax_entry_doors', label: 'Entry doors', options: [['as_bus', 'As the bus says'], ['first', 'Front door only'], ['first_two', 'First two doors'], ['last', 'Rear door only']] },
         { type: 'toggle', key: 'pax_board_when_stopped', label: 'Passengers wait for open doors' },
+        // (RotaSim)
+        { type: 'slider', key: 'pax_wheelchair_percent', label: 'Wheelchair passengers', help: 'Adults waiting at the stops who come in a wheelchair: they take a standing place by an entry, never a seat, ride free, and get on and off only once the door has stood open for the ramp; 0 % as in OMSI 2', min: 0, max: 20, step: 1, def: 3, format: (v) => `${v}%` },
         { type: 'toggle', key: 'pax_no_ticket', label: 'Pay without a ticket' },
         { type: 'slider', key: 'pax_late_tolerance_min', label: 'Accepted lateness', min: 0, max: 30, step: 1, def: 5, format: (v) => `${v} min` },
         { type: 'select', key: 'pax_free_drive', label: 'Stops fill up in free drive', options: [['auto', 'Auto'], ['on', 'Always'], ['off', 'Only for due trips']] },

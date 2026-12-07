@@ -42,6 +42,12 @@ pub fn seated_pose(model_height: f32, place_height: f32, seat_front: f32, seat_l
 impl Person {
     /// What the enhanced pose reads of this person's state (see [`PoseFacts`]).
     pub fn pose_facts(&self) -> PoseFacts {
+        // (RotaSim: a wheelchair user sits in the chair wherever they are)
+        if self.wheelchair {
+            let h = super::wheelchair::WHEELCHAIR_SEAT;
+            let (seat, floor_lift) = seated_pose(self.ty.def.seat_height, h, self.ty.rig.seat_front(), self.ty.rig.seat_lift);
+            return PoseFacts { activity: Activity::Sit, seat: Some(seat), reach: None, floor_lift, hold: 0.0, seated_level: Some((self.ty.def.seat_height - h) as f64) };
+        }
         let (activity, seat, reach, floor_lift, hold) = match &self.state {
             State::Pax(x) => {
                 let kind = x.pax_state.round().clamp(0.0, 2.0) as u8;

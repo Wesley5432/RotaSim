@@ -341,6 +341,9 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         if let Some(m) = h.take_message() {
             *cx.ui.service_msg = Some((m, 6.0));
         }
+        if let Some(n) = h.take_wheelchair_note() {
+            *cx.ui.service_msg = Some((wheelchair_note(n), 8.0));
+        }
         if let Some(t) = h.take_dialog().and_then(|n| passenger_dialog(&n)) {
             *cx.ui.service_msg = Some((t, 5.0));
         }
@@ -357,6 +360,11 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 // (0x62e42c), not the cab's stop button `door_haltewunsch`,
                 // whose switch and brake sounds some buses play
                 p.vehicle.trigger("int_haltewunsch");
+            }
+            if std::mem::take(&mut h.wheelchair_request) {
+                // (RotaSim: a wheelchair rider asks for the pram and wheelchair space, for the
+                // scripts that have the request)
+                p.vehicle.trigger("int_kinderwagenwunsch");
             }
             h.write_pax_vars(&mut p.vehicle);
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
@@ -397,6 +405,26 @@ pub(super) fn on_foot(mut cx: crate::on_foot::OnFootCx, dt: f32) {
 /// the low temperature in your bus!"), from the game's language files
 /// (`Languages/<LANG>_basic*.olf`, `RL_PassDlg_<name>`): Omsi.exe shows them as the riders
 /// speak. None for what has no hint (a greeting).
+/// RotaSim: what the driver is told about a wheelchair passenger (doors counted from 1).
+fn wheelchair_note(n: omsi_sim::people::wheelchair::WheelchairNote) -> String {
+    use omsi_sim::people::wheelchair::WheelchairNote as Note;
+    use omsi_ui::i18n::{tr, tr_fill};
+    match n {
+        Note::Ramp { door } => tr_fill(
+            "Wheelchair passenger at door {door}: keep it open while the ramp goes out",
+            &[("{door}", &(door + 1))],
+        ),
+        Note::NoRoom => tr("No room for the wheelchair passenger: they wait for the next bus").into_owned(),
+        Note::WantsOff { door: Some(door) } => tr_fill(
+            "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp",
+            &[("{door}", &(door + 1))],
+        ),
+        Note::WantsOff { door: None } => {
+            tr("Wheelchair passenger gets off at the next stop: keep the door open for the ramp").into_owned()
+        }
+    }
+}
+
 fn passenger_dialog(name: &str) -> Option<String> {
     static TEXTS: std::sync::OnceLock<Option<omsi_content::language::Language>> =
         std::sync::OnceLock::new();

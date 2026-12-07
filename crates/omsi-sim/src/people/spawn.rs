@@ -172,6 +172,9 @@ impl PeopleSim {
             board_when_stopped: false,
             boarding: "auto".into(),
             rear_door_boarding: false,
+            wheelchair_share: 0.0,
+            wheelchair_note: None,
+            wheelchair_request: false,
             stand_chance: 0.05,
             short_rides_stand: false,
             give_ticket: false,
@@ -650,6 +653,7 @@ impl PeopleSim {
             why: "",
             puppet: None,
             remote: false,
+            wheelchair: false,
         });
         Some(self.people.len() - 1)
     }

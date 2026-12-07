@@ -9383,3 +9383,15 @@ _version: 2
   en: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"
 "Flash high beams":
   en: "Flash high beams"
+"Wheelchair passengers":
+  en: "Wheelchair passengers"
+"Adults waiting at the stops who come in a wheelchair: they take a standing place by an entry, never a seat, ride free, and get on and off only once the door has stood open for the ramp; 0 % as in OMSI 2":
+  en: "Adults waiting at the stops who come in a wheelchair: they take a standing place by an entry, never a seat, ride free, and get on and off only once the door has stood open for the ramp; 0 % as in OMSI 2"
+"Wheelchair passenger at door {door}: keep it open while the ramp goes out":
+  en: "Wheelchair passenger at door {door}: keep it open while the ramp goes out"
+"No room for the wheelchair passenger: they wait for the next bus":
+  en: "No room for the wheelchair passenger: they wait for the next bus"
+"Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp":
+  en: "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp"
+"Wheelchair passenger gets off at the next stop: keep the door open for the ramp":
+  en: "Wheelchair passenger gets off at the next stop: keep the door open for the ramp"

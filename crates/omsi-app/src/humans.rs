@@ -89,6 +89,7 @@ impl Humans {
         self.board_when_stopped = s.pax_board_when_stopped;
         self.boarding = s.boarding.clone();
         self.rear_door_boarding = s.rear_door_boarding;
+        self.wheelchair_share = s.pax_wheelchair_percent.clamp(0.0, 100.0) / 100.0;
         self.stand_chance = s.standing_chance;
         self.short_rides_stand = s.pax_short_rides_stand;
         self.voices = match s.pax_voices.as_str() {
@@ -270,4 +271,23 @@ fn trip_plan(trip: &crate::schedule::PlannedTrip) -> TripPlan {
             })
             .collect(),
     }
+}
+
+/// RotaSim: the in-game menu's share of wheelchair passengers (%), for the next people who
+/// come to wait at a stop.
+pub(crate) fn set_wheelchair_percent(
+    app: &mut crate::App,
+    value: f32,
+) -> Option<(&'static str, String)> {
+    if !value.is_finite() {
+        return None;
+    }
+    app.settings.pax_wheelchair_percent = value.round().clamp(0.0, 100.0);
+    if let Some(h) = app.session.humans.as_mut() {
+        h.wheelchair_share = app.settings.pax_wheelchair_percent / 100.0;
+    }
+    Some((
+        "pax_wheelchair_percent",
+        app.settings.pax_wheelchair_percent.to_string(),
+    ))
 }

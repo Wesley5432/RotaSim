@@ -466,6 +466,7 @@ impl PeopleSim {
             self.free_spot(id, k);
             return None;
         };
+        self.maybe_wheelchair(i);
         let dummy_b: Vec<BusNow> = Vec::new();
         let dummy_ix: HashMap<BusId, usize> = HashMap::new();
         self.set_task(i, Task::WalkingToBusstop, &dummy_b, &dummy_ix, world);

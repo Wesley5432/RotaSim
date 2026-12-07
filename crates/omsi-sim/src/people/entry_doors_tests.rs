@@ -3,7 +3,7 @@
 use super::entry_doors::EntryDoors;
 use super::*;
 
-fn bus_with_cabin_entries(tag: &str, cabin_entries: &str) -> (PeopleSim, BusNow) {
+pub(super) fn bus_with_cabin_entries(tag: &str, cabin_entries: &str) -> (PeopleSim, BusNow) {
     let dir = std::env::temp_dir().join(format!("omsi-entry-doors-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
@@ -59,6 +59,7 @@ fn bus_with_cabin_entries(tag: &str, cabin_entries: &str) -> (PeopleSim, BusNow)
         why: "",
         puppet: None,
         remote: false,
+        wheelchair: false,
     });
     h.stops.insert(
         42,
@@ -200,6 +201,7 @@ fn bus_with_hitched_trailer(tag: &str) -> (PeopleSim, BusNow) {
         why: "",
         puppet: None,
         remote: false,
+        wheelchair: false,
     });
     h.stops.insert(
         42,

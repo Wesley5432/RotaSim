@@ -461,6 +461,20 @@ fn rear_door_boarding_reads_and_writes_back() {
     assert_eq!(Settings::from_text(&s.to_text()), s);
 }
 
+/// RotaSim: the share of wheelchair passengers, 3 % when the file says nothing, 0..100.
+#[test]
+fn wheelchair_percent_reads_and_writes_back() {
+    assert_eq!(Settings::from_text("version=4\n").pax_wheelchair_percent, 3.0);
+    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=0\n").pax_wheelchair_percent, 0.0);
+    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=250\n").pax_wheelchair_percent, 100.0);
+    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=x\n").pax_wheelchair_percent, 3.0);
+    let s = Settings {
+        pax_wheelchair_percent: 7.0,
+        ..Default::default()
+    };
+    assert_eq!(Settings::from_text(&s.to_text()), s);
+}
+
 #[test]
 fn standing_chance_is_a_percentage() {
     assert_eq!(

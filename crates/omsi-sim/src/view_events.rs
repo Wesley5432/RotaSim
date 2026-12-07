@@ -389,13 +389,15 @@ impl crate::people::PeopleSim {
                 } else {
                     None
                 };
+                // (RotaSim: a wheelchair user rolling is drawn seated, lower)
+                let (position, place) = p.drawn_at();
                 PersonFrame {
                     id: p.id,
                     ty: p.ty.clone(),
-                    position: p.position,
+                    position,
                     heading: p.heading,
                     lheading: p.lheading,
-                    place: p.place,
+                    place,
                     vel: p.vel,
                     anim: p.anim.clone(),
                     tilt: p.tilt,

@@ -1053,6 +1053,11 @@ impl Offscreen<'_> {
                     p.vehicle.trigger("int_haltewunsch");
                 }
             }
+            if std::mem::take(&mut h.wheelchair_request) {
+                if let Some(p) = player.as_mut() {
+                    p.vehicle.trigger("int_kinderwagenwunsch");
+                }
+            }
         }
     }
 

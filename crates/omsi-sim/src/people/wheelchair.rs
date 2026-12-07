@@ -1,0 +1,252 @@
+//! RotaSim: passengers in a wheelchair (PCD, "cadeirantes"). OMSI 2 has none.
+//!
+//! A share of the adults who come to wait at a stop (`wheelchair_share`, the settings'
+//! `pax_wheelchair_percent`, 3 % by default; with none nothing is drawn, and the game runs on
+//! the random numbers it always had) come in a wheelchair. They:
+//! - wait at the stop seated in their own chair, in front of a bench or at a standing place;
+//! - get on only where a standing place is free near an entry they may use (the wheelchair
+//!   space by the middle door of most buses), never on a seat; with none free they stay at the
+//!   stop for the next bus, and the driver of the player's bus is told so;
+//! - board by the entry nearest that place, once the bus stands still with that door open for
+//!   `RAMP_SECONDS` (the ramp folded out); a timetable bus waits for them as for anybody walking
+//!   up to its doors, and a door shut meanwhile starts the ramp again;
+//! - ride free (no ticket, as the disabled do in Brazil and on most fares) - a ticket plugin is
+//!   still asked about them;
+//! - ask for the pram and wheelchair space as well as for the stop (the player's bus gets the
+//!   trigger `int_kinderwagenwunsch` with `int_haltewunsch`), and get off by the nearest exit
+//!   once the ramp is out there too;
+//! - are drawn seated at the chair's height (`WHEELCHAIR_SEAT`) wherever they are, rolling at
+//!   `WHEELCHAIR_PACE` without footsteps. OMSI's humans have no wheelchair model: the chair
+//!   itself is not drawn.
+//!
+//! The others of a LAN game see the host's people as the host draws them; the flag itself
+//! is not sent.
+
+use super::*;
+
+/// The seat of a wheelchair over the floor (m): the height the person is drawn seated at.
+pub const WHEELCHAIR_SEAT: f32 = 0.5;
+/// Seconds a door stands open with the bus still before a wheelchair user rolls through it:
+/// the ramp folded out (or the bus knelt) and back in.
+pub const RAMP_SECONDS: f64 = 8.0;
+/// Rolling pace (m/s); people walk at 0.9 .. 1.3.
+pub const WHEELCHAIR_PACE: f32 = 0.8;
+/// Slower than this (m/s) the bus stands still for the ramp.
+const RAMP_STILL: f64 = 0.3;
+/// The youngest and the oldest who come in a wheelchair (the `.hum`'s `[age]`).
+const ADULT: std::ops::Range<f32> = 16.0..90.0;
+
+/// What the driver of the player's bus is told about a wheelchair passenger.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WheelchairNote {
+    /// At entry `door` (from 0): the ramp is going out, the door is to stay open.
+    Ramp { door: usize },
+    /// No standing place free by an entry: they stay at the stop for the next bus.
+    NoRoom,
+    /// They get off at the next stop, by exit `door` (from 0) where it is known.
+    WantsOff { door: Option<usize> },
+}
+
+/// Bits of `Pax::chair_told`: what the driver was told while this bus was at the stop.
+const TOLD_RAMP: u8 = 1;
+const TOLD_NO_ROOM: u8 = 2;
+
+/// The ramp's clock at a door: since when it has stood open with the bus still (`since` the
+/// clock as it was), none while it is shut or the bus moves.
+pub fn ramp_clock(since: Option<f64>, now: f64, door_open: bool, speed: f64) -> Option<f64> {
+    (door_open && speed.abs() < RAMP_STILL).then(|| since.unwrap_or(now))
+}
+
+/// Whether the ramp is out: the door open and the bus still for `RAMP_SECONDS`.
+pub fn ramp_out(since: Option<f64>, now: f64) -> bool {
+    since.is_some_and(|s| now - s >= RAMP_SECONDS)
+}
+
+/// Of the entries `list` lets a passenger use (their path points, none for the others), the
+/// one nearest place `seat` of bus `bn`: a wheelchair user boards right by their space.
+pub(super) fn chair_entry(
+    bn: &BusNow,
+    list: &[Option<usize>],
+    seat: Option<usize>,
+) -> Option<usize> {
+    let at = bn.cabin.seats.get(seat?)?.pos;
+    list.iter()
+        .enumerate()
+        .filter_map(|(k, pt)| Some((*pt.as_ref()?, bn.cabin.entries.get(k)?)))
+        .min_by(|a, b| a.1.inside.distance(at).total_cmp(&b.1.inside.distance(at)))
+        .map(|(pt, _)| pt)
+}
+
+impl PeopleSim {
+    /// Person `i` was just put at a stop to wait (`spawn_waiting`): an adult comes in a
+    /// wheelchair with the chance `wheelchair_share`.
+    pub(super) fn maybe_wheelchair(&mut self, i: usize) {
+        if self.wheelchair_share <= 0.0 || !ADULT.contains(&self.people[i].age) {
+            return;
+        }
+        if self.rand_f() < f64::from(self.wheelchair_share) {
+            self.make_wheelchair(i);
+        }
+    }
+
+    /// Person `i` comes in a wheelchair from now on.
+    pub fn make_wheelchair(&mut self, i: usize) {
+        let p = &mut self.people[i];
+        p.wheelchair = true;
+        p.pace = f64::from(WHEELCHAIR_PACE);
+        if let State::Pax(x) = &mut p.state {
+            x.walk_speed = WHEELCHAIR_PACE;
+        }
+    }
+
+    /// Seated in the chair on the floor at `floor` (the world at a stop, the bus frame in it).
+    fn chair_on(&mut self, i: usize, floor: DVec3) {
+        let model = self.people[i].ty.def.seat_height;
+        if let Some(p) = self.pax_mut(i) {
+            p.seat_h = WHEELCHAIR_SEAT;
+            p.pos = floor + DVec3::Z * f64::from(WHEELCHAIR_SEAT - model);
+            p.pax_state = 2.0;
+        }
+    }
+
+    /// Waiting at the stop (`Task::WaitingForBus`), at waiting place `sp` of stop `stop`
+    /// if they have one: seated in the chair on its floor (in front of a bench), else where
+    /// they are. What the driver was told about them goes with the bus that left.
+    pub(super) fn chair_wait(&mut self, i: usize, sp: Option<&WaitSpot>, stop: Option<i64>) {
+        let stop_z = stop.and_then(|s| self.stops.get(&s)).map(|s| s.pos.z);
+        let Some(p) = self.pax_mut(i) else { return };
+        p.chair_told = 0;
+        p.ramp_since = None;
+        let floor = match sp {
+            Some(sp) => DVec3::new(
+                sp.pos.x,
+                sp.pos.y,
+                place_floor(sp, stop_z.unwrap_or(sp.pos.z)),
+            ),
+            None => p.pos,
+        };
+        self.chair_on(i, floor);
+    }
+
+    /// Riding at the standing place at `place` (bus frame): seated in the chair there.
+    pub(super) fn chair_ride(&mut self, i: usize, place: Vec3) {
+        self.chair_on(i, place.as_dvec3());
+    }
+
+    /// A standing place of bus `bn` by one of the entries a wheelchair user may use, reserved
+    /// (none free: none). `off` the places out of use, `side` the side the stop is on.
+    pub(super) fn reserve_chair_place(
+        &mut self,
+        bn: &BusNow,
+        off: &[bool],
+        side: Option<f32>,
+    ) -> Option<usize> {
+        let count = bn.cabin.entries.len();
+        let player = bn.id == BusId::Player;
+        let doors: Vec<Door> = bn
+            .cabin
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(k, d)| {
+                super::pax_stops::entry_on_platform(side, d.side)
+                    && (!player || self.entry_doors.allows(*k, count))
+            })
+            .map(|(_, d)| d.clone())
+            .collect();
+        self.reserve_by_a_door(bn.id, &bn.cabin.seats, off, &doors)
+    }
+
+    /// No room in bus `bus` for wheelchair user `i`: the driver of the player's bus is told,
+    /// once while it stands at the stop.
+    pub(super) fn chair_no_room(&mut self, i: usize, bus: BusId) {
+        let Some(p) = self.pax_mut(i) else { return };
+        if bus == BusId::Player && p.chair_told & TOLD_NO_ROOM == 0 {
+            p.chair_told |= TOLD_NO_ROOM;
+            self.wheelchair_note = Some(WheelchairNote::NoRoom);
+        }
+    }
+
+    /// Wheelchair user `i` waits at a door of bus `bn` for the ramp (`entry`: getting on,
+    /// else off; `door_open` that door's state): its clock goes on, true once it is out. The
+    /// driver of the player's bus is told once when the ramp starts going out at an entry.
+    pub(super) fn chair_ramp(
+        &mut self,
+        i: usize,
+        bn: &BusNow,
+        door_open: bool,
+        entry: bool,
+    ) -> bool {
+        let now = self.time;
+        let Some(p) = self.pax_mut(i) else {
+            return true;
+        };
+        p.ramp_since = ramp_clock(p.ramp_since, now, door_open, bn.speed);
+        let out = ramp_out(p.ramp_since, now);
+        if entry
+            && bn.id == BusId::Player
+            && p.ramp_since.is_some()
+            && !out
+            && p.chair_told & TOLD_RAMP == 0
+        {
+            p.chair_told |= TOLD_RAMP;
+            let door = p.door.unwrap_or(0);
+            self.wheelchair_note = Some(WheelchairNote::Ramp { door });
+        }
+        out
+    }
+
+    /// Wheelchair user `i` wants to get off bus `bus` (`Task::InBusToExit`): the ramp starts
+    /// afresh at the exit, and the player's bus is asked for the pram and wheelchair space.
+    pub(super) fn chair_asks_off(&mut self, i: usize, bus: BusId) {
+        let Some(p) = self.pax_mut(i) else { return };
+        p.ramp_since = None;
+        let door = p.door;
+        if bus == BusId::Player {
+            self.wheelchair_request = true;
+            self.wheelchair_note = Some(WheelchairNote::WantsOff { door });
+        }
+    }
+
+    /// What the driver of the player's bus is to be told now about a wheelchair passenger.
+    pub fn take_wheelchair_note(&mut self) -> Option<WheelchairNote> {
+        self.wheelchair_note.take()
+    }
+}
+
+impl Person {
+    /// How far a wheelchair user is drawn lower than the simulation has them (m, below zero):
+    /// where it has their feet on the floor (rolling, or out of a bus), the model is anchored
+    /// as a person seated at the chair's height. None for everybody else, and for one already
+    /// anchored seated (waiting, riding).
+    pub fn chair_drop(&self) -> Option<f32> {
+        if !self.wheelchair || matches!(&self.state, State::Pax(x) if x.pax_state.round() >= 1.5) {
+            return None;
+        }
+        Some(WHEELCHAIR_SEAT - self.ty.def.seat_height)
+    }
+
+    /// Where the person is drawn: `position` and `place`, a wheelchair user's lowered by
+    /// `chair_drop`.
+    pub fn drawn_at(&self) -> (DVec3, Place) {
+        match self.chair_drop() {
+            None => (self.position, self.place),
+            Some(d) => (
+                self.position + DVec3::Z * f64::from(d),
+                match self.place {
+                    Place::Bus(b, l) => Place::Bus(b, l + Vec3::Z * d),
+                    g => g,
+                },
+            ),
+        }
+    }
+}
+
+/// A wheelchair user's animation: seated at the chair's height, without steps.
+pub fn chair_anim(input: &mut crate::human_omsi::AnimInput) {
+    input.kind = 2;
+    input.seat_height = WHEELCHAIR_SEAT;
+    input.speed = 0.0;
+    input.moved = 0.0;
+    input.reach = None;
+}

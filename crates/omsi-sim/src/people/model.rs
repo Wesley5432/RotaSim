@@ -163,6 +163,8 @@ pub struct Person {
     pub puppet: Option<Puppet>,
     /// LAN play: one of the host's people, drawn where the host says (`mirror_set`).
     pub remote: bool,
+    /// RotaSim: comes in a wheelchair (see `wheelchair`).
+    pub wheelchair: bool,
 }
 
 impl Person {
@@ -469,6 +471,15 @@ pub struct PeopleSim {
     /// get in at any door of the bus on their side of it, not only the front one - each walks
     /// to the nearest and asks for it there.
     pub rear_door_boarding: bool,
+    /// RotaSim: the share (0..1) of the adults waiting at the stops who come in a wheelchair
+    /// (`pax_wheelchair_percent` in the settings; see `wheelchair`). None by default here: the
+    /// app sets it.
+    pub wheelchair_share: f32,
+    /// RotaSim: what the driver of the player's bus is to be told about a wheelchair passenger,
+    /// and a rider of it asked for the pram and wheelchair space (the app fires the vehicle
+    /// trigger `int_kinderwagenwunsch`).
+    pub wheelchair_note: Option<super::wheelchair::WheelchairNote>,
+    pub wheelchair_request: bool,
     /// The chance a boarding passenger takes a standing place although a seat is free
     /// (`standing_chance` in the settings).
     pub stand_chance: f32,

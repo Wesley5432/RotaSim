@@ -51,6 +51,23 @@ RotaSim is an independent fork of openOMSI, based on openOMSI's main branch afte
 - The reduced renderer openOMSI found working on a graphics chip (`gpu-fallback.cfg`) is taken
   over at the first start: a phone that needed the basic pipelines starts with them at once.
 
+### Passengers in a wheelchair
+
+- **Wheelchair passengers** (new, none in OMSI 2): a share of the adults who come to wait at a
+  stop come in a wheelchair (Settings → Gameplay → Passengers, *Wheelchair passengers*, 3 % by
+  default, 0 % to 20 %; also in the game's menu). They wait seated in their chair, take only a
+  standing place by an entry door (the wheelchair space), never a seat, and stay at the stop
+  for the next bus when none is free; they board by the entry nearest their space, ride free
+  (a ticket plugin is still asked about them), and get on and off only once the door has
+  stood open with the bus still for 8 seconds (the ramp). A timetable bus waits for them as
+  for anybody at its doors.
+- They ask for the pram and wheelchair space as well as for the stop (the player's bus gets
+  `int_kinderwagenwunsch` with `int_haltewunsch`), roll at 0.8 m/s, never run for a bus, and
+  are drawn seated at a wheelchair's height wherever they are. The driver is told when one
+  waits at a door for the ramp, when one wants to get off, and when there was no room for one.
+- Known limits: OMSI's people have no wheelchair model, so the chair itself is not drawn; the
+  others of a LAN game see the host's people as the host draws them.
+
 ## Unreleased
 
 ### Renderer integration

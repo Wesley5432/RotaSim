@@ -403,6 +403,12 @@ impl PeopleSim {
                     )
                 }
             };
+            // (RotaSim: a wheelchair user sits in the chair, and rolls without steps)
+            let (mut input, mut footstep) = (input, footstep);
+            if p.wheelchair {
+                super::wheelchair::chair_anim(&mut input);
+                footstep = None;
+            }
             let p = &mut self.people[i];
             let ev = p.anim.advance(&p.ty.omsi, &input);
             // a foot down inside a vehicle: the link's step sound (outside there are none)
