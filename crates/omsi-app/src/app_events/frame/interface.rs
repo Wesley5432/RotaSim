@@ -420,17 +420,22 @@ impl App {
                 self.settings.ui_scale_window,
             );
         let title = std::mem::take(&mut self.menus.loading.title);
+        let shown = crate::ui::loading_new::LoadingShown {
+            title: &title,
+            progress: self.menus.loading.shown(),
+            opacity,
+            clock: self.menus.loading.clock(),
+            tip: self.menus.loading.tip(),
+            picture: self.menus.loading.picture.as_deref(),
+            cursor: self.input.cursor,
+        };
         ui.loading_screen(
             r,
             scene,
             s.config.width as f32,
             s.config.height as f32,
             scale,
-            &title,
-            self.menus.loading.shown(),
-            opacity,
-            self.menus.loading.clock(),
-            self.menus.loading.tip(),
+            &shown,
         );
         self.menus.loading.title = title;
     }

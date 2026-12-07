@@ -73,7 +73,7 @@ let failed = false;
 try {
   for (const [width, height] of sizes) {
     await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-    await page('Page.navigate', { url: `${origin}/ui/?check=${width}` });
+    await page('Page.navigate', { url: `${origin}/ui/?check=${width}&page=drive` });
     for (let i = 0; i < 300 && !(await evaluate("!!document.querySelector('.page-drive') && !!window.document.fonts && document.fonts.status === 'loaded'").catch(() => false)); i++) await new Promise((r) => setTimeout(r, 100));
     Object.assign(report, await evaluate(`import('${origin}/tests/drive-check.js').then((m) => m.run())`));
     await page('Page.navigate', { url: `${origin}/tests/multiplayer-check.html` });

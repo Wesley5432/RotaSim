@@ -20,6 +20,7 @@ import { TutorialsPage } from './pages/tutorials.js';
 import { AddonsPage } from './pages/addons.js';
 import { TimetablePage } from './pages/timetable.js';
 import { SetupPage } from './pages/setup.js';
+import { HomePage } from './pages/home.js';
 import { MobileApp } from './mobile/mobile.js';
 import { GameEndDialogs, watchGameEnds } from './crash.js';
 import { UpdateDialog, startUpdates } from './updates.js';
@@ -31,7 +32,7 @@ const PHONE = onPhone || new URLSearchParams(location.search).has('phone');
 if (PHONE) document.documentElement.classList.add('phone');
 
 const GROUPS = [
-  ['Play', [['drive', 'Drive', 'bus', DrivePage], ['depot', 'Depot', 'garage', DepotPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['games', 'Running games', 'gamepad', GamesPage]]],
+  ['Play', [['home', 'Home', 'home', HomePage], ['drive', 'Drive', 'bus', DrivePage], ['depot', 'Depot', 'garage', DepotPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['games', 'Running games', 'gamepad', GamesPage]]],
   ['Content', [['mods', 'Mods', 'puzzle', ModsPage], ['plugins', 'Plugins', 'power', PluginsPage], ['timetable', 'Timetable', 'clock', TimetablePage], ['addons', 'Add-ons', 'globe', AddonsPage]]],
   ['Options', [['settings', 'Settings', 'sliders', SettingsPage], ['controls', 'Controls', 'keyboard', ControlsPage], ['setup', 'Setup', 'folder', SetupPage]]],
   ['Help', [['tutorials', 'Tutorials', 'book', TutorialsPage], ['troubleshoot', 'Troubleshooting', 'alert', TroubleshootPage]]],

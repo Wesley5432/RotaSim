@@ -4,7 +4,8 @@ import { useEffect, useState } from '../vendor/preact-htm.js';
 
 export const S = {
   ready: false,
-  page: 'drive',
+  // (RotaSim's start page; `?page=drive` opens another, as the interface checks do)
+  page: (typeof location !== 'undefined' && new URLSearchParams(location.search).get('page')) || 'home',
   driveBeforeJoin: null,
   boot: null,
   settings: null,

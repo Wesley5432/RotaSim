@@ -6,7 +6,7 @@ use super::*;
 use omsi_ui::icons::Stage;
 
 /// The openOMSI wordmark (white letters, the orange "OMSI"), for the loading screen.
-const WORDMARK: &str = include_str!("../../../../assets/logos/openomsi-wordmark-light.svg");
+pub(super) const WORDMARK: &str = include_str!("../../../../assets/logos/openomsi-wordmark-light.svg");
 
 /// The pixels of a stretch of the loading bar `w` x `h` with its stripes: 45 degree bands of
 /// the accent `dark` and a lighter one `light`, `period` pixels apart along the bar, moved
@@ -26,13 +26,15 @@ fn stripe_pixels(w: u32, h: u32, period: u32, phase: u32, alpha: u8, dark: [u8; 
 /// The loading screen's colours: the background, the texts (the map's name, the tips), how
 /// far (the per cent), the accent (the bar, "TIPS"), the bar's track, and the bar's stripes -
 /// openOMSI's, or an interface theme's (`themes`).
-struct LoadingLook {
-    bg: [u8; 3],
-    text: [u8; 3],
-    ink: [u8; 3],
-    accent: [u8; 3],
-    track: [u8; 3],
+pub(super) struct LoadingLook {
+    pub(super) bg: [u8; 3],
+    pub(super) text: [u8; 3],
+    pub(super) ink: [u8; 3],
+    pub(super) accent: [u8; 3],
+    pub(super) track: [u8; 3],
     stripes: ([u8; 3], [u8; 3]),
+    /// (RotaSim's screen: the tip card)
+    pub(super) card: [u8; 3],
 }
 
 impl LoadingLook {
@@ -42,7 +44,7 @@ impl LoadingLook {
             [r, g, b]
         };
         match theme {
-            None => LoadingLook { bg: [18, 18, 18], text: [184, 184, 184], ink: [237, 237, 237], accent: [232, 160, 48], track: [42, 42, 42], stripes: ([232, 160, 48], [244, 182, 82]) },
+            None => LoadingLook { bg: [12, 14, 18], text: [190, 194, 200], ink: [242, 242, 242], accent: [232, 160, 48], track: [58, 62, 70], stripes: ([232, 160, 48], [244, 182, 82]), card: [24, 27, 33] },
             Some(t) => {
                 // (the palette in force: the theme's over the light or dark look)
                 let p = omsi_ui::theme::th();
@@ -53,6 +55,7 @@ impl LoadingLook {
                     accent: rgb(p.accent),
                     track: rgb(p.surface_2),
                     stripes: (rgb(p.accent), rgb(p.accent.lighten(0.18))),
+                    card: rgb(p.surface),
                 }
             }
         }
@@ -67,7 +70,17 @@ impl Ui {
     /// An interface theme (`themes`) gives its colours and its logo, which may itself be the
     /// bar: drawn along its path, or filled from the left, as far as the loading is.
     #[allow(clippy::too_many_arguments)]
-    pub fn loading_screen(&mut self, r: &Renderer, scene: &mut Scene, width: f32, height: f32, scale: f32, title: &str, progress: f32, opacity: f32, clock: f32, tip: (&str, f32)) {
+    pub fn loading_screen(&mut self, r: &Renderer, scene: &mut Scene, width: f32, height: f32, scale: f32, shown: &super::loading_new::LoadingShown) {
+        let (title, progress, opacity, clock) = (shown.title, shown.progress, shown.opacity, shown.clock);
+        let tip = (shown.tip.0, shown.tip.1);
+        // (RotaSim's own screen, unless a theme brings a logo of its own for it)
+        let theme_has_logo = crate::themes::current().is_some_and(|t| t.loading.logo.is_some());
+        if !theme_has_logo {
+            let look = LoadingLook::of(crate::themes::current().as_deref());
+            self.loading_rotasim(r, scene, width, height, scale, &look, shown);
+            return;
+        }
+        self.loading_hits = None;
         let s = scale.max(0.5);
         let k = (opacity.clamp(0.0, 1.0) * 16.0).round() / 16.0;
         if k <= 0.0 {
@@ -181,8 +194,8 @@ impl Ui {
 
     /// The loading screen alone, before the session's first picture.
     #[allow(clippy::too_many_arguments)]
-    pub fn loading(&mut self, r: &Renderer, scene: &mut Scene, width: f32, height: f32, scale: f32, title: &str, progress: f32, clock: f32, tip: (&str, f32)) {
-        self.loading_screen(r, scene, width, height, scale, title, progress, 1.0, clock, tip);
+    pub fn loading(&mut self, r: &Renderer, scene: &mut Scene, width: f32, height: f32, scale: f32, shown: &super::loading_new::LoadingShown) {
+        self.loading_screen(r, scene, width, height, scale, shown);
         self.text.end_frame(r, scene);
     }
 }

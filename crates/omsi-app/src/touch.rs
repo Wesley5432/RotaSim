@@ -402,6 +402,10 @@ impl App {
             return;
         }
         let p = Vec2::new(f.location.x as f32, f.location.y as f32);
+        // (RotaSim: a tap on the loading screen's tip card turns the tips)
+        if f.phase == TouchPhase::Started && self.loading_tap(p.x, p.y) {
+            return;
+        }
         match f.phase {
             TouchPhase::Started => self.finger_down(event_loop, f.id, p),
             TouchPhase::Moved => self.finger_move(f.id, p),

@@ -1122,6 +1122,14 @@ impl App {
             .loading
             .step(done as f32 / total.max(1) as f32, dt);
         self.menus.loading.title = name.trim().to_string();
+        if self.menus.loading.picture.is_none() {
+            // (RotaSim: the map's picture behind the loading screen, where it has one)
+            let cfg = omsi_cfg::resolve_path(&self.args.root, &self.args.map);
+            self.menus.loading.picture = cfg
+                .parent()
+                .map(|d| d.join("picture.jpg"))
+                .filter(|p| omsi_cfg::vfs::is_file(p));
+        }
         self.loading_frame(renderer, scene, name.trim(), self.menus.loading.shown());
         self.cam.starting = Some(cam);
         if let Some(limit) = self.args.exit_after {
@@ -1157,16 +1165,22 @@ impl App {
                     self.settings.ui_scale,
                     self.settings.ui_scale_window,
                 );
+            let shown = crate::ui::loading_new::LoadingShown {
+                title,
+                progress: shown,
+                opacity: 1.0,
+                clock: self.menus.loading.clock(),
+                tip: self.menus.loading.tip(),
+                picture: self.menus.loading.picture.as_deref(),
+                cursor: self.input.cursor,
+            };
             ui.loading(
                 &renderer,
                 &mut scene,
                 s.config.width as f32,
                 s.config.height as f32,
                 scale,
-                title,
-                shown,
-                self.menus.loading.clock(),
-                self.menus.loading.tip(),
+                &shown,
             );
             let acquired = s.acquire();
             // a swapchain that no longer fits the window (Vulkan says so after the switch

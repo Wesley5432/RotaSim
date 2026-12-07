@@ -1310,3 +1310,61 @@ html.phone .ail-tick { width: 28px; height: 28px; }
 .notes .notes-h1 { font-size: 15px; }
 .notes .notes-h2 { font-size: 14px; }
 .notes > :last-child { margin-bottom: 0; }
+
+/* RotaSim: the Home page (pages/home.js). The map's picture large under the drive as chosen,
+   leaning a little after the mouse; a road moving along its foot; tiles that rise under the
+   pointer. Motion stops where the system asks for less. */
+.page.page-home { padding: 20px 24px 28px; }
+.home { display: flex; flex-direction: column; gap: 18px; max-width: 1500px; margin: 0 auto; }
+.home-hero { position: relative; overflow: hidden; border-radius: 16px; min-height: 340px; display: flex; align-items: flex-end; background: #0d1014; --lx: 0; --ly: 0; isolation: isolate; }
+.home-hero-picture { position: absolute; inset: -24px; background: linear-gradient(135deg, #1d2a3a, #12161c 60%, #2a1d0c) center / cover no-repeat; transform: translate(calc(var(--lx) * -18px), calc(var(--ly) * -12px)) scale(1.04); transition: transform 0.35s ease-out; z-index: -2; }
+.home-hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 10, 13, 0.92) 0%, rgba(8, 10, 13, 0.7) 45%, rgba(8, 10, 13, 0.15) 100%), linear-gradient(0deg, rgba(8, 10, 13, 0.85), transparent 55%); z-index: -1; }
+.home-hero-body { padding: 36px 40px 56px; max-width: 760px; color: #f2f2f2; animation: home-in 0.5s ease-out both; }
+.home-hello { color: var(--accent); font-weight: 600; font-size: 14px; letter-spacing: 0.02em; }
+.home-title { font-size: clamp(30px, 4vw, 48px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; margin: 6px 0 14px; }
+.home-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+.home-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 320px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(6px); color: #e6e6e6; font-size: 13px; }
+.home-chip svg { flex: none; opacity: 0.8; }
+.home-warn { display: flex; align-items: center; gap: 6px; color: var(--warn); margin: -10px 0 16px; }
+.home-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.home-actions .btn.big { min-height: 48px; padding: 0 22px; font-size: 15px; border-radius: 12px; }
+.home-actions .btn.primary { box-shadow: 0 8px 24px rgba(232, 160, 48, 0.3); }
+.home-actions .btn.primary:hover:not(:disabled) { transform: translateY(-1px); }
+.btn.glass { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.14); color: #f2f2f2; backdrop-filter: blur(6px); }
+.btn.glass:hover { background: rgba(255, 255, 255, 0.18); }
+.home-road { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
+.home-road::before { content: ""; position: absolute; left: 0; right: -60px; top: 10px; height: 2px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.55) 0 26px, transparent 26px 52px); animation: home-dashes 1.4s linear infinite; }
+.home-road-bus { position: absolute; top: 1px; left: 0; color: var(--accent); animation: home-drive 14s linear infinite; }
+.home-lower { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 18px; align-items: start; }
+.home-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.home-tile { display: flex; align-items: center; gap: 14px; padding: 16px; text-align: left; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; animation: home-in 0.45s ease-out both; }
+.home-tile:nth-child(2) { animation-delay: 0.04s; } .home-tile:nth-child(3) { animation-delay: 0.08s; } .home-tile:nth-child(4) { animation-delay: 0.12s; } .home-tile:nth-child(5) { animation-delay: 0.16s; } .home-tile:nth-child(6) { animation-delay: 0.2s; }
+.home-tile:hover, .home-tile:focus-visible { transform: translateY(-3px); border-color: var(--accent); box-shadow: var(--shadow); outline: none; }
+.home-tile.live { border-color: var(--ok); }
+.home-tile-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+.home-tile-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.home-tile-text b { font-size: 15px; }
+.home-tile-text span { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.home-tile-go { color: var(--muted); transition: transform 0.15s ease, color 0.15s ease; }
+.home-tile:hover .home-tile-go, .home-tile:focus-visible .home-tile-go { color: var(--accent); transform: translateX(3px); }
+.home-quick { display: flex; flex-direction: column; gap: 12px; }
+.home-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-strong); }
+.home-card-head { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.home-card-head svg { color: var(--accent); }
+.home-card p { color: var(--muted); font-size: 12.5px; margin: 0; }
+.home-badge { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font-size: 11px; font-weight: 700; }
+.home-link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 13px; cursor: pointer; }
+.home-link:hover { text-decoration: underline; }
+@keyframes home-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes home-dashes { to { transform: translateX(-52px); } }
+@keyframes home-drive { from { transform: translateX(-30px); } to { transform: translateX(calc(100vw)); } }
+@media (max-width: 980px) { .home-lower { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  .home-hero-picture, .home-tile, .home-hero-body, .home-road::before, .home-road-bus { animation: none; transition: none; transform: none; }
+}
+/* on a phone: the hero shorter, beside the rail */
+.phone .page-home, .phone .m-main .home { padding: 0; }
+.phone .home-hero { min-height: 0; border-radius: 12px; }
+.phone .home-hero-body { padding: 18px 20px 34px; }
+.phone .home-title { font-size: 26px; margin-bottom: 10px; }
+.phone .home-chips { margin-bottom: 14px; }

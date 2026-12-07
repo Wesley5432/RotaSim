@@ -333,3 +333,32 @@ pub(crate) fn lift_key(app: &mut crate::App) {
     }
     app.service_msg = Some((text, 3.0));
 }
+
+impl crate::App {
+    /// RotaSim: a key on the loading screen: ← back a tip, → or Space on. True when taken.
+    pub(crate) fn loading_key(&mut self, key: winit::keyboard::PhysicalKey) -> bool {
+        use winit::keyboard::{KeyCode, PhysicalKey};
+        if self.cam.starting.is_none() || !self.menus.loading.up() {
+            return false;
+        }
+        let way = match key {
+            PhysicalKey::Code(KeyCode::ArrowLeft) => -1,
+            PhysicalKey::Code(KeyCode::ArrowRight | KeyCode::Space) => 1,
+            _ => return false,
+        };
+        self.menus.loading.turn_tip(way);
+        true
+    }
+
+    /// RotaSim: a click or a tap at `(x, y)` on the loading screen's tip card. True when taken.
+    pub(crate) fn loading_tap(&mut self, x: f32, y: f32) -> bool {
+        if self.cam.starting.is_none() || !self.menus.loading.up() {
+            return false;
+        }
+        let Some(way) = self.ui.as_ref().and_then(|u| u.loading_click(x, y)) else {
+            return false;
+        };
+        self.menus.loading.turn_tip(way);
+        true
+    }
+}

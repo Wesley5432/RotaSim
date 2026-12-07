@@ -14,6 +14,7 @@ mod hud;
 pub(crate) use hud::{SIZE_KEYS, window_size};
 mod information_bar;
 mod loading;
+pub mod loading_new;
 mod menu;
 mod perf_panel;
 mod text;
@@ -508,6 +509,10 @@ pub struct Ui {
     /// When the loading reached each mark of a theme's loading logo (by the loading screen's
     /// clock): they pop in from then (`omsi_ui::icons::Stage`).
     logo_marks: hashbrown::HashMap<String, f32>,
+    /// RotaSim's loading screen: the map's picture read (`loading_new`), and where its tip
+    /// card's arrows were drawn.
+    loading_picture: Option<loading_new::Picture>,
+    loading_hits: Option<loading_new::TipHits>,
 }
 
 impl Ui {
@@ -608,6 +613,8 @@ impl Ui {
             grips: [None; 3],
             caps: [f32::MAX; 3],
             logo_marks: Default::default(),
+            loading_picture: None,
+            loading_hits: None,
         })
     }
 
@@ -1213,6 +1220,13 @@ pub struct Loading {
     clock: f32,
     /// The tip shown first (a different one each start).
     tip0: usize,
+    /// RotaSim: tips turned on since (by the clock or the player), when the one shown came,
+    /// and whether the player chose it (it then stands longer).
+    tip_n: usize,
+    tip_since: f32,
+    tip_picked: bool,
+    /// The map's `picture.jpg`, shown behind (none: the plain colour).
+    pub picture: Option<std::path::PathBuf>,
     /// The world is there: how fast the bar runs to its end (a share a second).
     run: Option<f32>,
     /// The run has not had a frame yet: the time before it (the world being started, no
@@ -1226,7 +1240,7 @@ pub struct Loading {
 }
 
 /// The tips under the loading screen's "Tips", one at a time.
-pub const LOADING_TIPS: [&str; 9] = [
+pub const LOADING_TIPS: [&str; 12] = [
     "Shift+U puts the bus into service: the electrics, the engine and the lights in one go",
     "F1 is the driver's seat, F2 the passengers' view, F3 outside the bus and F4 the free camera",
     "Esc opens the menu: the options, the line and tour, saving and the photo mode",
@@ -1236,7 +1250,12 @@ pub const LOADING_TIPS: [&str; 9] = [
     "P pauses the game; Alt+S saves the situation",
     "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop",
     "Alt+U hides the whole interface for a clear view; press it again to bring it back",
+    "Alt+L works the wheelchair lift of your bus: out and down, up, and away",
+    "Wheelchair passengers wait for the ramp or the lift: stop, open their door and wait",
+    "On an old computer or the processor's graphics, Light graphics on the launcher's Home page keep the game smooth",
 ];
+/// How long a tip the player turned to stands before the next comes by itself (seconds).
+const TIP_PICKED_SECS: f32 = 15.0;
 /// How long a tip stands (seconds).
 const TIP_SECS: f32 = 6.0;
 
@@ -1299,6 +1318,12 @@ impl Loading {
         self.drawn = true;
         let dt = dt.clamp(0.0, 1.0);
         self.clock += dt.min(0.1);
+        let stands = if self.tip_picked { TIP_PICKED_SECS } else { TIP_SECS };
+        if self.clock - self.tip_since >= stands {
+            self.tip_n += 1;
+            self.tip_since = self.clock;
+            self.tip_picked = false;
+        }
         match self.run {
             None => {
                 // (by the clock: the time is what the bar goes along, and what the next load
@@ -1354,11 +1379,26 @@ impl Loading {
 
     /// The tip shown now and how far it is faded in: a new one every `TIP_SECS`, fading
     /// out and the next in.
-    pub fn tip(&self) -> (&'static str, f32) {
-        let n = (self.clock / TIP_SECS) as usize;
-        let t = self.clock - n as f32 * TIP_SECS;
-        let k = (t / 0.4).min((TIP_SECS - t) / 0.4).clamp(0.0, 1.0);
-        (LOADING_TIPS[(self.tip0 + n) % LOADING_TIPS.len()], k)
+    pub fn tip(&self) -> (&'static str, f32, usize, usize) {
+        let stands = if self.tip_picked { TIP_PICKED_SECS } else { TIP_SECS };
+        let t = self.clock - self.tip_since;
+        let k = (t / 0.25).min((stands - t) / 0.4).clamp(0.0, 1.0);
+        let n = (self.tip0 + self.tip_n) % LOADING_TIPS.len();
+        (LOADING_TIPS[n], k, n, LOADING_TIPS.len())
+    }
+
+    /// The player turns the tips: `way` -1 back, 1 on. The one chosen stands a while.
+    pub fn turn_tip(&mut self, way: i32) {
+        let len = LOADING_TIPS.len();
+        let next = if way < 0 { self.tip_n + len - 1 } else { self.tip_n + 1 };
+        self.tip_n = next % len;
+        self.tip_since = self.clock;
+        self.tip_picked = true;
+    }
+
+    /// Whether the loading screen stands (the tips can be turned).
+    pub fn up(&self) -> bool {
+        self.drawn && self.over_session().is_none_or(|o| o > 0.5) && self.out <= 0.0
     }
 
     /// The screen still stands over the session's pictures: how opaque it is (none: it is

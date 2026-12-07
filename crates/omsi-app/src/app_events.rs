@@ -211,6 +211,10 @@ impl ApplicationHandler for App {
                 if event.state == ElementState::Released
                     && matches!(event.physical_key, PhysicalKey::Code(c) if input_script::is_modifier(c) && !self.input.keys.contains(&c)) =>
                 {}
+            // (RotaSim: ← → and Space turn the loading screen's tips)
+            WindowEvent::KeyboardInput { ref event, .. }
+                if event.state == ElementState::Pressed
+                    && self.loading_key(event.physical_key) => {}
             WindowEvent::KeyboardInput { event, .. } => {
                 // a plugin's text field being typed into takes the keys pressed (their
                 // releases go on, so that nothing held stays held)
@@ -461,6 +465,12 @@ impl ApplicationHandler for App {
                 button: winit::event::MouseButton::Left,
                 ..
             } => {
+                // (RotaSim: a click on the loading screen's tip card turns the tips)
+                if state == ElementState::Pressed
+                    && self.loading_tap(self.input.cursor.0, self.input.cursor.1)
+                {
+                    return;
+                }
                 // while the plugins' panels have the mouse its clicks are theirs, none the bus's
                 if self.integrations.plugin_focus() {
                     self.plugin_click(state == ElementState::Pressed);

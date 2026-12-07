@@ -8,7 +8,20 @@ Releases are started by hand from `main` as the beta `MAJOR.MINOR.PATCH`, and te
 promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the downloads are on the
 [Releases](https://github.com/openOMSI-org/openOMSI/releases) page.
 
-## RotaSim 1.0 (fork)
+## RotaSim 0.1.0 (fork)
+
+RotaSim's first version: 0.1.0 (the `VERSION` file holds `0.1`; the patch number comes from
+the release tags).
+
+### A new start page and loading screen
+
+- **Home**, the launcher's new first page (also the first tab on a phone): the map chosen,
+  large over its picture, which leans a little after the mouse, with the bus, line, tour, time
+  and weather as chips; **Drive now**, **Continue** (the last situation) and **Plan the trip**;
+  tiles to the other pages that the arrow keys walk; the graphics for the computer (Light,
+  Balanced, Enhanced) and the wheelchair passengers and lift as switches. Enter starts the
+  drive. `?page=drive` in the address opens another page first. Motion stops where the system
+  asks for less.
 
 RotaSim is an independent fork of openOMSI, based on openOMSI's main branch after 0.3.59 beta
 (commit 9fbd4dbad, with every fix up to 6 December 2026). Its releases are on
