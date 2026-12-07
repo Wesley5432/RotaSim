@@ -1,6 +1,6 @@
 {
-  "name": "openOMSI Remote",
-  "short_name": "openOMSI",
+  "name": "RotaSim Remote",
+  "short_name": "RotaSim",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
