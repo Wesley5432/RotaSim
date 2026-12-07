@@ -74,6 +74,31 @@ pub fn ramp_out(since: Option<f64>, now: f64) -> bool {
     since.is_some_and(|s| now - s >= RAMP_SECONDS)
 }
 
+/// How far behind the stop's sign (m) the door with the lift or the ramp stands once a bus
+/// has stopped with its front door at the sign: the middle door of a city bus.
+pub const LIFT_DOOR_BACK: f64 = 5.0;
+/// How far apart wheelchair users wait one behind the other (m).
+const CHAIR_GAP: f64 = 1.3;
+
+/// Where a wheelchair user waits at a stop at `pos` heading `heading` (degrees) whose people
+/// gather at `gather` (a metre out towards the road, a metre along): out at the kerb as they
+/// do, `LIFT_DOOR_BACK` behind the sign, `before` others in a wheelchair ahead of them; and
+/// the heading (radians) that faces the road.
+pub fn kerb_spot(pos: DVec3, heading: f64, gather: DVec3, before: usize) -> (DVec3, f64) {
+    let h = heading.to_radians();
+    let fwd = glam::DVec2::new(h.sin(), h.cos());
+    // (the gather point less its metre along: the kerb across from the sign)
+    let out = gather.truncate() - pos.truncate() - fwd;
+    let back = LIFT_DOOR_BACK + CHAIR_GAP * before as f64;
+    let at = gather.truncate() - fwd * (1.0 + back);
+    let yaw = if out.length_squared() > 1e-6 {
+        out.x.atan2(out.y)
+    } else {
+        h
+    };
+    (DVec3::new(at.x, at.y, pos.z), yaw)
+}
+
 /// Of the entries `list` lets a passenger use (their path points, none for the others), the
 /// one nearest place `seat` of bus `bn`: a wheelchair user boards right by their space.
 pub(super) fn chair_entry(
@@ -121,21 +146,36 @@ impl PeopleSim {
         }
     }
 
-    /// Waiting at the stop (`Task::WaitingForBus`), at waiting place `sp` of stop `stop`
-    /// if they have one: seated in the chair on its floor (in front of a bench), else where
-    /// they are. What the driver was told about them goes with the bus that left.
+    /// Waiting at the stop (`Task::WaitingForBus`) of stop `stop`: at the kerb where the door
+    /// with the lift or the ramp (the middle door of most buses) comes to stand, facing the
+    /// road (`kerb_spot`), a little further back for each other wheelchair user waiting
+    /// there; without a stop at waiting place `sp`, else where they are. What the driver was
+    /// told about them goes with the bus that left.
     pub(super) fn chair_wait(&mut self, i: usize, sp: Option<&WaitSpot>, stop: Option<i64>) {
-        let stop_z = stop.and_then(|s| self.stops.get(&s)).map(|s| s.pos.z);
+        let stop_info = stop.and_then(|s| self.stops.get(&s));
+        let stop_z = stop_info.map(|s| s.pos.z);
+        let before = (0..i)
+            .filter(|&j| {
+                self.people[j].wheelchair
+                    && matches!(&self.people[j].state, State::Pax(x)
+                        if x.stop == stop && x.task == Task::WaitingForBus)
+            })
+            .count();
+        let kerb = stop_info.map(|s| kerb_spot(s.pos, s.heading, s.gather, before));
         let Some(p) = self.pax_mut(i) else { return };
         p.chair_told = 0;
         p.ramp_since = None;
-        let floor = match sp {
-            Some(sp) => DVec3::new(
+        let floor = match (kerb, sp) {
+            (Some((at, yaw)), _) => {
+                p.yaw = yaw;
+                at
+            }
+            (None, Some(sp)) => DVec3::new(
                 sp.pos.x,
                 sp.pos.y,
                 place_floor(sp, stop_z.unwrap_or(sp.pos.z)),
             ),
-            None => p.pos,
+            (None, None) => p.pos,
         };
         self.chair_on(i, floor);
     }

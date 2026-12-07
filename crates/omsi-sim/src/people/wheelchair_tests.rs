@@ -284,3 +284,24 @@ fn no_more_wheelchair_users_get_on_than_the_bus_has_spaces() {
     h.player_chair_spaces = 2;
     assert_eq!(h.reserve_chair_place(&bus, &off, None), Some(1));
 }
+
+#[test]
+fn a_wheelchair_user_waits_at_the_kerb_where_the_lift_door_stops() {
+    // a stop heading north (+y), its people gathering a metre out east (+x) and a metre on
+    let pos = DVec3::new(10.0, 20.0, 0.2);
+    let gather = DVec3::new(11.0, 21.0, 0.2);
+    let (at, yaw) = kerb_spot(pos, 0.0, gather, 0);
+    assert!((at.x - 11.0).abs() < 1e-9, "out at the kerb");
+    assert!(
+        (at.y - (20.0 - LIFT_DOOR_BACK)).abs() < 1e-9,
+        "by the middle door"
+    );
+    assert_eq!(at.z, 0.2);
+    assert!(
+        (yaw - std::f64::consts::FRAC_PI_2).abs() < 1e-9,
+        "facing the road"
+    );
+    // the next one waits behind
+    let (second, _) = kerb_spot(pos, 0.0, gather, 1);
+    assert!(second.y < at.y - 1.0);
+}
