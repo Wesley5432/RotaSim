@@ -3215,7 +3215,8 @@ pub fn effective_mode(v: &Value) -> &'static str {
     }
 }
 
-/// The Graphics settings' quality presets: Low, Medium, High, Extra, Max and Ultra, shared by the
+/// The Graphics settings' quality presets: Low, Medium, High, Extra, Max, Ultra and (RotaSim)
+/// Photorealistic, shared by the
 /// launcher and the game's options. A preset sets the graphics mode as well - Low is Vanilla (as
 /// OMSI 2 draws), Medium Vanilla+ (the defaults), High and above Enhanced - and, in Enhanced, how
 /// much of its light is switched on: High enables the street lamps' shadows, Extra the clouds' shadow, the
@@ -3223,8 +3224,14 @@ pub fn effective_mode(v: &Value) -> &'static str {
 /// mirrors drawn as the picture, Ultra Real-Time Ray Tracing on top of all of it. Each is a step up in cost and the
 /// light's own shadows (cached tiles, a handful of passes) are far from the dearest of them. The
 /// texture memory is left as it is.
-pub fn graphics_presets() -> [(&'static str, Value); 6] {
-    // per level: Low, Medium, High, Extra, Max, Ultra
+///
+/// RotaSim: Photorealistic is Ultra and everything Enhanced draws for a picture closer to a
+/// photograph - the ray-traced bounce light, the ground's relief, road dirt where it lands, the
+/// lights in the rain and frosted windows, and more of the far scenery - for a
+/// strong graphics card; Low stays the one for an old PC. (Snow on the roads stays the
+/// player's own choice, as with every preset.)
+pub fn graphics_presets() -> [(&'static str, Value); 7] {
+    // per level: Low, Medium, High, Extra, Max, Ultra, Photorealistic
     let graphics = [
         "vanilla",
         "vanilla_plus",
@@ -3232,27 +3239,28 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
         "enhanced",
         "enhanced",
         "enhanced",
+        "enhanced",
     ];
-    let msaa = [1, 2, 2, 4, 4, 4];
-    let scale = ["0.75", "auto", "auto", "auto", "auto", "auto"];
-    let anisotropy = [2, 8, 8, 8, 16, 16];
-    let shadow = [512, 2048, 2048, 2048, 4096, 4096];
-    let mirror = [128, 256, 256, 512, 512, 512];
-    let refresh = ["eco", "full", "full", "full", "full", "full"];
-    let view = ["300", "auto", "auto", "auto", "2000", "2000"];
-    let obj_size = [0.03, 0.013, 0.013, 0.01, 0.005, 0.005];
-    let obj_dist = ["300", "auto", "auto", "auto", "1500", "1500"];
-    let rain = ["low", "high", "high", "high", "high", "high"];
-    let light_shadows = ["off", "off", "street", "street", "all", "all"];
-    let street_light = ["off", "off", "off", "auto", "on", "on"];
-    let puddles = ["off", "high", "low", "high", "high", "high"];
+    let msaa = [1, 2, 2, 4, 4, 4, 4];
+    let scale = ["0.75", "auto", "auto", "auto", "auto", "auto", "auto"];
+    let anisotropy = [2, 8, 8, 8, 16, 16, 16];
+    let shadow = [512, 2048, 2048, 2048, 4096, 4096, 4096];
+    let mirror = [128, 256, 256, 512, 512, 512, 512];
+    let refresh = ["eco", "full", "full", "full", "full", "full", "full"];
+    let view = ["300", "auto", "auto", "auto", "2000", "2000", "2000"];
+    let obj_size = [0.03, 0.013, 0.013, 0.01, 0.005, 0.005, 0.003];
+    let obj_dist = ["300", "auto", "auto", "auto", "1500", "1500", "2000"];
+    let rain = ["low", "high", "high", "high", "high", "high", "high"];
+    let light_shadows = ["off", "off", "street", "street", "all", "all", "all"];
+    let street_light = ["off", "off", "off", "auto", "on", "on", "on"];
+    let puddles = ["off", "high", "low", "high", "high", "high", "high"];
     let mirror_quality = [
-        "standard", "standard", "standard", "standard", "enhanced", "enhanced",
+        "standard", "standard", "standard", "standard", "enhanced", "enhanced", "enhanced",
     ];
     std::array::from_fn(|i| {
         let low = i == 0;
         let preset = json!({
-            "graphics": graphics[i], "ray_tracing": i == 5, "msaa": msaa[i], "anisotropy": anisotropy[i],
+            "graphics": graphics[i], "ray_tracing": i >= 5, "msaa": msaa[i], "anisotropy": anisotropy[i],
             "shadow_size": shadow[i], "clouds": true, "rain_quality": rain[i], "windy_trees": !low, "detailed_trees": !low,
             "view_distance": view[i], "min_obj_size": obj_size[i], "max_obj_dist": obj_dist[i],
             "mirror_size": mirror[i], "mirror_refresh": refresh[i], "mirror_quality": mirror_quality[i], "render_scale": scale[i],
@@ -3261,6 +3269,18 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
             "street_light": street_light[i], "puddles": puddles[i],
         });
         let mut preset = preset;
+        // (Photorealistic: all Enhanced has on top of Ultra)
+        if i == 6 {
+            for (k, x) in [
+                ("rt_gi", json!(true)),
+                ("ground_bump", json!(true)),
+                ("procedural_dirt", json!(true)),
+                ("rain_lights", json!(true)),
+                ("window_frost", json!(true)),
+            ] {
+                preset[k] = x;
+            }
+        }
         // (Low is Vanilla, which draws no ambient occlusion or detail grain: it leaves them as
         // they are. Sun shadows are a separate choice: Low starts them off, the other presets on)
         if low {
@@ -3269,7 +3289,15 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
             }
         }
         (
-            ["Low", "Medium", "High", "Extra", "Max", "Ultra"][i],
+            [
+                "Low",
+                "Medium",
+                "High",
+                "Extra",
+                "Max",
+                "Ultra",
+                "Photorealistic",
+            ][i],
             preset,
         )
     })

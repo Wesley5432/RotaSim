@@ -560,7 +560,7 @@ pub(super) fn select_row(
 
 /// The quality presets (`graphics_presets`, as the launcher's): Low to Ultra, each with its
 /// graphics mode.
-pub(super) fn presets(_file: &serde_json::Value) -> [(&'static str, serde_json::Value); 6] {
+pub(super) fn presets(_file: &serde_json::Value) -> [(&'static str, serde_json::Value); 7] {
     omsi_launcher_lib::graphics_presets()
 }
 

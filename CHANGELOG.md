@@ -8,6 +8,30 @@ Releases are started by hand from `main` as the beta `MAJOR.MINOR.PATCH`, and te
 promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the downloads are on the
 [Releases](https://github.com/openOMSI-org/openOMSI/releases) page.
 
+## RotaSim 0.1.1 (fork, not released yet)
+
+### Wheelchair passengers and the bus's own lift
+
+- **A bus's own lift**: an OMSI 2 bus whose model has one (meshes named `elevador`, `rampa`,
+  `Rampe`, `lift`, ... - a Caio Apache VIP IV's) is worked by RotaSim's lift key, on the left
+  or the right side, whatever its author called its variables; stowed, it is the bus's own
+  switches' again, and RotaSim's made-up platform is not drawn for it.
+- **The bus's own wheelchair** (meshes named `cadeira`, `cadeirante`, `wheelchair`,
+  `Rollstuhl`) is drawn under the passengers in a wheelchair, with the bus's textures.
+- **Wheelchair spaces**: no more passengers in a wheelchair get on than the bus has spaces
+  (those its model shows, else one).
+- Passengers in a wheelchair wait at the kerb where the door with the lift stops, five metres
+  behind the stop's sign.
+
+### Graphics
+
+- **Photorealistic**, a seventh quality preset: Ultra with the ray-traced bounce light, the
+  ground's relief, road dirt, the lights in the rain, frosted windows and more far scenery.
+  Low stays the one for an old PC.
+- **ReShade** support ([docs/RESHADE.md](docs/RESHADE.md)): found next to the game, it gets
+  the graphics API its library is for, frame generation stays off, and its `ReShade.ini` is
+  told of RotaSim's reversed depth for its depth effects.
+
 ## RotaSim 0.1.0 (fork)
 
 RotaSim's first version: 0.1.0 (the `VERSION` file holds `0.1`; the patch number comes from

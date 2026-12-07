@@ -35,11 +35,23 @@ fn quality_presets_set_the_mode_and_keep_the_rest() {
             "enhanced",
             "enhanced",
             "enhanced",
+            "enhanced_plus",
             "enhanced_plus"
         ]
     );
     let names: Vec<&str> = graphics_presets().iter().map(|(n, _)| *n).collect();
-    assert_eq!(names, ["Low", "Medium", "High", "Extra", "Max", "Ultra"]);
+    assert_eq!(
+        names,
+        [
+            "Low",
+            "Medium",
+            "High",
+            "Extra",
+            "Max",
+            "Ultra",
+            "Photorealistic"
+        ]
+    );
     // Medium is what the game starts with
     let defaults = settings_from_text(None);
     let medium = &graphics_presets()[1].1;

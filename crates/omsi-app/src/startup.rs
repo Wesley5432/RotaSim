@@ -307,6 +307,10 @@ pub(crate) fn backend_order() -> Vec<GraphicsApi> {
     }
     let settings = crate::settings::Settings::load();
     let chosen = omsi_cfg::flags::OMSI_BACKEND.var().map(str::to_string).unwrap_or(settings.graphics_api.clone());
+    // (RotaSim: ReShade next to the game, on Auto: the API its library is for)
+    crate::reshade::prepare();
+    let reshade_api = crate::reshade::found().and_then(|r| r.proxy.as_deref()).and_then(crate::reshade::api_for);
+    let chosen = match reshade_api { Some(api) if chosen == "auto" && omsi_cfg::flags::OMSI_BACKEND.var().is_none() => api.to_owned(), _ => chosen };
     let wanted = if settings.vr_requested() {
         "dx12".to_owned()
     } else if let Some(t) = settings.temporal_upscaling().filter(|_| omsi_cfg::flags::OMSI_BACKEND.var().is_none()) {

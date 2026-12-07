@@ -1473,7 +1473,7 @@ impl Settings {
     /// Windows' frame generation where it can run: read when the window is made and when the
     /// graphics menu applies.
     pub fn frame_generation_kind(&self) -> Option<omsi_render::FrameGenerationKind> {
-        omsi_render::FrameGenerationKind::runnable(&self.frame_generation, self.temporal_upscaling(), &self.graphics_api)
+        omsi_render::FrameGenerationKind::runnable(&self.frame_generation, self.temporal_upscaling(), &self.graphics_api).filter(|_| !crate::reshade::present())
     }
 
     /// Frame generation as asked for, with the upscaler it works with chosen (asked every frame:
@@ -1481,7 +1481,7 @@ impl Settings {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn frame_generation(&self) -> bool {
         let upscaler = omsi_render::TemporalUpscaler::parse(&self.upscaler).filter(|_| !self.vr_requested() && !self.triple.enabled);
-        omsi_render::FrameGenerationKind::parse(&self.frame_generation).is_some_and(|k| upscaler.is_some_and(|u| k.takes(u)))
+        omsi_render::FrameGenerationKind::parse(&self.frame_generation).is_some_and(|k| upscaler.is_some_and(|u| k.takes(u))) && !crate::reshade::present()
     }
 
     pub fn render_options(&self) -> omsi_render::RenderOptions {

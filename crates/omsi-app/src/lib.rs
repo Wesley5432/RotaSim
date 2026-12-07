@@ -15,6 +15,7 @@ mod admin;
 mod admin_panel;
 mod auto_announce;
 mod player_list;
+mod reshade;
 mod voice_chat;
 use omsi_platform::discord;
 use omsi_scene::check;
