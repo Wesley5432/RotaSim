@@ -3261,3 +3261,5 @@
 "The map live behind the loading screen, with your bus": "Bản đồ trực tiếp phía sau màn hình tải, cùng xe buýt của bạn"
 "Wheelchair passengers and the bus's own lift": "Hành khách xe lăn và thang nâng của chính xe buýt"
 "Light graphics for old computers and integrated graphics": "Đồ họa nhẹ cho máy tính cũ và đồ họa tích hợp"
+"3D enhancement": "Tăng cường 3D"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Đồ họa nâng cao: lượt cuối được dẫn bởi độ sâu của cảnh - bóng tiếp xúc, ánh sáng xuyên lá, da mềm hơn, tương phản cục bộ. Theo tinh thần trình kết xuất nơ-ron, trên mọi card đồ họa; phép tính đơn giản, không phải mô hình AI"

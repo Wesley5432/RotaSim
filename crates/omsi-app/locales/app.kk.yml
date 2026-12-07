@@ -3551,3 +3551,5 @@
 "The map live behind the loading screen, with your bus": "Жүктеу экранының артында тікелей карта, автобусыңызбен"
 "Wheelchair passengers and the bus's own lift": "Арбадағы жолаушылар және автобустың өз көтергіші"
 "Light graphics for old computers and integrated graphics": "Ескі компьютерлер мен кірістірілген графикаға арналған жеңіл графика"
+"3D enhancement": "3D жақсарту"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Жақсартылған графика: сахна тереңдігі басқаратын соңғы өту — жанасу көлеңкелері, жапырақ арқылы өтетін жарық, жұмсақ тері, жергілікті контраст. Нейрорендерер рухында, кез келген бейнекартада; қарапайым арифметика, AI моделі емес"

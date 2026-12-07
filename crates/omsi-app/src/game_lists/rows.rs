@@ -128,6 +128,7 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "led_glow" => (0..16).map(|v| v as f32).collect(),
         "night_brightness" => (0..=12).map(|v| v as f32 * 0.25).collect(),
         "nightmap_glow" => (0..=16).map(|v| v as f32 * 0.25).collect(),
+        "enhance_3d" => (0..=8).map(|v| v as f32 * 0.25).collect(),
         "fsr_sharpness" | "dlss_sharpness" => (0..=20).map(|v| v as f32 * 0.05).collect(),
         "driving_motion_blur_intensity" => (0..=20).map(|v| v as f32 * 0.05).collect(),
         "reflections" => (0..=20).map(|v| v as f32 / 20.0).collect(),

@@ -9485,3 +9485,7 @@ _version: 2
   en: "Wheelchair passengers and the bus's own lift"
 "Light graphics for old computers and integrated graphics":
   en: "Light graphics for old computers and integrated graphics"
+"3D enhancement":
+  en: "3D enhancement"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model":
+  en: "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model"

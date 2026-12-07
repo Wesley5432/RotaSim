@@ -3312,3 +3312,5 @@
 "The map live behind the loading screen, with your bus": "로딩 화면 뒤의 실시간 지도와 내 버스"
 "Wheelchair passengers and the bus's own lift": "휠체어 승객과 버스 자체 리프트"
 "Light graphics for old computers and integrated graphics": "오래된 컴퓨터와 내장 그래픽을 위한 가벼운 그래픽"
+"3D enhancement": "3D 향상"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "향상된 그래픽: 장면의 깊이로 안내되는 마지막 패스 - 접촉 그림자, 잎을 통과하는 빛, 부드러운 피부, 국소 대비. 뉴럴 렌더러의 방식을 모든 그래픽 카드에서; 단순한 계산이며 AI 모델이 아닙니다"

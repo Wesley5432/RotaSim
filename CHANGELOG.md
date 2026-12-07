@@ -22,6 +22,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **RotaSim's own logo** on every platform: the app icons, the installers, the launcher and
   the loading screen's wordmark.
 
+### 3D enhancement: a neural renderer's touch, on any graphics card
+
+- **3D enhancement** (Settings → Graphics, Enhanced): a last pass over the picture guided by
+  the scene's depth, in the spirit of DLSS 5's neural rendering but plain arithmetic that runs
+  on any card - contact shadows in the gaps the shadow map misses, leaves glowing against a
+  low sun, softer skin close by, and a little local contrast without halos. About a
+  millisecond at 1080p, with fewer steps on integrated Intel and AMD chips and on phones. Off
+  by default; the Max, Ultra and Photorealistic presets turn it on (0.5, 0.75, 1).
+
 ### Wheelchair passengers and the bus's own lift
 
 - **A bus's own lift**: an OMSI 2 bus whose model has one (meshes named `elevador`, `rampa`,

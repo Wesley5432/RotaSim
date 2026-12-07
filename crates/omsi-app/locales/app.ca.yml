@@ -4407,3 +4407,5 @@
 "The map live behind the loading screen, with your bus": "El mapa en directe darrere la pantalla de càrrega, amb el teu autobús"
 "Wheelchair passengers and the bus's own lift": "Passatgers en cadira de rodes i l'elevador del mateix autobús"
 "Light graphics for old computers and integrated graphics": "Gràfics lleugers per a ordinadors antics i gràfics integrats"
+"3D enhancement": "Millora 3D"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Gràfics millorats: un darrer pas guiat per la profunditat de l'escena - ombres de contacte, llum a través de les fulles, pell més suau, contrast local. A l'estil d'un renderitzador neuronal, amb qualsevol targeta gràfica; aritmètica simple, no un model d'IA"

@@ -3606,3 +3606,5 @@
 "The map live behind the loading screen, with your bus": "読み込み画面の後ろにライブのマップとあなたのバス"
 "Wheelchair passengers and the bus's own lift": "車いすの乗客とバス自身のリフト"
 "Light graphics for old computers and integrated graphics": "古いPCや内蔵グラフィックス向けの軽量グラフィックス"
+"3D enhancement": "3D強化"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "拡張グラフィック: シーンの深度に導かれる最終パス - 接触影、葉を透ける光、柔らかな肌、局所コントラスト。ニューラルレンダラーの発想を、どのグラフィックカードでも。単純な計算で、AIモデルではありません"

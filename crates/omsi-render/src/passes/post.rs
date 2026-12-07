@@ -13,6 +13,8 @@ impl Renderer {
         puddles_on: bool,
         timers: &mut PassTimers,
     ) {
+        // (the 3D enhancement first: the glow and the exposure see the picture it leaves)
+        self.encode_enhance_3d(encoder, f, puddles_on, timers);
         let (width, height, lighting, dt) = (f.width, f.height, f.lighting, f.dt);
         let (with_overlays, lead_view, rt_frame) = (f.with_overlays, f.lead_view, f.rt_frame);
         let scene_view = f.scene_view();

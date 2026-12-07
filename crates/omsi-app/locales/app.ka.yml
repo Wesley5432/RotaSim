@@ -4712,3 +4712,5 @@
 "The map live behind the loading screen, with your bus": "რუკა პირდაპირ ჩატვირთვის ეკრანის უკან, თქვენი ავტობუსით"
 "Wheelchair passengers and the bus's own lift": "ეტლით მოსარგებლე მგზავრები და ავტობუსის საკუთარი ლიფტი"
 "Light graphics for old computers and integrated graphics": "მსუბუქი გრაფიკა ძველი კომპიუტერებისა და ჩაშენებული გრაფიკისთვის"
+"3D enhancement": "3D გაუმჯობესება"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "გაუმჯობესებული გრაფიკა: სცენის სიღრმით მართული ბოლო გავლა - კონტაქტური ჩრდილები, ფოთლებში გამავალი შუქი, რბილი კანი, ლოკალური კონტრასტი. ნეირორენდერერის სულისკვეთებით, ნებისმიერ ვიდეობარათზე; მარტივი არითმეტიკა, არა AI მოდელი"

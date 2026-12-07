@@ -3925,3 +3925,5 @@
 "The map live behind the loading screen, with your bus": "De kaart live achter het laadscherm, met je bus"
 "Wheelchair passengers and the bus's own lift": "Rolstoelpassagiers en de eigen lift van de bus"
 "Light graphics for old computers and integrated graphics": "Lichte graphics voor oude computers en geïntegreerde graphics"
+"3D enhancement": "3D-verbetering"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Verbeterde graphics: een laatste pass, geleid door de diepte van de scène - contactschaduwen, licht door bladeren, zachtere huid, lokaal contrast. In de geest van een neurale renderer, op elke videokaart; eenvoudige rekenkunde, geen AI-model"

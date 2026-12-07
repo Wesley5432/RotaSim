@@ -177,6 +177,17 @@ turns it off when the graphics card is the limit.
   night map in the main view of Enhanced, like an exterior display, but not a light map or an
   LED panel's own glow. Off by default; mirrors, photos, off-screen pictures and headset eyes
   keep their original look.
+- **3D enhancement** (`enhance_3d`, Off to 2): a last pass over the lit picture, before its
+  glow and tone curve, guided by the depth prepass - what a neural renderer such as DLSS 5
+  adds to a finished frame, done with plain arithmetic on any graphics card (it is not an AI
+  model). Contact shadows where the shadow map is too coarse (a kerb's foot, a wheel arch),
+  green leaves glowing a little against a low sun, skin tones close by softened, and a touch
+  of local contrast that the depth keeps from making halos. The sky, the screens and LED
+  panels are left alone. It needs Enhanced with ambient occlusion (the depth prepass), and is
+  drawn in the window's own view only. The cost is about a millisecond at 1080p: a dedicated
+  card (GeForce, Radeon, Arc) marches 10 steps for the contact shadows (8 over 4K), Apple's
+  chips 8, an integrated chip (Intel UHD/Iris Xe, an AMD APU) or a phone 5, with a shorter
+  reach. Off by default; the Max, Ultra and Photorealistic presets set 0.5, 0.75 and 1.
 - **LED glow** (`led_glow`, 0–15): how bright an LED destination matrix's dots burn, with a halo.
 - **LED mip strength** (`led_mips`, 0–4): how sharp an LED matrix stays. 0 gives the sharpest
   dots and the worst shimmer; 4 is calm; 1.3 keeps the dots a couple of pixels across.

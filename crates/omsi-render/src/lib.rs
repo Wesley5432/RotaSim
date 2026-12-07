@@ -33,6 +33,7 @@ mod vehicle_dirt;
 pub use vehicle_dirt::{
     DIRT_VEHICLES, DIRT_VEHICLES_CLASSIC, VehicleDirt, WIPER_PLACES, WIPERS_PER_BODY, WiperField,
 };
+mod enhance3d;
 mod gpu;
 mod lighting;
 pub mod pipeline_cache;
@@ -178,6 +179,11 @@ pub struct Renderer {
     /// renderer keeps it separately from the lighting so a view that is not the player's own
     /// (a mirror, a photo, an off-screen picture) can leave it out.
     nightmap_glow: f32,
+    /// The 3D enhancement's strength, from `Settings::enhance_3d` (0 = off), and its pass,
+    /// made the first time a frame wants it (enhance3d.rs). Like the nightmap glow, kept
+    /// apart from the lighting so the views that are not the player's own leave it out.
+    enhance_3d: f32,
+    enhance3d: crate::enhance3d::Slot,
     temporal_kept: Option<temporal::Runtime>,
     /// The upscaler failed while the card was out of memory: the options it was drawn with,
     /// tried once more when the texture budget has had its time (`retry_upscaler`), its

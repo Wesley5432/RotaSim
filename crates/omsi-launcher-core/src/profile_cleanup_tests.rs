@@ -263,6 +263,7 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
         "brightness",
         "night_brightness",
         "nightmap_glow",
+        "enhance_3d",
         "gpu_texture_compression",
     ] {
         assert!(GRAPHICS_PROFILE_KEYS.contains(&k), "{k}");

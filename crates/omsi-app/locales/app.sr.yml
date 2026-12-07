@@ -4712,3 +4712,5 @@
 "The map live behind the loading screen, with your bus": "Мапа уживо иза екрана учитавања, са вашим аутобусом"
 "Wheelchair passengers and the bus's own lift": "Путници у колицима и сопствени лифт аутобуса"
 "Light graphics for old computers and integrated graphics": "Лагана графика за старије рачунаре и интегрисану графику"
+"3D enhancement": "3D побољшање"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Побољшана графика: последњи пролаз вођен дубином сцене - контактне сенке, светло кроз лишће, мекша кожа, локални контраст. У духу неуронског рендерера, на било којој графичкој картици; проста аритметика, не AI модел"

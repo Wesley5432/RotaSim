@@ -3659,3 +3659,5 @@
 "The map live behind the loading screen, with your bus": "Мапа наживо за екраном завантаження, з вашим автобусом"
 "Wheelchair passengers and the bus's own lift": "Пасажири на візках і власний підйомник автобуса"
 "Light graphics for old computers and integrated graphics": "Легка графіка для старих комп'ютерів і вбудованої відеокарти"
+"3D enhancement": "3D-покращення"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Покращена графіка: фінальний прохід за глибиною сцени — контактні тіні, світло крізь листя, м'якша шкіра, локальний контраст. У дусі нейрорендера, на будь-якій відеокарті; проста арифметика, не модель ШІ"

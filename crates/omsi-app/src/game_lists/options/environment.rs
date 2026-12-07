@@ -84,6 +84,10 @@ pub(super) fn option_set_environment(
             app.edit_weather(|w| w.wind.0 = v);
             None
         }
+        "enhance_3d" => {
+            app.settings.enhance_3d = v.clamp(0.0, 2.0);
+            Some(("enhance_3d", app.settings.enhance_3d.to_string()))
+        }
         "nightmap_glow" => {
             app.settings.nightmap_glow = v.clamp(0.0, 4.0);
             Some(("nightmap_glow", app.settings.nightmap_glow.to_string()))
@@ -152,6 +156,7 @@ pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
     let s = &app.settings;
     Some(match verb {
         "nightmap_glow" => s.nightmap_glow,
+        "enhance_3d" => s.enhance_3d,
         "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,
         _ => return None,
     })

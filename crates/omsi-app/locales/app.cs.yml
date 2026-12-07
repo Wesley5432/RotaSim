@@ -3568,3 +3568,5 @@
 "The map live behind the loading screen, with your bus": "Mapa naživo za obrazovkou načítání, s vaším autobusem"
 "Wheelchair passengers and the bus's own lift": "Cestující na vozíku a vlastní plošina autobusu"
 "Light graphics for old computers and integrated graphics": "Lehká grafika pro starší počítače a integrovanou grafiku"
+"3D enhancement": "3D vylepšení"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Vylepšená grafika: závěrečný průchod řízený hloubkou scény – kontaktní stíny, světlo skrz listí, jemnější pleť, místní kontrast. V duchu neuronového renderu, na jakékoli grafické kartě; prostá aritmetika, ne model AI"

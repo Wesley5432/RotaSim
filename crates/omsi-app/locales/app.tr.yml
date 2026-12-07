@@ -3566,3 +3566,5 @@
 "The map live behind the loading screen, with your bus": "Yükleme ekranının arkasında canlı harita, otobüsünüzle"
 "Wheelchair passengers and the bus's own lift": "Tekerlekli sandalyeli yolcular ve otobüsün kendi asansörü"
 "Light graphics for old computers and integrated graphics": "Eski bilgisayarlar ve tümleşik grafik için hafif grafikler"
+"3D enhancement": "3B iyileştirme"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Gelişmiş grafikler: sahnenin derinliğiyle yönlendirilen son geçiş - temas gölgeleri, yapraklardan geçen ışık, daha yumuşak cilt, yerel kontrast. Nöral işleyici anlayışıyla, her ekran kartında; basit aritmetik, yapay zekâ modeli değil"

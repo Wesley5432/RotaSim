@@ -4159,3 +4159,5 @@
 "The map live behind the loading screen, with your bus": "Kartan live bakom laddningsskärmen, med din buss"
 "Wheelchair passengers and the bus's own lift": "Rullstolsresenärer och bussens egen lift"
 "Light graphics for old computers and integrated graphics": "Lätt grafik för gamla datorer och integrerad grafik"
+"3D enhancement": "3D-förbättring"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Förbättrad grafik: ett sista pass styrt av scenens djup – kontaktskuggor, ljus genom löv, mjukare hud, lokal kontrast. I andan av en neural renderare, på vilket grafikkort som helst; enkel aritmetik, ingen AI-modell"

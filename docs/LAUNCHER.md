@@ -296,6 +296,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Brightness (`brightness`) | every map and weather: the world's light, 0–150 % | 100 % |
 | Night brightness (`night_brightness`) | Enhanced: lifts the night, Off to +3 | Off |
 | Nightmap glow (`nightmap_glow`) | Enhanced: glow around nightmap-lit surfaces in the main view, Off to 4 | Off |
+| 3D enhancement (`enhance_3d`) | Enhanced: a last pass guided by the depth (contact shadows, light through leaves, softer skin, local contrast), Off to 2 | Off (Max 0.5, Ultra 0.75, Photorealistic 1) |
 | LED glow (`led_glow`) | Enhanced: LED destination dots' glow, Off to 15 | 6 |
 | LED mip strength (`led_mips`) | Enhanced: LED matrix sharpness vs. shimmer, 0 to 4 | 1.3 |
 | OMSI's shadow meshes (`shadow_blobs`) | the flat shadow under a vehicle | on |

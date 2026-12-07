@@ -1110,6 +1110,8 @@ impl Renderer {
             temporal_failed: false,
             temporal_window: false,
             nightmap_glow: 0.0,
+            enhance_3d: 0.0,
+            enhance3d: Default::default(),
             temporal_kept: None,
             upscaler_retry: None,
             upscaler_retried: false,

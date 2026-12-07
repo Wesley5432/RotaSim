@@ -3261,3 +3261,5 @@
 "The map live behind the loading screen, with your bus": "Peta langsung di balik layar pemuatan, dengan bus Anda"
 "Wheelchair passengers and the bus's own lift": "Penumpang kursi roda dan lift milik bus"
 "Light graphics for old computers and integrated graphics": "Grafis ringan untuk komputer lama dan grafis terintegrasi"
+"3D enhancement": "Peningkatan 3D"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Grafis yang ditingkatkan: pass terakhir yang dipandu kedalaman adegan - bayangan kontak, cahaya menembus daun, kulit lebih lembut, kontras lokal. Bergaya renderer neural, di kartu grafis apa pun; aritmetika sederhana, bukan model AI"

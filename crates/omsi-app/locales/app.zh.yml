@@ -3944,3 +3944,5 @@
 "The map live behind the loading screen, with your bus": "加载界面后方的实时地图，还有你的公交车"
 "Wheelchair passengers and the bus's own lift": "轮椅乘客与公交车自带的升降台"
 "Light graphics for old computers and integrated graphics": "为旧电脑和集成显卡准备的轻量画质"
+"3D enhancement": "3D 增强"
+"Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "增强图形：由场景深度引导的最后一道处理——接触阴影、透过树叶的光、更柔和的皮肤、局部对比。神经渲染的思路，适用于任何显卡；简单运算，并非 AI 模型"
