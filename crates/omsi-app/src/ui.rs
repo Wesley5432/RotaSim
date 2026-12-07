@@ -1227,6 +1227,8 @@ pub struct Loading {
     tip_picked: bool,
     /// The map's `picture.jpg`, shown behind (none: the plain colour).
     pub picture: Option<std::path::PathBuf>,
+    /// How far the live scene behind has come up (`loading_scene`), 0..1.
+    pub live: f32,
     /// The world is there: how fast the bar runs to its end (a share a second).
     run: Option<f32>,
     /// The run has not had a frame yet: the time before it (the world being started, no

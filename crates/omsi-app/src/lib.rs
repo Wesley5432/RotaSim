@@ -102,6 +102,7 @@ use omsi_scene::{rain, window_wipers};
 use omsi_weather::condensation;
 #[rustfmt::skip]
 mod scene;
+mod loading_scene;
 #[rustfmt::skip]
 mod season_phase;
 mod schedule;
@@ -895,6 +896,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         world: None,
         cam: ViewState {
             starting: None,
+            loading_scene: Default::default(),
             speed: 30.0,
             f1_reset: None,
             view_yaw: 0.0,

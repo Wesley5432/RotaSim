@@ -286,6 +286,8 @@ pub(crate) struct GfxState {
 pub(crate) struct ViewState {
     /// The map is open but the first area is still loading: the view to start with.
     pub(crate) starting: Option<Camera>,
+    /// The live scene behind the loading screen (`loading_scene`).
+    pub(crate) loading_scene: crate::loading_scene::LoadingScene,
     pub(crate) speed: f32,
     /// The idle head sway waiting where it is while the cursor is on a control
     /// (see `head_idle::Hold`).

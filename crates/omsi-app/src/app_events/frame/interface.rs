@@ -428,6 +428,7 @@ impl App {
             tip: self.menus.loading.tip(),
             picture: self.menus.loading.picture.as_deref(),
             cursor: self.input.cursor,
+            live: self.menus.loading.live,
         };
         ui.loading_screen(
             r,

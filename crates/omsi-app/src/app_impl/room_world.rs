@@ -90,6 +90,7 @@ impl App {
                 ));
                 self.world = Some(world);
                 self.cam.starting = Some(camera);
+                self.reset_loading_scene();
             } else {
                 self.start_world(world, camera, &renderer, &mut scene);
             }

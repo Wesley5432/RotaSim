@@ -663,6 +663,7 @@ impl App {
                     ));
                     self.world = Some(w);
                     self.cam.starting = Some(cam);
+                    self.reset_loading_scene();
                 }
                 Err(e) => {
                     log::error!("{e:#}");
@@ -1030,7 +1031,7 @@ impl App {
                 return true;
             };
             if let (Some(renderer), Some(scene)) = (self.renderer.take(), self.scene.take()) {
-                self.loading_frame(renderer, scene, &caption, progress)
+                self.loading_frame(renderer, scene, &caption, progress, None)
             }
             // (--exit-after holds while the start waits - our bus on its way - as while loading)
             if let Some(limit) = self
@@ -1070,6 +1071,8 @@ impl App {
                 crate::ui::LoadTimes::record(&self.args.map, self.menus.loading.elapsed());
             }
             let w = self.world.clone().expect("world");
+            // (the loading scene's bus out before the real one comes in)
+            (self.cam.loading_scene).clear(Some(&w), &renderer, &mut scene);
             log::info!(
                 "map ready after {:.2} s: {} tiles loaded",
                 self.started.elapsed().as_secs_f64(),
@@ -1134,7 +1137,9 @@ impl App {
                 .map(|d| d.join("picture.jpg"))
                 .filter(|p| omsi_cfg::vfs::is_file(p));
         }
-        self.loading_frame(renderer, scene, name.trim(), self.menus.loading.shown());
+        let live_cam = self.live_loading(&renderer, &mut scene, &cam, (done, total), dt);
+        let shown = self.menus.loading.shown();
+        self.loading_frame(renderer, scene, name.trim(), shown, live_cam);
         self.cam.starting = Some(cam);
         if let Some(limit) = self.args.exit_after {
             if self.started.elapsed().as_secs_f32() > limit {
@@ -1152,6 +1157,7 @@ impl App {
         mut scene: Scene,
         title: &str,
         shown: f32,
+        live: Option<Camera>,
     ) {
         let mut reconfigure = false;
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
@@ -1177,6 +1183,7 @@ impl App {
                 tip: self.menus.loading.tip(),
                 picture: self.menus.loading.picture.as_deref(),
                 cursor: self.input.cursor,
+                live: live.map_or(0.0, |_| self.menus.loading.live),
             };
             ui.loading(
                 &renderer,
@@ -1200,7 +1207,8 @@ impl App {
             {
                 let view = s.view(&renderer.device, &frame);
                 // the tiles loaded so far stay out of the picture: the camera looks at nothing
-                let blank = Camera {
+                // (or, once some of it is in, the live scene's camera over it in daylight)
+                let blank = live.unwrap_or(Camera {
                     position: DVec3::new(0.0, 0.0, -1.0e6),
                     yaw: 0.0,
                     pitch: -89.0,
@@ -1208,10 +1216,14 @@ impl App {
                     fov_deg: 60.0,
                     near: 0.5,
                     far: 10.0,
-                };
-                let lighting = omsi_render::Lighting {
-                    sky_color: glam::Vec3::new(0.08, 0.10, 0.14),
-                    ..Default::default()
+                });
+                let lighting = if live.is_some() {
+                    omsi_render::Lighting::default()
+                } else {
+                    omsi_render::Lighting {
+                        sky_color: glam::Vec3::new(0.08, 0.10, 0.14),
+                        ..Default::default()
+                    }
                 };
                 let mut renderer = renderer;
                 renderer.render(

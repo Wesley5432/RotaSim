@@ -26,6 +26,21 @@ pub struct LoadingShown<'a> {
     pub picture: Option<&'a Path>,
     /// Where the mouse is (screen pixels), for the arrows lit under it.
     pub cursor: (f32, f32),
+    /// How far the live scene behind (`loading_scene`) has come up, 0..1: the background
+    /// and the picture give way to it, and a shade under the texts keeps them readable.
+    pub live: f32,
+}
+
+/// A vertical shade, `h` pixels: clear at the top, `rgb` at `alpha` at the bottom.
+pub(super) fn scrim(h: u32, rgb: [u8; 3], alpha: u8) -> Vec<u8> {
+    let mut px = Vec::with_capacity(h as usize * 4);
+    for y in 0..h {
+        let t = (y as f32 + 0.5) / h.max(1) as f32;
+        // (eased: most of the shade low down, where the texts are)
+        let k = t * t * (3.0 - 2.0 * t);
+        px.extend_from_slice(&[rgb[0], rgb[1], rgb[2], (alpha as f32 * k).round() as u8]);
+    }
+    px
 }
 
 /// Where the tip card's arrows were drawn (screen pixels), for a click.
@@ -161,10 +176,30 @@ impl Ui {
         let a = |x: f32| (x * k).round().clamp(0.0, 255.0) as u8;
         let with = |c: [u8; 3], al: u8| [c[0], c[1], c[2], al];
         let p = v.progress.clamp(0.0, 1.0);
-        // the background: the map's picture, darkened, or the plain colour
-        let bg = self.text.solid(r, scene, with(look.bg, a(255.0)));
-        scene.overlays.push((bg, [0.0, 0.0, width, height]));
-        if let Some(path) = v.picture {
+        // (in steps: each one is a texture of its own)
+        let live = (v.live.clamp(0.0, 1.0) * 8.0).round() / 8.0;
+        let back = 255.0 * (1.0 - live);
+        // the background: the map's picture, darkened, or the plain colour (giving way to the
+        // live scene behind as it comes up)
+        if back > 0.0 {
+            let bg = self.text.solid(r, scene, with(look.bg, a(back)));
+            scene.overlays.push((bg, [0.0, 0.0, width, height]));
+        }
+        if live > 0.0 {
+            // the shade under the texts, and a lighter one under the wordmark
+            let sh = 96;
+            let low = self.text.cached(r, scene, ("\u{0}scrim-low".to_string(), 1, with(look.bg, a(235.0 * live))), (1, sh), || scrim(sh, look.bg, a(235.0 * live)));
+            scene.overlays.push((low, [0.0, height * 0.45, width, height]));
+            let high = self.text.cached(r, scene, ("\u{0}scrim-high".to_string(), 1, with(look.bg, a(150.0 * live))), (1, sh), || {
+                let mut px = scrim(sh, look.bg, a(150.0 * live));
+                // (upside down: dark at the top)
+                let rows: Vec<[u8; 4]> = px.chunks(4).rev().map(|c| [c[0], c[1], c[2], c[3]]).collect();
+                px = rows.concat();
+                px
+            });
+            scene.overlays.push((high, [0.0, 0.0, width, (160.0 * scale.max(0.5)).min(height * 0.3)]));
+        }
+        if let Some(path) = v.picture.filter(|_| back > 0.0) {
             if self.loading_picture.as_ref().is_none_or(|p| p.0 != path) {
                 self.loading_picture = read_picture(path).map(|(w, h, px)| (path.to_path_buf(), w, h, px));
                 if self.loading_picture.is_none() {
@@ -174,8 +209,8 @@ impl Ui {
             }
             if let Some((_, pw, ph, px)) = self.loading_picture.as_ref().filter(|p| p.1 > 0) {
                 let (pw, ph) = (*pw, *ph);
-                let key = (format!("\u{0}loading-picture {}", path.display()), pw, with(look.bg, a(255.0)));
-                let (bgc, al) = (look.bg, a(255.0));
+                let key = (format!("\u{0}loading-picture {}", path.display()), pw, with(look.bg, a(back)));
+                let (bgc, al) = (look.bg, a(back));
                 let tex = self.text.cached(r, scene, key, (pw, ph), || shade_picture(pw, ph, px, bgc, al));
                 // ("cover": the screen filled, the picture's middle kept)
                 let fit = (width / pw as f32).max(height / ph as f32);
@@ -203,11 +238,21 @@ impl Ui {
         let line_w = (width - margin * 2.0).round();
         let line_y = (height - margin - 18.0 * s).round();
         let thick = (4.0 * s).round().max(2.0);
-        let track = self.text.solid(r, scene, with(look.track, a(255.0)));
+        // (rounded ends: a bar of its own size, the part done drawn over the track)
+        let (lw_px, th_px) = (line_w.max(1.0) as u32, thick as u32);
+        let track = self.text.cached(r, scene, ("\u{0}bar-track".to_string(), lw_px * 4096 + th_px, with(look.track, a(255.0))), (lw_px, th_px), || rounded(lw_px, th_px, thick * 0.5, with(look.track, a(255.0))));
         scene.overlays.push((track, [margin, line_y - thick * 0.5, margin + line_w, line_y + thick * 0.5]));
-        let done = self.text.solid(r, scene, with(look.accent, a(255.0)));
         let bus_x = (margin + line_w * p).round();
-        scene.overlays.push((done, [margin, line_y - thick * 0.5, bus_x, line_y + thick * 0.5]));
+        let done_w = (bus_x - margin).max(0.0);
+        if done_w >= thick {
+            // (a plain bar between two round caps: its width changes every frame)
+            let r0 = thick * 0.5;
+            let fill = self.text.solid(r, scene, with(look.accent, a(255.0)));
+            scene.overlays.push((fill, [margin + r0, line_y - r0, bus_x - r0, line_y + r0]));
+            let cap = self.text.cached(r, scene, ("\u{0}bar-cap".to_string(), th_px, with(look.accent, a(255.0))), (th_px, th_px), || disc(th_px, with(look.accent, a(255.0)), 0.0));
+            scene.overlays.push((cap, [margin, line_y - r0, margin + thick, line_y + r0]));
+            scene.overlays.push((cap, [bus_x - thick, line_y - r0, bus_x, line_y + r0]));
+        }
         let dot = (14.0 * s).round() as u32;
         for i in 0..STOPS {
             let at = i as f32 / (STOPS - 1) as f32;
@@ -313,6 +358,15 @@ mod tests {
         assert_eq!(h.at(35.0, 15.0), Some(1));
         assert_eq!(h.at(25.0, 40.0), Some(1));
         assert_eq!(h.at(60.0, 60.0), None);
+    }
+
+    #[test]
+    fn the_shade_is_clear_at_the_top_and_dark_at_the_bottom() {
+        let px = scrim(32, [10, 20, 30], 200);
+        assert_eq!(px.len(), 32 * 4);
+        assert!(px[3] < 5, "top {}", px[3]);
+        assert!(px[31 * 4 + 3] > 190, "bottom {}", px[31 * 4 + 3]);
+        assert!(px.chunks(4).zip(px.chunks(4).skip(1)).all(|(a, b)| a[3] <= b[3]));
     }
 
     #[test]
