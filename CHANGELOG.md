@@ -10,6 +10,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## 0.1.1 (RotaSim, 2026-12-07)
 
+### A live loading screen and a fuller Home page
+
+- **The loading screen shows the map itself**: once the ground around the start is in, the
+  screen's picture gives way to the loaded part of the map, in daylight, with a camera going
+  slowly round the start point and the chosen bus standing there in its paint; the bar (with
+  round ends now) and the tips stay over it. The Light graphics keep the plain screen.
+- **Home** shows how many maps and buses are installed and how many lines the chosen map has,
+  a "What's new" card with the way to every change, and a large bus in the accent's light for
+  a map without a picture.
+- **RotaSim's own logo** on every platform: the app icons, the installers, the launcher and
+  the loading screen's wordmark.
+
 ### Wheelchair passengers and the bus's own lift
 
 - **A bus's own lift**: an OMSI 2 bus whose model has one (meshes named `elevador`, `rampa`,
@@ -40,6 +52,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   microphone too.
 - serde_json 1.0.157, for RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
 - RotaSim's releases are signed with RotaSim's own update key.
+- The name is RotaSim in every program and file: the Mac and iPhone app (its texts, its
+  `RotaSim.app`), the Linux menu entry (which started a program that is now called `rotasim`)
+  and the Android signature (a new build signs with its own key's name).
+- Based on openOMSI's main branch after 0.3.59 beta, with every fix up to 7 December 2026.
 
 ## 0.1.0 (RotaSim)
 
