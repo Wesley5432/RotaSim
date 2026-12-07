@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// openOMSI on a Mac: this app is the launcher (SwiftUI); the game is the
-/// `openomsi` program beside it in the bundle, which the launcher starts as a process of its
+/// RotaSim on a Mac: this app is the launcher (SwiftUI); the game is the
+/// `rotasim` program beside it in the bundle, which the launcher starts as a process of its
 /// own for every drive, as on the other computers.
 @main
 struct OpenOMSIApp: App {
@@ -15,7 +15,7 @@ struct OpenOMSIApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("openOMSI") {
+        WindowGroup("RotaSim") {
             LauncherRoot()
                 .environment(store)
                 .frame(minWidth: 1080, minHeight: 680)

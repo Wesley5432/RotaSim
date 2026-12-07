@@ -1,14 +1,14 @@
 #!/bin/sh
-# openOMSI for iPhone, iPad and Mac: the game library (Rust) and the Swift app around it
+# RotaSim for iPhone, iPad and Mac: the game library (Rust) and the Swift app around it
 # (apple/, an Xcode project made by XcodeGen from apple/project.yml). Needs Xcode, Rust
 # (https://rustup.rs) and XcodeGen (brew install xcodegen).
 #
-#   scripts/build-apple.sh project                 the Xcode project (apple/openOMSI.xcodeproj)
+#   scripts/build-apple.sh project                 the Xcode project (apple/RotaSim.xcodeproj)
 #   scripts/build-apple.sh rust ios|ios-sim|macos  the game library (and on a Mac the game program)
 #   scripts/build-apple.sh sim [device]            build for the iOS Simulator, install, start
 #   scripts/build-apple.sh mac                     dist/apple/RotaSim.app (signed when a team is set)
-#   scripts/build-apple.sh ipa                     dist/apple/openOMSI.ipa (an App Store build)
-#   scripts/build-apple.sh mac-store               dist/apple/openOMSI.pkg (the Mac App Store)
+#   scripts/build-apple.sh ipa                     dist/apple/RotaSim.ipa (an App Store build)
+#   scripts/build-apple.sh mac-store               dist/apple/RotaSim.pkg (the Mac App Store)
 #   scripts/build-apple.sh shots <out> WxH [pages] the Swift launcher's pages as PNG files
 #
 # Signing: OPENOMSI_TEAM_ID (the Apple Developer team), and for the App Store / notarising
@@ -100,10 +100,10 @@ embed_game() {
     cp "$root/assets/steam_redist/libsteam_api.dylib" "$dir/"
     identity="${EXPANDED_CODE_SIGN_IDENTITY:-}"
     if [ -n "$identity" ] && [ "$identity" != "-" ]; then
-        ent="$apple/macOS/openOMSI.entitlements"
-        [ "${OPENOMSI_STORE:-}" = 1 ] && ent="$apple/macOS/openomsi-game-AppStore.entitlements"
+        ent="$apple/macOS/RotaSim.entitlements"
+        [ "${OPENOMSI_STORE:-}" = 1 ] && ent="$apple/macOS/rotasim-game-AppStore.entitlements"
         codesign --force --options runtime --timestamp --sign "$identity" "$dir/libsteam_api.dylib"
-        for b in openomsi rotasim-launcher; do
+        for b in rotasim rotasim-launcher; do
             codesign --force --options runtime --timestamp --entitlements "$ent" --sign "$identity" "$dir/$b"
         done
     else
@@ -119,7 +119,7 @@ project() {
 }
 
 xcb() {
-    xcodebuild -project "$apple/openOMSI.xcodeproj" OPENOMSI_RUST_TARGET="$target_dir" OPENOMSI_RUST_PROFILE="$profile" "$@"
+    xcodebuild -project "$apple/RotaSim.xcodeproj" OPENOMSI_RUST_TARGET="$target_dir" OPENOMSI_RUST_PROFILE="$profile" "$@"
 }
 
 sim() {
@@ -161,7 +161,7 @@ EOF
         rm -rf "$dist/RotaSim.app"
         cp -R "$dist/derived/Build/Products/Release/RotaSim.app" "$dist/"
     fi
-    printf '\nopenOMSI %s for Mac: %s\n' "$version" "$dist/RotaSim.app"
+    printf '\nRotaSim %s for Mac: %s\n' "$version" "$dist/RotaSim.app"
 }
 
 # The App Store Connect API key, for xcodebuild's automatic signing on a machine that is
@@ -189,7 +189,7 @@ ipa() {
 </dict></plist>
 EOF
     xcb -exportArchive -archivePath "$dist/RotaSim-iOS.xcarchive" -exportPath "$dist" -exportOptionsPlist "$dist/export-ios.plist" $(asc_auth)
-    printf '\nopenOMSI %s for iPhone and iPad: %s\n' "$version" "$dist/openOMSI.ipa"
+    printf '\nRotaSim %s for iPhone and iPad: %s\n' "$version" "$dist/RotaSim.ipa"
 }
 
 mac_store() {

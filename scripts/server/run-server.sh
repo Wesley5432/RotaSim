@@ -243,7 +243,7 @@ if [ "$ask_shortcut" = 1 ]; then
     case "$v" in
       [yYsS]*)
         quoted="$(printf '%s' "$map" | sed "s/'/'\\\\''/g")"
-        printf '#!/bin/sh\n# openOMSI server on %s, with run-server.sh (made by it)\nexec "$(dirname -- "$0")/run-server.sh" --map '"'"'%s'"'"' "$@"\n' "$name" "$quoted" > "$shortcut"
+        printf '#!/bin/sh\n# RotaSim server on %s, with run-server.sh (made by it)\nexec "$(dirname -- "$0")/run-server.sh" --map '"'"'%s'"'"' "$@"\n' "$name" "$quoted" > "$shortcut"
         chmod +x "$shortcut"
         say "Made $shortcut." "Criado $shortcut."
         ;;

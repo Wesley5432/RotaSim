@@ -137,7 +137,7 @@ Per platform, the scripts also copy:
 - **Windows cross build**: needs MinGW (`brew install mingw-w64` or `apt install mingw-w64`); the
   script adds the `x86_64-pc-windows-gnu` target. It builds the game and `rotasim-launcher.exe`,
   without debug info.
-- **Linux**: the three programs, `rotasim.png`, `openomsi.desktop`, and `libsteam_api.so` on
+- **Linux**: the three programs, `rotasim.png`, `rotasim.desktop`, and `libsteam_api.so` on
   x86-64.
 
 > **Note:** The release packages for Windows also carry Google's ANGLE (`libEGL.dll`,

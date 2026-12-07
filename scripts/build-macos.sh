@@ -30,4 +30,4 @@ cp assets/icons/app/rotasim.icns "$app/Contents/Resources/rotasim.icns"
 sed -e "s/@VERSION@/${version%%-*}/g" scripts/macos/Info.plist > "$app/Contents/Info.plist"
 python3 scripts/stage-notices.py "$app/Contents/Resources/notices"
 codesign --force --deep --sign - "$app" >/dev/null 2>&1 || true
-printf '\nopenOMSI %s built. Play: open "%s/%s"\n' "$version" "$PWD" "$app"
+printf '\nRotaSim %s built. Play: open "%s/%s"\n' "$version" "$PWD" "$app"

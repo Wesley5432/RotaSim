@@ -82,7 +82,7 @@ struct Onboarding: View {
                 .frame(width: 120, height: 120)
                 .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
                 .shadow(color: .black.opacity(0.4), radius: 16, y: 8)
-                .accessibilityLabel("openOMSI")
+                .accessibilityLabel("RotaSim")
                 .padding(.top, 24)
             VStack(spacing: 10) {
                 Text("Welcome to RotaSim").font(.inter(28, .bold)).multilineTextAlignment(.center)

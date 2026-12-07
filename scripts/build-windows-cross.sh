@@ -21,4 +21,4 @@ mkdir -p dist/windows   # (the folder is also the content folder: mods stay)
 # LICENSE-ANGLE.txt from openOMSI-org/angle-openomsi, see .github/workflows/release.yml -
 # for the "ANGLE (DirectX 11)" graphics API; startup::backend_order skips it without them)
 cp target/x86_64-pc-windows-gnu/release/rotasim.exe target/x86_64-pc-windows-gnu/release/rotasim-launcher.exe assets/steam_redist/steam_api64.dll dist/windows/
-printf '\nopenOMSI %s built in dist/windows\n' "$OPENOMSI_VERSION"
+printf '\nRotaSim %s built in dist/windows\n' "$OPENOMSI_VERSION"

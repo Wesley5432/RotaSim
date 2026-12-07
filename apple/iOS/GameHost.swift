@@ -161,7 +161,7 @@ func openomsiSwiftSetClipboard(_ text: UnsafePointer<CChar>) -> Int32 {
 enum Platform {
     static let isPhone = true
 
-    /// The Files app at the folder (the app's own folders show as "openOMSI" there).
+    /// The Files app at the folder (the app's own folders show as "RotaSim" there).
     static func reveal(_ path: String) {
         var c = URLComponents(url: URL(fileURLWithPath: path), resolvingAgainstBaseURL: false)
         c?.scheme = "shareddocuments"

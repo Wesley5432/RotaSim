@@ -1,4 +1,4 @@
-// openOMSI on an iPhone or an iPad: the game library runs the app (winit's event loop is
+// RotaSim on an iPhone or an iPad: the game library runs the app (winit's event loop is
 // UIKit's `UIApplicationMain`); this app's scene delegate shows the launcher on the scene
 // (see SceneDelegate.swift) and the game's window joins it for a drive (GameHost.swift).
 import Foundation

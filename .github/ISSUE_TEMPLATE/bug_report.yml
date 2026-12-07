@@ -145,7 +145,7 @@ body:
     attributes:
       label: Logs
       description: |
-        Paste the relevant part of `game.log` (or `launcher.log` for launcher problems). Both are in the `.openomsi` folder in your user folder - on Windows `C:\Users\<you>\.openomsi`. This will be automatically formatted as code.
+        Paste the relevant part of `game.log` (or `launcher.log` for launcher problems). Both are in the `.rotasim` folder in your user folder - on Windows `C:\Users\<you>\.openomsi`. This will be automatically formatted as code.
       render: shell
     validations:
       required: false

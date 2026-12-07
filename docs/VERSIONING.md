@@ -15,6 +15,8 @@ A version is `MAJOR.MINOR.PATCH`, for example `1.2.17`.
 
 - Releases have no gaps. After `1.2.16` the next release is `1.2.17`, however many commits lie between.
 - A commit that already has a release keeps its version.
+- `PATCH` is never under the number in `VERSION_FLOOR` (when the file is there) for a commit
+  that is not yet a release: RotaSim's first release is `0.1.1`, with no earlier tag to count from.
 - `PATCH` restarts at `0` when `VERSION` changes: after `1.1.23`, the first release with `VERSION` set to `1.2` is `1.2.0`.
 - A build of a commit without a release shows the number the next release will get.
 - A pull request's test build shows `<version>-pr<number>`, for example `0.1.1313-pr1192`.

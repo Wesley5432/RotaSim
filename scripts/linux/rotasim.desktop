@@ -2,7 +2,7 @@
 Type=Application
 Name=RotaSim
 Comment=Bus simulator compatible with OMSI 2 maps and mods
-Exec=openomsi
-Icon=openomsi
+Exec=rotasim
+Icon=rotasim
 Categories=Game;Simulation;
 Terminal=false

@@ -84,7 +84,7 @@ apk="dist/android/RotaSim-$version.apk"
 "$BUILD_TOOLS/apksigner" sign --ks "$key" --ks-pass pass:android --key-pass pass:android \
     --ks-key-alias rotasim --out "$apk" "$build/aligned.apk"
 rm -f "$apk.idsig"
-printf '\nopenOMSI %s for Android: %s (%s)\n' "$version" "$PWD/$apk" "$(du -h "$apk" | cut -f1)"
+printf '\nRotaSim %s for Android: %s (%s)\n' "$version" "$PWD/$apk" "$(du -h "$apk" | cut -f1)"
 if [ "${1:-}" = install ]; then
     "$ANDROID_HOME/platform-tools/adb" install -r "$apk"
 fi

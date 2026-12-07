@@ -1,12 +1,12 @@
-# The Xcode project of openOMSI for iPhone, iPad and Mac (XcodeGen: `xcodegen` in this folder,
+# The Xcode project of RotaSim for iPhone, iPad and Mac (XcodeGen: `xcodegen` in this folder,
 # or scripts/build-apple.sh, which also builds the game library). The .xcodeproj is made from
 # this file and not kept in git.
 #
 # The game is the Rust library `openomsi_game` (crates/omsi-app) built as a static library
 # for each platform (scripts/build-apple.sh rust …) and linked into the Swift app; the Mac app
-# carries the game program `openomsi` beside the launcher as well (it runs every drive as a
+# carries the game program `rotasim` beside the launcher as well (it runs every drive as a
 # process of its own).
-name: openOMSI
+name: RotaSim
 options:
   bundleIdPrefix: io.github.turbo-devv
   createIntermediateGroups: true
@@ -21,7 +21,7 @@ settings:
     CURRENT_PROJECT_VERSION: "${OPENOMSI_BUILD_NUMBER}"
     DEVELOPMENT_TEAM: "${OPENOMSI_TEAM_ID}"
     CODE_SIGN_STYLE: Automatic
-    PRODUCT_NAME: openOMSI
+    PRODUCT_NAME: RotaSim
     PRODUCT_BUNDLE_IDENTIFIER: io.github.wesley5432.rotasim
     SWIFT_OBJC_BRIDGING_HEADER: Shared/Bridge/openomsi.h
     # where cargo puts the game library (the repository's target folder unless the build says)
@@ -42,7 +42,7 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: iOS/Info.plist
-        CODE_SIGN_ENTITLEMENTS: iOS/openOMSI.entitlements
+        CODE_SIGN_ENTITLEMENTS: iOS/RotaSim.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         # (the game library is built for arm64 only: Apple silicon Macs run the Simulator)
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
@@ -67,7 +67,7 @@ targets:
       base:
         INFOPLIST_FILE: macOS/Info.plist
         EXECUTABLE_NAME: RotaSim-Mac
-        CODE_SIGN_ENTITLEMENTS: macOS/openOMSI.entitlements
+        CODE_SIGN_ENTITLEMENTS: macOS/RotaSim.entitlements
         ENABLE_HARDENED_RUNTIME: YES
         LIBRARY_SEARCH_PATHS: '"$(OPENOMSI_RUST_TARGET)/universal-apple-darwin/$(OPENOMSI_RUST_PROFILE)" "$(SRCROOT)/../assets/steam_redist"'
         LD_RUNPATH_SEARCH_PATHS: "@executable_path @executable_path/../Frameworks"

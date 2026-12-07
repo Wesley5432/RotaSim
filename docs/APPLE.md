@@ -1,6 +1,6 @@
-# openOMSI on iPhone, iPad and Mac
+# RotaSim on iPhone, iPad and Mac
 
-openOMSI runs on iPhone, iPad and Mac with a launcher made for Apple's systems. This page covers getting OMSI 2 onto the device, where files go, how the launcher is laid out, and what is still missing. The developer part at the end explains how the apps are built and released.
+RotaSim runs on iPhone, iPad and Mac with a launcher made for Apple's systems. This page covers getting OMSI 2 onto the device, where files go, how the launcher is laid out, and what is still missing. The developer part at the end explains how the apps are built and released.
 
 ## Requirements
 
@@ -14,25 +14,25 @@ One App ID covers iPhone, iPad and Mac, so one purchase covers all three.
 
 ## Put OMSI 2 on an iPhone or iPad
 
-The app's Documents folder is the content folder. The Files app shows it as **openOMSI**. On first start the launcher walks you through these ways:
+The app's Documents folder is the content folder. The Files app shows it as **RotaSim**. On first start the launcher walks you through these ways:
 
 **From a Mac**
 
 1. Connect the iPhone or iPad to the Mac with a cable.
 2. In the Finder, select the device in the sidebar, then **Files**.
-3. Drag the OMSI 2 folder onto **openOMSI**.
+3. Drag the OMSI 2 folder onto **RotaSim**.
 
 **From a Windows PC**
 
 1. Install **Apple Devices** from the Microsoft Store (or iTunes).
 2. Connect the device with a cable and open **Files** (File Sharing in iTunes).
-3. Drag the OMSI 2 folder onto **openOMSI**.
+3. Drag the OMSI 2 folder onto **RotaSim**.
 
 **From a USB drive or iCloud Drive**
 
 1. Copy the OMSI 2 folder onto the drive and plug it in.
 2. In the launcher, choose the folder on the drive (**Setup**). The access is remembered for later starts.
-3. Or copy the folder into **openOMSI** in the Files app; then the drive is no longer needed.
+3. Or copy the folder into **RotaSim** in the Files app; then the drive is no longer needed.
 
 The folder to copy is the one that holds `Omsi.exe`, `maps` and `Vehicles`. On Steam: right-click OMSI 2, then **Manage → Browse local files**. Name the copy `OMSI 2`. The launcher finds it by itself once the copy is complete, and warns if the folder is not a complete installation.
 
@@ -40,7 +40,7 @@ The folder to copy is the one that holds `Omsi.exe`, `maps` and `Vehicles`. On S
 
 | What | iPhone / iPad | Mac |
 |---|---|---|
-| OMSI 2, mods, screenshots | The app's Documents ("openOMSI" in Files) | The content folder beside the app, or `~/.rotasim/content` |
+| OMSI 2, mods, screenshots | The app's Documents ("RotaSim" in Files) | The content folder beside the app, or `~/.rotasim/content` |
 | Settings, profiles, sessions | `Library/Application Support/openOMSI` inside the app | `~/.rotasim` |
 | `game.log` | `Library/Application Support/openOMSI` | `~/.rotasim` |
 | `crash.log` | The app's Documents | `~/.rotasim` |
@@ -90,7 +90,7 @@ On Apple silicon Macs, the Graphics settings offer Apple MetalFX upscaling and M
   - `main.swift` calls `openomsi_ios_main`, which runs winit's event loop (UIKit's `UIApplicationMain`).
   - The app keeps UIKit's scene life cycle. Its scene delegate (`apple/iOS/SceneDelegate.swift`) shows the launcher in the scene's window.
   - For a drive, the game's window is put on the same scene in front of it (`apple.rs` ↔ `apple/iOS/GameHost.swift`). When the session ends, that window goes and the launcher is back.
-- **Mac:** the app is the launcher (`apple/macOS/OpenOMSIApp.swift`). The game program `openomsi` lies beside it in `Contents/MacOS` and runs every drive as its own process. The app's own program is `RotaSim-Mac`, because a Mac's disk does not tell `openOMSI` from `openomsi`.
+- **Mac:** the app is the launcher (`apple/macOS/OpenOMSIApp.swift`). The game program `openomsi` lies beside it in `Contents/MacOS` and runs every drive as its own process. The app's own program is `RotaSim-Mac`, because a Mac's disk does not tell `RotaSim` from `openomsi`.
 - **The launcher** (`apple/Shared`) is SwiftUI in the look and structure of the desktop launcher (`launcher/ui`):
   - neutral graphite surfaces without outlines, one amber accent;
   - Inter for all text (`apple/Resources/Fonts`, with its licence);
@@ -109,7 +109,7 @@ Needs Xcode 26 (with the iOS platform), Rust and XcodeGen (`brew install xcodege
 ```bash
 scripts/build-apple.sh sim                 # iOS Simulator: build, install, start
 scripts/build-apple.sh mac                 # dist/apple/RotaSim.app
-scripts/build-apple.sh project             # apple/openOMSI.xcodeproj to work in Xcode
+scripts/build-apple.sh project             # apple/RotaSim.xcodeproj to work in Xcode
 OPENOMSI_TEAM_ID=XXXXXXXXXX scripts/build-apple.sh ipa        # App Store .ipa
 OPENOMSI_TEAM_ID=XXXXXXXXXX scripts/build-apple.sh mac-store  # Mac App Store
 scripts/build-apple.sh shots <dir> 1440x880 drive settings    # the launcher's pages as PNG
@@ -124,4 +124,4 @@ The Xcode project builds the Rust library itself before the Swift sources, throu
 3. **GitHub:** add the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`.
 4. Run the *Apple* workflow (`.github/workflows/apple.yml`, started by hand). It builds the .ipa, the notarised Mac app and the Mac App Store package, and uploads them with `upload`.
 
-App Store builds never look for or install updates (`updater::STORE_BUILD`); iOS builds always count as store builds. The Mac App Store game program uses `openomsi-game-AppStore.entitlements`.
+App Store builds never look for or install updates (`updater::STORE_BUILD`); iOS builds always count as store builds. The Mac App Store game program uses `rotasim-game-AppStore.entitlements`.

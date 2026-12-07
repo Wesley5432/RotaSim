@@ -37,7 +37,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             let mask: UIInterfaceOrientationMask = o == "portrait" ? .portrait : .landscapeRight
             DispatchQueue.main.async {
                 scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { e in
-                    NSLog("openOMSI: OMSI_APPLE_ORIENT: \(e)")
+                    NSLog("RotaSim: OMSI_APPLE_ORIENT: \(e)")
                 }
             }
         }

@@ -25,6 +25,7 @@ fn main() {
     println!("cargo:rustc-env=OPENOMSI_VERSION={}", version(&git));
     println!("cargo:rerun-if-env-changed=OPENOMSI_VERSION");
     println!("cargo:rerun-if-changed=../../VERSION");
+    println!("cargo:rerun-if-changed=../../VERSION_FLOOR");
     println!("cargo:rerun-if-changed=../../.git/HEAD");
     println!("cargo:rerun-if-changed=../../.git/index");
 }
@@ -54,8 +55,17 @@ fn version(git: &dyn Fn(&[&str]) -> Option<String>) -> String {
             })
             .max()
     };
-    let n = last(&["tag", "-l", "--points-at", "HEAD", &pattern])
-        .or_else(|| last(&["tag", "-l", &pattern]).map(|n| n + 1))
+    // (never under VERSION_FLOOR's number when this commit is not a release: RotaSim's first
+    // release is 0.1.1)
+    let floor = std::fs::read_to_string("../../VERSION_FLOOR")
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
         .unwrap_or(0);
+    let n = last(&["tag", "-l", "--points-at", "HEAD", &pattern]).unwrap_or_else(|| {
+        last(&["tag", "-l", &pattern])
+            .map(|n| n + 1)
+            .unwrap_or(0)
+            .max(floor)
+    });
     format!("{base}.{n}")
 }

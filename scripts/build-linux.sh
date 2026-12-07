@@ -12,12 +12,12 @@ cargo build --locked --release -p omsi-app -p omsi-launcher-core
 out=dist/linux
 mkdir -p "$out"   # (the folder is also the content folder: mods stay)
 cp target/release/rotasim target/release/rotasim-launcher "$out/"
-# the desktop launcher (launcher/, Tauri on WebKitGTK): a plain start of openomsi opens it (it
+# the desktop launcher (launcher/, Tauri on WebKitGTK): a plain start of rotasim opens it (it
 # needs WebKitGTK 4.1; where it is missing the game says so)
 TAURI_CONFIG="{\"version\":\"${OPENOMSI_VERSION%%-*}\"}" cargo build --locked --release --manifest-path launcher/src-tauri/Cargo.toml
 cp launcher/src-tauri/target/release/rotasim-launcher-app "$out/"
 cp assets/icons/app/rotasim-256.png "$out/rotasim.png"
 # (Steam's library, x86-64 only: an ARM build has no Steam, see crates/omsi-app/build.rs)
 [ "$(uname -m)" = x86_64 ] && cp assets/steam_redist/libsteam_api.so "$out/"
-cp scripts/linux/openomsi.desktop "$out/"
-printf '\nopenOMSI %s built in %s\n' "$OPENOMSI_VERSION" "$out"
+cp scripts/linux/rotasim.desktop "$out/"
+printf '\nRotaSim %s built in %s\n' "$OPENOMSI_VERSION" "$out"

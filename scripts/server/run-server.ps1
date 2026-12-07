@@ -345,7 +345,7 @@ if ($askShortcut) {
         $v = Ask "Create start-$slug.cmd, which starts this map again without asking? [y/N]" "Criar start-$slug.cmd, que inicia este mapa de novo sem perguntar? [s/N]"
         if ($v -match '^[yYsS]') {
             Conf-Set "preset.$slug" $Map
-            $text = "@echo off`r`nrem openOMSI server on one map, with run-server.cmd (made by it)`r`ncall `"%~dp0run-server.cmd`" -Preset `"$slug`" %*`r`n"
+            $text = "@echo off`r`nrem RotaSim server on one map, with run-server.cmd (made by it)`r`ncall `"%~dp0run-server.cmd`" -Preset `"$slug`" %*`r`n"
             [IO.File]::WriteAllText($shortcut, $text, (New-Object System.Text.ASCIIEncoding))
             Say "Made $shortcut." "Criado $shortcut."
         }
