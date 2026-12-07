@@ -475,6 +475,8 @@ pub struct PeopleSim {
     /// (`pax_wheelchair_percent` in the settings; see `wheelchair`). None by default here: the
     /// app sets it.
     pub wheelchair_share: f32,
+    /// RotaSim: the wheelchair spaces of the player's bus (0: not known yet, taken as one).
+    pub player_chair_spaces: usize,
     /// RotaSim: what the driver of the player's bus is to be told about a wheelchair passenger,
     /// and a rider of it asked for the pram and wheelchair space (the app fires the vehicle
     /// trigger `int_kinderwagenwunsch`).

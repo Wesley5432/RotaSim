@@ -260,3 +260,27 @@ fn the_share_draws_adults_only_and_no_share_draws_nothing() {
     b.maybe_wheelchair(0);
     assert!(!b.people[0].wheelchair);
 }
+
+#[test]
+fn no_more_wheelchair_users_get_on_than_the_bus_has_spaces() {
+    let (mut h, bus) = chair_bus("spaces");
+    let off = vec![false; bus.cabin.seats.len()];
+    // person 0 in a wheelchair has a place on the bus: its one space is taken
+    let place = h.reserve_chair_place(&bus, &off, None);
+    assert_eq!(place, Some(0));
+    if let State::Pax(x) = &mut h.people[0].state {
+        x.seat = place;
+        x.bus = Some(bus.id);
+    } else {
+        panic!("a passenger");
+    }
+    assert_eq!(h.chair_riders(bus.id), 1);
+    assert_eq!(
+        h.reserve_chair_place(&bus, &off, None),
+        None,
+        "one space, taken"
+    );
+    // a bus modelled with two spaces takes a second
+    h.player_chair_spaces = 2;
+    assert_eq!(h.reserve_chair_place(&bus, &off, None), Some(1));
+}

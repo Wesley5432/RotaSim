@@ -116,6 +116,9 @@ pub mod world;
 pub mod lift;
 #[cfg(test)]
 mod lift_tests;
+pub mod own_lift;
+#[cfg(test)]
+mod own_lift_tests;
 pub mod wheelchair;
 #[cfg(test)]
 mod wheelchair_tests;

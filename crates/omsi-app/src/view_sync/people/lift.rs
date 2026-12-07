@@ -5,7 +5,8 @@
 //! guards and a roll-stop at its outer edge, and yellow handrails that rise once it is out.
 //! It follows the section of the bus its door is in, as the people inside do. A bus whose
 //! own model has a lift (it names `RotaSim_Lift_Out`, which its script or its animations
-//! read) draws its own: then nothing is drawn here.
+//! read, or it has lift meshes of its own: `omsi_sim::people::own_lift`) draws its own: then
+//! nothing is drawn here.
 
 use glam::{DVec3, Mat4, Vec2, Vec3};
 use omsi_geometry::MeshData;
@@ -95,6 +96,7 @@ pub(crate) fn rails_up(lift: &Lift) -> f32 {
 /// Whether the bus's own model has a lift: then it draws that one.
 pub(crate) fn bus_has_own(bus: &VehicleInstance) -> bool {
     bus.var("RotaSim_Lift_Out").is_some()
+        || omsi_sim::people::own_lift::cached(&bus.ty.model.path, &bus.ty.model).has_lift()
 }
 
 impl LiftDrawn {
@@ -220,6 +222,7 @@ mod tests {
             warned: false,
             rolling: false,
             door_shut: false,
+            own_driven: false,
         };
         assert_eq!(rails_up(&l), 0.0);
         l.out = 0.5;

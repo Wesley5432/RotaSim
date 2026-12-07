@@ -376,6 +376,13 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             {
                 p.vehicle.set_var(name, v);
             }
+            // (and the lift the bus's own model has, worked by RotaSim's lift while that is
+            // out or on its way: stowed, it is the bus's own switches' again)
+            h.drive_own_lift(&mut p.vehicle);
+            // (as many riders in a wheelchair as the bus's model shows spaces for)
+            h.player_chair_spaces =
+                omsi_sim::people::own_lift::cached(&p.vehicle.ty.model.path, &p.vehicle.ty.model)
+                    .spaces;
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
             p.vehicle.host.humans_on_seat = h.seat_counts();
             let mut coins: Vec<usize> = std::mem::take(&mut p.vehicle.host.change_coins);

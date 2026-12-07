@@ -83,6 +83,8 @@ pub struct Lift {
     /// Last frame: the bus was rolling, its door was shut (the lift held still).
     pub rolling: bool,
     pub door_shut: bool,
+    /// The bus's own lift (`own_lift`) was moved by this one last frame.
+    pub own_driven: bool,
 }
 
 impl Lift {
@@ -102,6 +104,7 @@ impl Lift {
             warned: false,
             rolling: false,
             door_shut: false,
+            own_driven: false,
         })
     }
 
@@ -263,6 +266,24 @@ impl PeopleSim {
     /// The lift of the player's bus, as it is now.
     pub fn lift_now(&self) -> Option<&Lift> {
         self.lift.as_ref()
+    }
+
+    /// RotaSim: the lift bus `bus`'s own model has (`own_lift`) moved as this one is, while
+    /// this one is out or on its way; once it is stowed again, set down at 0 a last time and
+    /// left to the bus's own switches.
+    pub fn drive_own_lift(&mut self, bus: &mut crate::VehicleInstance) {
+        let Some(lift) = self.lift.as_mut() else {
+            return;
+        };
+        let busy = !lift.stowed() || lift.goal != LiftGoal::Stowed;
+        if !busy && !lift.own_driven {
+            return;
+        }
+        let own = super::own_lift::cached(&bus.ty.model.path, &bus.ty.model);
+        for (name, part) in &own.drives {
+            bus.set_var(name, if busy { part.value(lift) } else { 0.0 });
+        }
+        lift.own_driven = busy;
     }
 
     /// Whether wheelchair user `i` uses the lift of bus `bn` (the player's, with the option

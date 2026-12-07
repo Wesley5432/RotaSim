@@ -302,6 +302,8 @@ pub struct PersonFrame {
     pub interior: f32,
     /// A scripted test person (`OMSI_PAX_GALLERY`): never posed procedurally.
     pub puppet: bool,
+    /// RotaSim: in a wheelchair (drawn in the bus's own, if it has one modelled).
+    pub wheelchair: bool,
     /// An avatar: Some(hidden) - the first-person view leaves its own body out.
     pub hidden: Option<bool>,
     /// What the enhanced pose reads of the state.
@@ -403,6 +405,7 @@ impl crate::people::PeopleSim {
                     tilt: p.tilt,
                     interior: p.interior,
                     puppet: p.puppet.is_some(),
+                    wheelchair: p.wheelchair,
                     hidden: self.avatar_hidden.get(&p.id).copied(),
                     facts: p.pose_facts(),
                     state: p.state.name(),

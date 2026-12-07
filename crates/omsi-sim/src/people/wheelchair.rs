@@ -5,8 +5,10 @@
 //! the random numbers it always had) come in a wheelchair. They:
 //! - wait at the stop seated in their own chair, in front of a bench or at a standing place;
 //! - get on only where a standing place is free near an entry they may use (the wheelchair
-//!   space by the middle door of most buses), never on a seat; with none free they stay at the
-//!   stop for the next bus, and the driver of the player's bus is told so;
+//!   space by the middle door of most buses), never on a seat, and no more of them than the
+//!   bus has wheelchair spaces (those its model shows, see `own_lift`, else `CHAIR_SPACES`);
+//!   with none free they stay at the stop for the next bus, and the driver of the player's
+//!   bus is told so;
 //! - board by the entry nearest that place, once the bus stands still with that door open for
 //!   `RAMP_SECONDS` (the ramp folded out); a timetable bus waits for them as for anybody walking
 //!   up to its doors, and a door shut meanwhile starts the ramp again;
@@ -17,7 +19,8 @@
 //!   once the ramp is out there too;
 //! - are drawn seated at the chair's height (`WHEELCHAIR_SEAT`) wherever they are, rolling at
 //!   `WHEELCHAIR_PACE` without footsteps. OMSI's humans have no wheelchair model: the chair
-//!   itself is not drawn.
+//!   is drawn only where the player's bus models one (it is drawn under them, see the app's
+//!   `view_sync::people::chair`).
 //!
 //! The others of a LAN game see the host's people as the host draws them; the flag itself
 //! is not sent.
@@ -33,6 +36,9 @@ pub const RAMP_SECONDS: f64 = 8.0;
 pub const WHEELCHAIR_PACE: f32 = 0.8;
 /// Slower than this (m/s) the bus stands still for the ramp.
 const RAMP_STILL: f64 = 0.3;
+/// The wheelchair spaces of a bus whose model shows none (`own_lift`): the one space a
+/// city bus has by law in Brazil and most of Europe.
+pub const CHAIR_SPACES: usize = 1;
 /// The youngest and the oldest who come in a wheelchair (the `.hum`'s `[age]`).
 const ADULT: std::ops::Range<f32> = 16.0..90.0;
 
@@ -147,6 +153,15 @@ impl PeopleSim {
         off: &[bool],
         side: Option<f32>,
     ) -> Option<usize> {
+        // (no more riders in a wheelchair than the bus has spaces for: the player's bus has
+        // those its model shows, any other one)
+        let spaces = match bn.id {
+            BusId::Player => self.player_chair_spaces.max(1),
+            _ => CHAIR_SPACES,
+        };
+        if self.chair_riders(bn.id) >= spaces {
+            return None;
+        }
         // (the player's bus with its lift: by the lift's door)
         if let Some(d) = self.lift_door_of(bn) {
             return self.reserve_by_a_door(bn.id, &bn.cabin.seats, off, &[d]);
@@ -165,6 +180,18 @@ impl PeopleSim {
             .map(|(_, d)| d.clone())
             .collect();
         self.reserve_by_a_door(bn.id, &bn.cabin.seats, off, &doors)
+    }
+
+    /// How many wheelchair users have a place in bus `bus`: riding it, or on their way in.
+    pub fn chair_riders(&self, bus: BusId) -> usize {
+        self.people
+            .iter()
+            .filter(|p| {
+                p.wheelchair
+                    && matches!(&p.state, State::Pax(x)
+                        if x.seat.is_some() && x.inside.or(x.bus) == Some(bus))
+            })
+            .count()
     }
 
     /// No room in bus `bus` for wheelchair user `i`: the driver of the player's bus is told,

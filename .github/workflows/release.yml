@@ -235,9 +235,9 @@ jobs:
         shell: pwsh
         run: |
           $dir = "$env:RUNNER_TEMP\openOMSI"
-          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\openOMSI.lnk"
-          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOMSI"
-          $desk = [Environment]::GetFolderPath("Desktop") + "\openOMSI.lnk"
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\RotaSim.lnk"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\RotaSim"
+          $desk = [Environment]::GetFolderPath("Desktop") + "\RotaSim.lnk"
           $omsi2 = "$env:RUNNER_TEMP\OMSI2"
           New-Item -ItemType Directory -Force $omsi2 | Out-Null
           Set-Content "$omsi2\Omsi.exe" "not the real one"
@@ -264,8 +264,8 @@ jobs:
         shell: pwsh
         run: |
           $dir = "$env:RUNNER_TEMP\openOMSI-inno"
-          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\openOMSI\openOMSI.lnk"
-          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOMSI_is1"
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\RotaSim\RotaSim.lnk"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\RotaSim_is1"
           $setup = "out/openOMSI-$env:OPENOMSI_VERSION-windows-x64-innosetup.exe"
           Start-Process -Wait $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/SP-", "/DIR=$dir"
           foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\unins000.exe", $lnk, $key) {

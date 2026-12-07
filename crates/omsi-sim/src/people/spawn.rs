@@ -173,6 +173,7 @@ impl PeopleSim {
             boarding: "auto".into(),
             rear_door_boarding: false,
             wheelchair_share: 0.0,
+            player_chair_spaces: 0,
             wheelchair_note: None,
             wheelchair_request: false,
             lift_on: false,

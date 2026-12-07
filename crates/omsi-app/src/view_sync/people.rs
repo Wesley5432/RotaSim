@@ -27,6 +27,7 @@ use std::sync::Arc;
 
 mod animation;
 mod avatars;
+pub(crate) mod chair;
 pub(crate) mod lift;
 pub(crate) use avatars::{set_hour, speak};
 
@@ -84,6 +85,8 @@ pub(crate) struct PeopleView {
     pub(crate) ticket_blocks: Option<crate::money::TicketBlocks>,
     /// RotaSim: the wheelchair lift of the player's bus (`lift`).
     pub(crate) lift: Option<lift::LiftDrawn>,
+    /// RotaSim: the wheelchairs under the riders, the player's bus's own (`chair`).
+    pub(crate) chairs: chair::Chairs,
 }
 
 /// Local visual-only treatment for a compatible bus, separate from actual boarding.
@@ -279,6 +282,7 @@ impl PeopleView {
                 }),
             ticket_blocks: None,
             lift: None,
+            chairs: Default::default(),
         }
     }
 
@@ -918,6 +922,7 @@ impl PeopleView {
             Some(hz) if hz > 0.0 => ((1.0 / hz) / sdt.max(1e-3) + 0.05).floor().max(1.0) as u32,
             Some(_) => 2,
         };
+        self.chairs.begin();
         for (k, (p, st)) in frame.people.iter().zip(states.iter_mut()).enumerate() {
             st.since_posed = st.since_posed.saturating_add(1);
             st.since_posed_secs += sdt;
@@ -1105,6 +1110,12 @@ impl PeopleView {
                 renderer.set_transform(scene, *inst, at, xf);
                 renderer.set_interior(scene, *inst, st.lit * 0.5);
             }
+            if p.wheelchair && p.hidden != Some(true) {
+                // (the rider is drawn raised to the chair's seat: the chair stands on the floor)
+                let lift = omsi_sim::people::wheelchair::WHEELCHAIR_SEAT - p.ty.def.seat_height;
+                let floor = at - tilt.transform_vector3(Vec3::Z * lift).as_dvec3();
+                self.chairs.place(renderer, scene, floor, xf, st.lit * 0.5);
+            }
             if p.hidden.is_some()
                 && omsi_cfg::flags::OMSI_DEBUG_FOOT.is_set()
                 && self.sync_frame % 30 == 0
@@ -1156,6 +1167,7 @@ impl PeopleView {
                 }
             }
         }
+        self.chairs.end(renderer, scene);
         check_tpose(&frame, &states);
         drop(buses);
         for (p, st) in frame.people.iter().zip(states.drain(..)) {

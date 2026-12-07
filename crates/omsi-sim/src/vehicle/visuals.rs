@@ -35,6 +35,13 @@ impl VehicleInstance {
         skin_key(&self.ty, i, &self.mesh_transforms)
     }
 
+    /// RotaSim: every mesh's transform with all variables at 0, the pose the model was built
+    /// in (a wheelchair modelled in the bus stands in its place like that, see
+    /// `people::own_lift`).
+    pub fn rest_pose(&self) -> Vec<Mat4> {
+        rest_transforms(&self.animators, self.state.vars.len())
+    }
+
     /// Skinned mesh `i` as its bones hold it now (see [`skin_vertices`]).
     pub fn skinned(&mut self, i: usize) -> Option<(Vec<Vec3>, Vec<Vec3>)> {
         if self.skin_rest.len() != self.animators.len() {
