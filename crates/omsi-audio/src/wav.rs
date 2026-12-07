@@ -420,12 +420,11 @@ pub fn sniff(bytes: &[u8]) -> Option<&'static str> {
 /// A sound file of any format symphonia reads, decoded whole (the ambience's recordings ship
 /// as MP3 / FLAC; mods bring OGG, M4A, AIFF ...).
 pub fn parse_compressed(bytes: &[u8]) -> Result<WavData> {
-    use symphonia::core::audio::SampleBuffer;
-    use symphonia::core::codecs::DecoderOptions;
-    use symphonia::core::formats::FormatOptions;
+    use symphonia::core::codecs::audio::AudioDecoderOptions;
+    use symphonia::core::formats::probe::Hint;
+    use symphonia::core::formats::{FormatOptions, TrackType};
     use symphonia::core::io::MediaSourceStream;
     use symphonia::core::meta::MetadataOptions;
-    use symphonia::core::probe::Hint;
     // an empty (or cut-off) file would only make symphonia's probe log an error of its own
     if bytes.len() < 4 {
         return Err(anyhow!("the sound file is empty ({} bytes)", bytes.len()));
@@ -436,14 +435,14 @@ pub fn parse_compressed(bytes: &[u8]) -> Result<WavData> {
     );
     let mut hint = Hint::new();
     hint.with_extension(sniff(bytes).unwrap_or("ogg"));
-    let probed = symphonia::default::get_probe().format(
+    let probed = symphonia::default::get_probe().probe(
         &hint,
         mss,
-        &FormatOptions::default(),
-        &MetadataOptions::default(),
+        FormatOptions::default(),
+        MetadataOptions::default(),
     );
     let mut format = match probed {
-        Ok(p) => p.format,
+        Ok(f) => f,
         // symphonia's own error names no file; the size and first bytes say what it was
         Err(e) => {
             let head: Vec<String> = bytes.iter().take(8).map(|b| format!("{b:02X}")).collect();
@@ -455,22 +454,25 @@ pub fn parse_compressed(bytes: &[u8]) -> Result<WavData> {
         }
     };
     let track = format
-        .default_track()
+        .default_track(TrackType::Audio)
+        .ok_or_else(|| anyhow!("no audio track"))?;
+    let track_id = track.id;
+    let params = track
+        .codec_params
+        .as_ref()
+        .and_then(|c| c.audio())
         .ok_or_else(|| anyhow!("no audio track"))?
         .clone();
-    let mut decoder =
-        symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default())?;
-    let mut rate = track.codec_params.sample_rate.unwrap_or(0);
-    let mut channels = track
-        .codec_params
-        .channels
-        .map(|c| c.count() as u16)
-        .unwrap_or(0);
+    let mut decoder = symphonia::default::get_codecs()
+        .make_audio_decoder(&params, &AudioDecoderOptions::default())?;
+    let mut rate = params.sample_rate.unwrap_or(0);
+    let mut channels = params.channels.map(|c| c.count() as u16).unwrap_or(0);
     let mut samples = Vec::new();
-    let mut buf: Option<SampleBuffer<f32>> = None;
+    let mut buf: Vec<f32> = Vec::new();
     loop {
         let packet = match format.next_packet() {
-            Ok(p) => p,
+            Ok(Some(p)) => p,
+            Ok(None) => break,
             Err(symphonia::core::errors::Error::IoError(e))
                 if e.kind() == std::io::ErrorKind::UnexpectedEof =>
             {
@@ -478,7 +480,7 @@ pub fn parse_compressed(bytes: &[u8]) -> Result<WavData> {
             }
             Err(e) => return Err(e.into()),
         };
-        if packet.track_id() != track.id {
+        if packet.track_id != track_id {
             continue;
         }
         let decoded = match decoder.decode(&packet) {
@@ -486,15 +488,11 @@ pub fn parse_compressed(bytes: &[u8]) -> Result<WavData> {
             Err(symphonia::core::errors::Error::DecodeError(_)) => continue,
             Err(e) => return Err(e.into()),
         };
-        let spec = *decoded.spec();
-        rate = spec.rate;
-        channels = spec.channels.count() as u16;
-        let b = buf.get_or_insert_with(|| SampleBuffer::new(decoded.capacity() as u64, spec));
-        if b.capacity() < decoded.capacity() * spec.channels.count() {
-            *b = SampleBuffer::new(decoded.capacity() as u64, spec);
-        }
-        b.copy_interleaved_ref(decoded);
-        samples.extend(b.samples().iter().map(|x| quantize(*x)));
+        let spec = decoded.spec();
+        rate = spec.rate();
+        channels = spec.channels().count() as u16;
+        decoded.copy_to_vec_interleaved(&mut buf);
+        samples.extend(buf.iter().map(|x| quantize(*x)));
     }
     if rate == 0 || channels == 0 {
         return Err(anyhow!("no sound in the file"));
