@@ -24,9 +24,9 @@
   "bundle": {
     "active": false,
     "icon": [
-      "../../assets/icons/app/openomsi-512.png",
-      "../../assets/icons/app/openomsi.icns",
-      "../../assets/icons/app/openomsi.ico"
+      "../../assets/icons/app/rotasim-512.png",
+      "../../assets/icons/app/rotasim.icns",
+      "../../assets/icons/app/rotasim.ico"
     ]
   }
 }

@@ -6,7 +6,7 @@ use super::*;
 use omsi_ui::icons::Stage;
 
 /// The openOMSI wordmark (white letters, the orange "OMSI"), for the loading screen.
-pub(super) const WORDMARK: &str = include_str!("../../../../assets/logos/openomsi-wordmark-light.svg");
+pub(super) const WORDMARK: &str = include_str!("../../../../assets/logos/rotasim-wordmark-light.svg");
 
 /// The pixels of a stretch of the loading bar `w` x `h` with its stripes: 45 degree bands of
 /// the accent `dark` and a lighter one `light`, `period` pixels apart along the bar, moved

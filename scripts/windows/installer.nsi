@@ -27,8 +27,8 @@ InstallDir "$LOCALAPPDATA\Programs\RotaSim"
 InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
 BrandingText "RotaSim ${VERSION}"
 
-!define MUI_ICON "assets\icons\app\openomsi.ico"
-!define MUI_UNICON "assets\icons\app\openomsi.ico"
+!define MUI_ICON "assets\icons\app\rotasim.ico"
+!define MUI_UNICON "assets\icons\app\rotasim.ico"
 !define MUI_BGCOLOR 121212
 !define MUI_TEXTCOLOR EDEDED
 !define MUI_HEADERIMAGE

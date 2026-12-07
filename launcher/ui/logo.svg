@@ -1,10 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3138"/><stop offset="1" stop-color="#14161a"/></linearGradient></defs>
-<rect x="24" y="24" width="976" height="976" rx="200.0" fill="url(#bg)"/>
-<path d="M 279.7 744.3 C 279.7 512.0 512.0 621.3 512.0 512.0 S 744.3 512.0 744.3 279.7" fill="none" stroke="#f47f30" stroke-width="88.8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="279.7" cy="744.3" r="78.6" fill="#ffffff"/>
-<circle cx="279.7" cy="744.3" r="35.4" fill="#f47f30"/>
-<circle cx="744.3" cy="279.7" r="78.6" fill="#ffffff"/>
-<circle cx="744.3" cy="279.7" r="35.4" fill="#f47f30"/>
-<circle cx="512.0" cy="512.0" r="51.2" fill="#ffffff"/>
+<!-- RotaSim's icon: the front of a city bus, its destination sign lit, over the route it drives -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c6fe8"/><stop offset="1" stop-color="#0a2352"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb0ff"/><stop offset="1" stop-color="#123c86"/></linearGradient>
+</defs>
+<rect x="24" y="24" width="976" height="976" rx="220" fill="url(#bg)"/>
+<!-- the route, with its stops -->
+<path d="M 120 846 C 300 846 330 790 512 790 S 724 846 904 846" fill="none" stroke="#2ee6a6" stroke-width="34" stroke-linecap="round"/>
+<circle cx="160" cy="846" r="30" fill="#ffffff"/>
+<circle cx="864" cy="846" r="30" fill="#ffffff"/>
+<!-- mirrors -->
+<path d="M 268 300 C 214 300 196 330 196 380 L 196 440" fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round"/>
+<path d="M 756 300 C 810 300 828 330 828 380 L 828 440" fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round"/>
+<rect x="176" y="420" width="40" height="86" rx="16" fill="#ffffff"/>
+<rect x="808" y="420" width="40" height="86" rx="16" fill="#ffffff"/>
+<!-- the body -->
+<rect x="252" y="170" width="520" height="590" rx="96" fill="#ffffff"/>
+<!-- tyres under it -->
+<rect x="300" y="730" width="96" height="74" rx="24" fill="#0a1a3a"/>
+<rect x="628" y="730" width="96" height="74" rx="24" fill="#0a1a3a"/>
+<!-- destination sign -->
+<rect x="318" y="212" width="388" height="62" rx="22" fill="#0a1a3a"/>
+<rect x="346" y="232" width="200" height="22" rx="11" fill="#ffc531"/>
+<rect x="566" y="232" width="112" height="22" rx="11" fill="#ffc531"/>
+<!-- windscreen -->
+<path d="M 318 312 L 706 312 Q 730 312 730 336 L 730 520 Q 730 548 702 548 L 322 548 Q 294 548 294 520 L 294 336 Q 294 312 318 312 Z" fill="url(#glass)"/>
+<path d="M 330 334 L 470 334 L 380 520 L 330 520 Z" fill="#ffffff" fill-opacity="0.16"/>
+<!-- headlights and grille -->
+<circle cx="352" cy="640" r="44" fill="#ffc531"/>
+<circle cx="672" cy="640" r="44" fill="#ffc531"/>
+<rect x="436" y="614" width="152" height="52" rx="26" fill="#0a1a3a"/>
+<rect x="290" y="704" width="444" height="22" rx="11" fill="#d7e3f6"/>
 </svg>

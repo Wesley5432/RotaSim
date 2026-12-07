@@ -137,7 +137,7 @@ Per platform, the scripts also copy:
 - **Windows cross build**: needs MinGW (`brew install mingw-w64` or `apt install mingw-w64`); the
   script adds the `x86_64-pc-windows-gnu` target. It builds the game and `rotasim-launcher.exe`,
   without debug info.
-- **Linux**: the three programs, `openomsi.png`, `openomsi.desktop`, and `libsteam_api.so` on
+- **Linux**: the three programs, `rotasim.png`, `openomsi.desktop`, and `libsteam_api.so` on
   x86-64.
 
 > **Note:** The release packages for Windows also carry Google's ANGLE (`libEGL.dll`,
@@ -269,11 +269,11 @@ changed nothing.
 
 The application icon is made from the logos in `assets/logos`:
 
-- `assets/icons/app/openomsi.svg` for Windows and Linux.
-- `assets/icons/app/openomsi-macos.svg` for macOS (with the standard margin).
+- `assets/icons/app/rotasim.svg` for Windows and Linux.
+- `assets/icons/app/rotasim-macos.svg` for macOS (with the standard margin).
 
-From them come `openomsi.ico` (embedded into the Windows programs at build time), `openomsi.icns`
-(the macOS bundle) and `openomsi-256.png` (the window icon on Windows and Linux). After you
+From them come `rotasim.ico` (embedded into the Windows programs at build time), `rotasim.icns`
+(the macOS bundle) and `rotasim-256.png` (the window icon on Windows and Linux). After you
 change the SVGs, regenerate them:
 
 ```bash

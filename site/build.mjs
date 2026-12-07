@@ -41,8 +41,8 @@ fs.mkdirSync(out, { recursive: true });
 // ---- static assets (their hash is the cache-busting version)
 copyDir(path.join(here, "static"), "assets");
 copyDir(path.join(root, "assets/logos"), "assets/logos");
-fs.copyFileSync(path.join(root, "assets/icons/app/openomsi-256.png"), path.join(out, "assets/icon.png"));
-fs.copyFileSync(path.join(root, "assets/icons/app/openomsi.svg"), path.join(out, "assets/icon.svg"));
+fs.copyFileSync(path.join(root, "assets/icons/app/rotasim-256.png"), path.join(out, "assets/icon.png"));
+fs.copyFileSync(path.join(root, "assets/icons/app/rotasim.svg"), path.join(out, "assets/icon.svg"));
 const hash = crypto.createHash("sha1");
 for (const f of ["css/site.css", "js/site.js", "js/dynamic.js", "js/theme.js", "js/nav.js", ...(SEASON ? [`css/${SEASON}.css`, `js/${SEASON}.js`] : [])]) hash.update(fs.readFileSync(path.join(here, "static", f)));
 const v = hash.digest("hex").slice(0, 8);

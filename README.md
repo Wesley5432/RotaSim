@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logos/openomsi-wordmark-light.svg">
-    <img alt="RotaSim" src="assets/logos/openomsi-wordmark-dark.svg" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logos/rotasim-wordmark-light.svg">
+    <img alt="RotaSim" src="assets/logos/rotasim-wordmark-dark.svg" width="420">
   </picture>
 </p>
 

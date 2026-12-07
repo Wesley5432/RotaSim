@@ -44,7 +44,7 @@ on run argv
   end timeout
 end run
 APPLESCRIPT
-cp assets/icons/app/openomsi.icns "$tmp/mnt/.VolumeIcon.icns"
+cp assets/icons/app/rotasim.icns "$tmp/mnt/.VolumeIcon.icns"
 xattr -wx com.apple.FinderInfo "0000000000000000040000000000000000000000000000000000000000000000" "$tmp/mnt"
 sync
 # Finder may keep the image busy briefly, even after its mount point disappears.

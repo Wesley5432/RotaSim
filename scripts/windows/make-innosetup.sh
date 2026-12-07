@@ -37,5 +37,5 @@ base=${base%.exe}
   "/DVersion=$version" \
   "/DOutputDir=$(native "$(dirname "$out")")" \
   "/DOutputName=$base" \
-  "/DIconFile=$(native assets/icons/app/openomsi.ico)" \
+  "/DIconFile=$(native assets/icons/app/rotasim.ico)" \
   scripts/windows/installer.iss

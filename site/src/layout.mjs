@@ -102,7 +102,7 @@ function header(pagePath = "/") {
   const links = NAV.map((n) => `<div class="nav-item"><a class="nav-top" href="${u(n.href)}"${pagePath.startsWith(n.match) ? ' aria-current="page"' : ""}>${n.label}</a>${navDrop(n)}</div>`).join("");
   return `<header class="topbar">
   <div class="topbar-in">
-    <a class="brand" href="${u("")}" aria-label="openOMSI, home"><img class="on-dark" src="${u("assets/logos/openomsi-wordmark-mono-light.svg")}" alt="openOMSI" height="22"><img class="on-light" src="${u("assets/logos/openomsi-wordmark-mono-dark.svg")}" alt="" height="22"></a>
+    <a class="brand" href="${u("")}" aria-label="RotaSim, home"><img class="on-dark" src="${u("assets/logos/rotasim-wordmark-mono-light.svg")}" alt="RotaSim" height="22"><img class="on-light" src="${u("assets/logos/rotasim-wordmark-mono-dark.svg")}" alt="" height="22"></a>
     <nav class="topnav" aria-label="Main">${links}</nav>
     <span class="grow"></span>
     <button class="search-btn js-only" type="button" data-search-open aria-label="Search the documentation"><svg class="search-ico" viewBox="0 0 511.786 511.786" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M213.382,426.694c49.214,0.064,96.923-16.963,134.976-48.171l127.275,127.253c8.475,8.185,21.980,7.950,30.165-0.525 c7.984-8.267,7.984-21.373,0-29.641L378.545,348.337c74.545-91.240,61.011-225.636-30.229-300.181S122.680-12.855,48.135,78.385 S-12.876,304.020,78.364,378.566C116.472,409.701,164.172,426.704,213.382,426.694z"/></svg><span>Search docs</span></button>

@@ -15,7 +15,7 @@
   #define OutputName "RotaSim-setup"
 #endif
 #ifndef IconFile
-  #define IconFile "assets\icons\app\openomsi.ico"
+  #define IconFile "assets\icons\app\rotasim.ico"
 #endif
 
 [Setup]

@@ -25,7 +25,7 @@ cp "assets/steam_redist/libsteam_api.dylib" "$app/Contents/MacOS/"
 # About window and the Info.plist inside it said tauri.conf.json's)
 TAURI_CONFIG="{\"version\":\"${version%%-*}\"}" cargo build --locked --release --target "$target" --manifest-path launcher/src-tauri/Cargo.toml
 cp "launcher/src-tauri/target/$target/release/rotasim-launcher-app" "$app/Contents/MacOS/rotasim-launcher-app"
-cp assets/icons/app/openomsi.icns "$app/Contents/Resources/openomsi.icns"
+cp assets/icons/app/rotasim.icns "$app/Contents/Resources/rotasim.icns"
 # (the bundle's version is numbers only: a test build's -pr<number> is left out there)
 sed -e "s/@VERSION@/${version%%-*}/g" scripts/macos/Info.plist > "$app/Contents/Info.plist"
 python3 scripts/stage-notices.py "$app/Contents/Resources/notices"

@@ -4,9 +4,9 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-    println!("cargo:rerun-if-changed=../../assets/icons/app/openomsi.ico");
+    println!("cargo:rerun-if-changed=../../assets/icons/app/rotasim.ico");
     let mut res = winresource::WindowsResource::new();
-    res.set_icon("../../assets/icons/app/openomsi.ico")
+    res.set_icon("../../assets/icons/app/rotasim.ico")
         .set("ProductName", "RotaSim")
         .set("FileDescription", "RotaSim launcher tools");
     if let Err(e) = res.compile() {
