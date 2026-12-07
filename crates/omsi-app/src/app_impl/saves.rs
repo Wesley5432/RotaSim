@@ -258,7 +258,9 @@ impl App {
         {
             crate::startup::mark_vulkan_lost();
         }
-        let n = omsi_cfg::flags::OMSI_SAFE_GPU.parse::<u32>().unwrap_or(0);
+        // (RotaSim: counted against the settings, which a second loss makes lighter for good)
+        crate::gpu_lost::record_loss();
+        let n = crate::gpu_lost::safe_level().unwrap_or(0);
         if n >= 2 {
             return false;
         }

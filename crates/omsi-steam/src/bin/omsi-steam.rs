@@ -169,7 +169,7 @@ fn session(cli: &Cli, path: &std::path::Path) -> Result<Session> {
 }
 
 fn login(path: &std::path::Path, svg: Option<&std::path::Path>) -> Result<()> {
-    let device = format!("openOMSI on {}", std::env::consts::OS);
+    let device = format!("RotaSim on {}", std::env::consts::OS);
     let never = AtomicBool::new(false);
     let mut fail = None;
     let account = omsi_steam::qr_login(&device, &never, |e| match e {

@@ -855,7 +855,7 @@ fn handle(
 /// The session folder of this game (`~/.openomsi/lan-mods/<pid>`).
 fn sandbox_base() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    Some(PathBuf::from(home).join(".openomsi").join("lan-mods"))
+    Some(PathBuf::from(home).join(".rotasim").join("lan-mods"))
 }
 
 /// The host's mods of this session, mounted as a content root (process-wide like the
@@ -1158,13 +1158,13 @@ fn open_waiting(host: SocketAddr, session: u64, wait: Duration) -> Result<Connec
         let said = t.strip_prefix("ERR").unwrap_or(t).trim();
         // (what a host of the unencrypted protocol says to every greeting of this one)
         if said == "not this session" {
-            return Err("the host says: not this session (or the host's openOMSI is older and sends its mods unencrypted: both need the same version)".into());
+            return Err("the host says: not this session (or the host's RotaSim is older and sends its mods unencrypted: both need the same version)".into());
         }
         return Err(format!("the host says: {said}"));
     };
     let proof: Vec<&str> = host_key.split_whitespace().collect();
     let [host_key, public, sig] = proof[..] else {
-        return Err("the host's openOMSI is older: both need the same version".into());
+        return Err("the host's RotaSim is older: both need the same version".into());
     };
     if !channel::proven(session, &keys.public_hex(), host_key, public, sig) {
         return Err("the host could not prove it runs this session: its mods are not taken".into());
@@ -1796,7 +1796,7 @@ mod tests {
             )
             .unwrap();
             let reply = read_reply(&mut BufReader::new(s)).unwrap_err();
-            assert!(reply.contains("update openOMSI"), "{reply}");
+            assert!(reply.contains("update RotaSim"), "{reply}");
         }
         std::fs::remove_dir_all(&dir).ok();
         // a host of the old protocol answers this one's greeting as it answered any other

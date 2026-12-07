@@ -1382,7 +1382,7 @@ impl LoadTimes {
         let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
         Some(
             std::path::PathBuf::from(home)
-                .join(".openomsi")
+                .join(".rotasim")
                 .join("cache")
                 .join("load-times.json"),
         )

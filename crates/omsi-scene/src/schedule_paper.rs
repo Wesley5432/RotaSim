@@ -130,8 +130,8 @@ fn cache_dir() -> Result<PathBuf> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
-        .ok_or_else(|| anyhow!("cannot locate the openOMSI user data folder"))?;
-    let dir = home.join(".openomsi").join("cache").join("schedules");
+        .ok_or_else(|| anyhow!("cannot locate the RotaSim user data folder"))?;
+    let dir = home.join(".rotasim").join("cache").join("schedules");
     // (the bus is handed the sheet by its full path, outside the content folders)
     omsi_texture::trust_generated_dir(&dir);
     Ok(dir)
@@ -231,7 +231,7 @@ fn typewriter_font(lines: &[String]) -> Option<FontAtlas> {
     }
     Some(FontAtlas::new(
         Font {
-            name: "openOMSI timetable".into(),
+            name: "RotaSim timetable".into(),
             height: line_height as i32,
             gap: 0,
             chars,

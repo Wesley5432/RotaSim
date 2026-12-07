@@ -1080,7 +1080,7 @@ fn chunk_aad_fields(
     index: u32,
     count: u32,
 ) -> Vec<u8> {
-    let mut out = b"openOMSI protected pack chunk v1\0".to_vec();
+    let mut out = b"RotaSim protected pack chunk v1\0".to_vec();
     for s in [publisher_id, pack_id, version, &a.id, &a.path] {
         out.extend_from_slice(&(s.len() as u32).to_be_bytes());
         out.extend_from_slice(s.as_bytes());

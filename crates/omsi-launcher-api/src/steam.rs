@@ -128,7 +128,7 @@ pub fn login() -> Answer {
         std::thread::Builder::new()
             .name("steam sign-in".into())
             .spawn(move || {
-                let device = format!("openOMSI on {}", std::env::consts::OS);
+                let device = format!("RotaSim on {}", std::env::consts::OS);
                 let r = omsi_steam::qr_login(&device, &cancel, |e| match e {
                     LoginEvent::Code(url) => {
                         let svg = omsi_steam::qr_svg(url).ok();

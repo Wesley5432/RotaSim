@@ -1,4 +1,5 @@
 use super::*;
+use crate::data_dir::migrate_data_dir_in;
 
 #[test]
 fn a_mods_lowercase_texture_folder_does_not_hide_the_originals() {
@@ -422,4 +423,56 @@ fn a_mod_folder_with_one_top_level_name_is_its_own_root() {
         vec![content.join("Mods/Audio"), content.join("Mods/Winter")]
     );
     std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn first_start_copies_openomsi_settings_and_leaves_them_in_place() {
+    let home = std::env::temp_dir().join(format!("rotasim-migrate-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    let old = home.join(OPENOMSI_DATA_DIR);
+    std::fs::create_dir_all(old.join("sessions")).unwrap();
+    std::fs::create_dir_all(old.join("cache")).unwrap();
+    std::fs::write(old.join("settings.cfg"), "msaa=2\n").unwrap();
+    std::fs::write(old.join("sessions").join("1-2.json"), "{}").unwrap();
+    std::fs::write(old.join("cache").join("big.bin"), "x").unwrap();
+    std::fs::write(home.join(".openomsi-root"), "/games/OMSI 2").unwrap();
+
+    migrate_data_dir_in(&home);
+    let new = home.join(DATA_DIR);
+    assert_eq!(
+        std::fs::read_to_string(new.join("settings.cfg")).unwrap(),
+        "msaa=2\n"
+    );
+    assert!(new.join("sessions").join("1-2.json").is_file());
+    assert!(!new.join("cache").exists(), "caches are not copied");
+    assert_eq!(
+        std::fs::read_to_string(home.join(".rotasim-root")).unwrap(),
+        "/games/OMSI 2"
+    );
+    assert!(
+        old.join("settings.cfg").is_file(),
+        "openOMSI keeps its own folder"
+    );
+
+    // once only: RotaSim's own changes are never overwritten again
+    std::fs::write(new.join("settings.cfg"), "msaa=4\n").unwrap();
+    migrate_data_dir_in(&home);
+    assert_eq!(
+        std::fs::read_to_string(new.join("settings.cfg")).unwrap(),
+        "msaa=4\n"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn an_empty_data_folder_still_takes_openomsi_settings_over() {
+    // (Windows: `drop_unusable_home` may make the folder before the migration runs)
+    let home = std::env::temp_dir().join(format!("rotasim-migrate-empty-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join(OPENOMSI_DATA_DIR)).unwrap();
+    std::fs::create_dir_all(home.join(DATA_DIR)).unwrap();
+    std::fs::write(home.join(OPENOMSI_DATA_DIR).join("launcher.json"), "{}").unwrap();
+    migrate_data_dir_in(&home);
+    assert!(home.join(DATA_DIR).join("launcher.json").is_file());
+    let _ = std::fs::remove_dir_all(&home);
 }

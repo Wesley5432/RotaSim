@@ -115,7 +115,7 @@ fn modules_of_another_abi_or_without_one_are_refused() {
     let e = WasmPlugin::load("future", other.as_bytes())
         .err()
         .expect("refused");
-    assert!(e.contains("ABI 2") && e.contains("update openOMSI"), "{e}");
+    assert!(e.contains("ABI 2") && e.contains("update RotaSim"), "{e}");
     let none = r#"(module (memory (export "memory") 1))"#;
     let e = WasmPlugin::load("plain", none.as_bytes())
         .err()

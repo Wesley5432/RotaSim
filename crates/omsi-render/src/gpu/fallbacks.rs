@@ -75,7 +75,7 @@ pub(crate) fn fallback_path() -> Option<std::path::PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
     Some(
         std::path::PathBuf::from(home)
-            .join(".openomsi")
+            .join(".rotasim")
             .join("gpu-fallback.cfg"),
     )
 }

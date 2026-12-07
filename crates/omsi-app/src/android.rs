@@ -47,7 +47,7 @@ fn android_main(app: AndroidApp) {
             let _ = std::fs::write(f, &text);
         }
     }));
-    log::info!("openOMSI {VERSION} for Android, build {BUILD}");
+    log::info!("RotaSim {VERSION} for Android, build {BUILD}");
     log::info!("device: {} {} (Android {}, API {})", prop("ro.product.manufacturer"), prop("ro.product.model"), prop("ro.build.version.release"), prop("ro.build.version.sdk"));
     // the Java activity (OmsiActivity) for the calls into it: ndk_context's context is the
     // Application, which has none of the activity's methods
@@ -189,7 +189,7 @@ fn init_log() {
     let _ = std::fs::rename(&now, &prev);
     let file = std::fs::File::create(&now).ok();
     let logger = TeeLogger {
-        system: android_logger::AndroidLogger::new(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("openOMSI")),
+        system: android_logger::AndroidLogger::new(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("RotaSim")),
         file: std::sync::Mutex::new(file),
     };
     if log::set_boxed_logger(Box::new(logger)).is_ok() {
@@ -575,7 +575,7 @@ fn tilt_thread() {
     // the sensor live as long as the thread (the program)
     unsafe {
         let looper = ALooper_prepare(0);
-        let manager = ASensorManager_getInstanceForPackage(c"org.openomsi.game".as_ptr());
+        let manager = ASensorManager_getInstanceForPackage(c"org.rotasim.game".as_ptr());
         if manager.is_null() {
             log::warn!("tilt steering: no sensor manager");
             return;
@@ -782,7 +782,7 @@ pub(crate) fn set_clipboard(text: &str) -> bool {
         if manager.is_null() {
             return Err(jni::errors::Error::NullPtr("ClipboardManager"));
         }
-        let label = env.new_string("openOMSI")?;
+        let label = env.new_string("RotaSim")?;
         let s = env.new_string(&t)?;
         let clip = env
             .call_static_method(

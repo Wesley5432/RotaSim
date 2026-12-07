@@ -25,34 +25,34 @@ pub enum Message {
     GiveUp { version: String, log: String },
 }
 
-const DOWNLOADS: &str = "https://github.com/openOMSI-org/openOMSI/releases/latest";
+const DOWNLOADS: &str = "https://github.com/Wesley5432/RotaSim/releases/latest";
 
 impl Message {
     /// The text in the settings' language.
     pub fn text(&self) -> String {
         match self {
             Message::Updated { from, to } => trf(
-                "openOMSI {from} could not start on this computer.\n\nIt has updated itself to {to} and starts again now.",
+                "RotaSim {from} could not start on this computer.\n\nIt has updated itself to {to} and starts again now.",
                 &[("from", from), ("to", to)],
             ),
             Message::WentBack { from, to } => trf(
-                "openOMSI {from} could not start on this computer.\n\nIt went back to {to}, which ran here, and starts again now. {from} will not be installed again, only a newer version.",
+                "RotaSim {from} could not start on this computer.\n\nIt went back to {to}, which ran here, and starts again now. {from} will not be installed again, only a newer version.",
                 &[("from", from), ("to", to)],
             ),
             Message::ReplacedBroken { from, to, why } if why.is_empty() => trf(
-                "The project lists openOMSI {from} as broken.\n\nIt was replaced by {to} and starts again now.",
+                "The project lists RotaSim {from} as broken.\n\nIt was replaced by {to} and starts again now.",
                 &[("from", from), ("to", to)],
             ),
             Message::ReplacedBroken { from, to, why } => trf(
-                "The project lists openOMSI {from} as broken: {why}.\n\nIt was replaced by {to} and starts again now.",
+                "The project lists RotaSim {from} as broken: {why}.\n\nIt was replaced by {to} and starts again now.",
                 &[("from", from), ("to", to), ("why", why)],
             ),
             Message::SafeMode { version } => trf(
-                "openOMSI {version} could not start on this computer, and there is no newer or earlier version for it yet.\n\nIt tries once more in safe mode (simple graphics, no plugins).",
+                "RotaSim {version} could not start on this computer, and there is no newer or earlier version for it yet.\n\nIt tries once more in safe mode (simple graphics, no plugins).",
                 &[("version", version)],
             ),
             Message::GiveUp { version, log } => trf(
-                "openOMSI {version} does not start on this computer, and it could not heal itself.\n\nDownload the latest version: {url}\n\nThe start's log: {log}\nTo report it, attach a support package: openomsi --export-diagnostics support.json",
+                "RotaSim {version} does not start on this computer, and it could not heal itself.\n\nDownload the latest version: {url}\n\nThe start's log: {log}\nTo report it, attach a support package: openomsi --export-diagnostics support.json",
                 &[("version", version), ("url", &DOWNLOADS), ("log", log)],
             ),
         }
@@ -129,7 +129,7 @@ fn platform_ask(text: &str) -> bool {
             .chain(std::iter::once(0))
             .collect::<Vec<u16>>()
     };
-    let (b, t) = (wide(text), wide("openOMSI"));
+    let (b, t) = (wide(text), wide("RotaSim"));
     // SAFETY: two NUL-terminated wide strings that live through the call
     let answer = unsafe {
         MessageBoxW(
@@ -147,13 +147,13 @@ fn platform_ask(text: &str) -> bool {
     let desktop =
         std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some();
     if !desktop {
-        eprintln!("openOMSI: {text}");
+        eprintln!("RotaSim: {text}");
         return false;
     }
     let (yes, no) = (trf("Yes", &[]), trf("No", &[]));
     let zenity = std::process::Command::new("zenity")
         .arg("--question")
-        .arg("--title=openOMSI")
+        .arg("--title=RotaSim")
         .arg("--width=520")
         .arg("--no-markup")
         .arg(format!("--ok-label={yes}"))
@@ -167,14 +167,14 @@ fn platform_ask(text: &str) -> bool {
     }
     let kdialog = std::process::Command::new("kdialog")
         .arg("--title")
-        .arg("openOMSI")
+        .arg("RotaSim")
         .arg("--yesno")
         .arg(text)
         .status();
     match kdialog {
         Ok(s) if s.code().is_some() => s.success(),
         _ => {
-            eprintln!("openOMSI: {text}");
+            eprintln!("RotaSim: {text}");
             false
         }
     }
@@ -182,7 +182,7 @@ fn platform_ask(text: &str) -> bool {
 
 #[cfg(any(target_os = "android", not(any(unix, windows))))]
 fn platform_ask(text: &str) -> bool {
-    eprintln!("openOMSI: {text}");
+    eprintln!("RotaSim: {text}");
     false
 }
 
@@ -226,7 +226,7 @@ fn platform_show(text: &str, last: bool) {
     } else {
         text.to_string()
     };
-    let (b, t) = (wide(&body), wide("openOMSI"));
+    let (b, t) = (wide(&body), wide("RotaSim"));
     let style = if last {
         MB_YESNO | MB_ICONWARNING
     } else {
@@ -251,28 +251,28 @@ fn platform_show(text: &str, last: bool) {
     let kind = if last { "--error" } else { "--info" };
     let shown = std::process::Command::new("zenity")
         .arg(kind)
-        .arg("--title=openOMSI")
+        .arg("--title=RotaSim")
         .arg(format!("--text={text}"))
         .status()
         .map(|s| s.code().is_some())
         .unwrap_or(false)
         || std::process::Command::new("kdialog")
             .arg("--title")
-            .arg("openOMSI")
+            .arg("RotaSim")
             .arg(if last { "--error" } else { "--msgbox" })
             .arg(text)
             .status()
             .map(|s| s.code().is_some())
             .unwrap_or(false);
     if !shown {
-        eprintln!("openOMSI: {text}");
+        eprintln!("RotaSim: {text}");
     }
 }
 
 #[cfg(any(target_os = "android", not(any(unix, windows))))]
 fn platform_show(text: &str, _last: bool) {
     // (a phone: the launcher shows what happened; here it goes into the logs)
-    eprintln!("openOMSI: {text}");
+    eprintln!("RotaSim: {text}");
 }
 
 #[cfg(test)]

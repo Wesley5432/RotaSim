@@ -18,12 +18,14 @@ version="${OPENOMSI_VERSION:-$(sh scripts/version.sh 2>/dev/null || echo 0.0.0)}
 export OPENOMSI_VERSION="$version"
 # the version code: the commit count (each release one higher)
 code=$(git rev-list --count HEAD 2>/dev/null || echo 1)
-# a pull request's test build (OPENOMSI_PR=<number>) is an app of its own, "openOMSI PR #N":
-# it installs beside the release without replacing it or being refused for its signing key,
-# and shares the openOMSI folder (settings, content) with it
-package=org.openomsi.game
-label=openOMSI
-if [ -n "${OPENOMSI_PR:-}" ]; then package=org.openomsi.game.pr; label="openOMSI PR #$OPENOMSI_PR"; fi
+# RotaSim is an app of its own (org.rotasim.game): it installs beside openOMSI without
+# replacing it or being refused for its signing key, and shares the openOMSI folder on the
+# shared storage (the copy of OMSI 2, the mods) with it. (The Java classes keep their
+# package: aapt's --rename-manifest-package gives the app its own id.)
+# A pull request's test build (OPENOMSI_PR=<number>) is an app of its own again, "RotaSim PR #N".
+package=org.rotasim.game
+label=RotaSim
+if [ -n "${OPENOMSI_PR:-}" ]; then package=org.rotasim.game.pr; label="RotaSim PR #$OPENOMSI_PR"; fi
 target=aarch64-linux-android
 build=android/build
 rm -rf "$build"

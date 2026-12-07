@@ -4,7 +4,7 @@ contact_links:
     url: https://discord.gg/openomsi
     about: How do I...? Setting up, mods, or a chat with other players - ask on our Discord server.
   - name: Security problem
-    url: https://github.com/openOMSI-org/openOMSI/security/advisories/new
+    url: https://github.com/Wesley5432/RotaSim/security/advisories/new
     about: A vulnerability in the game, the server or the updater - report it privately, not as an issue (see SECURITY.md).
   - name: Documentation
     url: https://openomsi.org/docs/troubleshooting/

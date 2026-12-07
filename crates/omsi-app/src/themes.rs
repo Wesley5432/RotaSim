@@ -326,7 +326,7 @@ fn load_from(themes: &[(String, PathBuf)], id: &str) -> Result<Theme, String> {
 /// The value of the setting `ui_theme_pack` as read: one line, "" for openOMSI's own look.
 pub(crate) fn setting(v: &str) -> String {
     let v = v.trim();
-    if v.eq_ignore_ascii_case("openomsi") || v.eq_ignore_ascii_case("default") || !valid_id(v) {
+    if v.eq_ignore_ascii_case("openomsi") || v.eq_ignore_ascii_case("rotasim") || v.eq_ignore_ascii_case("default") || !valid_id(v) {
         return String::new();
     }
     v.to_string()
@@ -358,7 +358,7 @@ pub(crate) fn sync(id: &str, light: bool) {
                     log::info!("interface theme \"{}\" ({}): glass {}, loading {:?}", t.id, t.name, t.glass.is_some(), t.loading.progress);
                     s.theme = Some(Arc::new(t));
                 }
-                Err(e) => log::warn!("interface theme \"{id}\": {e} - openOMSI's own look"),
+                Err(e) => log::warn!("interface theme \"{id}\": {e} - RotaSim's own look"),
             }
         }
     }
@@ -382,7 +382,7 @@ pub(crate) fn current() -> Option<Arc<Theme>> {
 pub(crate) fn choices() -> &'static [(String, String)] {
     static LIST: OnceLock<Vec<(String, String)>> = OnceLock::new();
     LIST.get_or_init(|| {
-        let mut out = vec![(String::new(), "openOMSI".to_string())];
+        let mut out = vec![(String::new(), "RotaSim".to_string())];
         for (id, dir) in found() {
             // (its name, without reading its pictures)
             let name = std::fs::read_to_string(dir.join("theme.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).and_then(|v| v.get("name").and_then(|n| n.as_str()).map(|n| n.trim().chars().take(MAX_NAME).collect::<String>())).filter(|n| !n.is_empty()).unwrap_or_else(|| id.clone());
@@ -488,7 +488,7 @@ mod tests {
         assert!(load_from(&found, "plain").is_err());
         // the setting: one id, openOMSI's own look by any of its names
         assert_eq!(setting(" omsihub "), "omsihub");
-        for own in ["", "openOMSI", "default", "a b", "../x"] {
+        for own in ["", "openOMSI", "RotaSim", "default", "a b", "../x"] {
             assert_eq!(setting(own), "", "{own}");
         }
     }
@@ -496,7 +496,7 @@ mod tests {
     /// The options' row for the theme is in the player's language.
     #[test]
     fn the_theme_row_is_translated() {
-        let desc = "The look of the menus, the panels and the loading screen: openOMSI's own, or one a mod or plugin brings";
+        let desc = "The look of the menus, the panels and the loading screen: RotaSim's own, or one a mod or plugin brings";
         crate::with_test_language("nl", || {
             assert_eq!(omsi_ui::tr("Theme pack"), "Themapakket");
             assert!(omsi_ui::tr(desc).starts_with("Hoe de menu's"));

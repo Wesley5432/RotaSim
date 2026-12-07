@@ -415,7 +415,7 @@ pub fn cache_path(map_name: &str) -> Option<std::path::PathBuf> {
         std::path::PathBuf::from(
             std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?,
         )
-        .join(".openomsi")
+        .join(".rotasim")
         .join("cache")
     };
     let safe: String = map_name

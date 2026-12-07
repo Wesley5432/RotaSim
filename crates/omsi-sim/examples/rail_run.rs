@@ -11,7 +11,7 @@ fn original_root() -> Option<PathBuf> {
     }
     let home = std::env::var("HOME").ok()?;
     Some(PathBuf::from(
-        std::fs::read_to_string(Path::new(&home).join(".openomsi-root"))
+        std::fs::read_to_string(Path::new(&home).join(".rotasim-root"))
             .ok()?
             .trim(),
     ))

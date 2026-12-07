@@ -122,7 +122,7 @@ pub fn web_bases(target: &str) -> Vec<String> {
 pub fn reachable(base: &str, within: std::time::Duration) -> bool {
     let agent = ureq::AgentBuilder::new()
         .timeout(within)
-        .user_agent("openOMSI")
+        .user_agent("RotaSim")
         .build();
     agent
         .get(&format!("{}/status", base.trim_end_matches('/')))

@@ -28,6 +28,8 @@ pub mod cache_budget;
 pub mod codepage;
 pub mod collate;
 pub mod copied_install;
+mod data_dir;
+pub use data_dir::{OPENOMSI_DATA_DIR, migrate_legacy_data_dir};
 pub mod flags;
 pub mod install_search;
 mod keywords;
@@ -1116,29 +1118,8 @@ pub const CONTENT_MARKER: &str = ".openomsi-content";
 /// The marker of a content folder made before the project was called openOMSI.
 pub const LEGACY_CONTENT_MARKER: &str = ".omsi-rewrite-content";
 
-/// Move the data of a version from before the rename (`~/.omsi-rewrite`,
-/// `~/.omsi-rewrite-root`) to its new place (`~/.openomsi`, `~/.openomsi-root`), once.
-/// (First thing at the start of every program: an unusable `HOME` is dropped here, see
-/// [`drop_unusable_home`].)
-pub fn migrate_legacy_data_dir() {
-    drop_unusable_home();
-    let Some(home) = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(std::path::PathBuf::from)
-    else {
-        return;
-    };
-    for (old, new) in [
-        (".omsi-rewrite", ".openomsi"),
-        (".omsi-rewrite-root", ".openomsi-root"),
-    ] {
-        let (old, new) = (home.join(old), home.join(new));
-        if old.exists() && !new.exists() {
-            let _ = std::fs::rename(&old, &new);
-        }
-    }
-}
-
+/// RotaSim's data folder in the home directory: settings, launcher state, career, logs.
+pub const DATA_DIR: &str = ".rotasim";
 /// On Windows a `HOME` variable some other program set for itself (a Unix-style path, a
 /// network drive that is not connected) is no folder to keep openOMSI's data in: the
 /// launcher's settings went nowhere, and the OMSI folder chosen under Setup was forgotten
@@ -1152,8 +1133,7 @@ pub fn drop_unusable_home() {
         return;
     };
     let p = std::path::PathBuf::from(&h);
-    let usable =
-        p.is_absolute() && p.is_dir() && std::fs::create_dir_all(p.join(".openomsi")).is_ok();
+    let usable = p.is_absolute() && p.is_dir() && std::fs::create_dir_all(p.join(DATA_DIR)).is_ok();
     if !usable && std::env::var_os("USERPROFILE").is_some() {
         unsafe { std::env::remove_var("HOME") };
     }
@@ -1219,7 +1199,7 @@ pub fn is_writable(dir: &Path) -> bool {
 
 /// The game's own content folder, where it writes what it makes (drivers, saves, journeys):
 /// `OMSI_CONTENT`, else the content folder beside the program (beside an .app bundle) when it
-/// may be written, else `~/.openomsi/content`.
+/// may be written, else `~/.rotasim/content`.
 pub fn content_dir() -> Option<PathBuf> {
     if let Some(d) = crate::flags::OMSI_CONTENT.os() {
         return Some(PathBuf::from(d));
@@ -1232,7 +1212,7 @@ pub fn content_dir() -> Option<PathBuf> {
         Some(cand)
     } else {
         let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-        let fallback = PathBuf::from(home).join(".openomsi").join("content");
+        let fallback = PathBuf::from(home).join(DATA_DIR).join("content");
         let _ = ensure_content_layout(&fallback);
         Some(fallback)
     }
@@ -1256,12 +1236,7 @@ pub fn own_input(name: &str) -> Option<PathBuf> {
         return content_dir().map(|c| c.join("Inputs").join(name));
     }
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    Some(
-        PathBuf::from(home)
-            .join(".openomsi")
-            .join("Inputs")
-            .join(name),
-    )
+    Some(PathBuf::from(home).join(DATA_DIR).join("Inputs").join(name))
 }
 
 pub fn input_in_use(name: &str) -> Option<PathBuf> {
@@ -1277,7 +1252,7 @@ pub fn adopt_own_inputs(previous_program: Option<&Path>) {
     }
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(|h| PathBuf::from(h).join(".openomsi").join("content"));
+        .map(|h| PathBuf::from(h).join(DATA_DIR).join("content"));
     let here = std::env::current_exe()
         .ok()
         .and_then(|e| content_folder_of_program(&e));

@@ -1,4 +1,4 @@
-//! Updates from the project's GitHub releases (github.com/openOMSI-org/openOMSI).
+//! Updates from the project's GitHub releases (github.com/Wesley5432/RotaSim; RotaSim is a fork of openOMSI).
 //!
 //! A release a maintainer starts from main publishes `v<MAJOR.MINOR.PATCH>` with one archive
 //! per platform (see .github/workflows/release.yml). The launcher asks the GitHub API for the
@@ -56,13 +56,12 @@ mod unpack;
 pub use unpack::unpack;
 
 /// The project on GitHub.
-pub const REPO: &str = "openOMSI-org/openOMSI";
-pub const REPO_URL: &str = "https://github.com/openOMSI-org/openOMSI";
-const LATEST_API: &str = "https://api.github.com/repos/openOMSI-org/openOMSI/releases/latest";
-const RELEASES_API: &str =
-    "https://api.github.com/repos/openOMSI-org/openOMSI/releases?per_page=100";
+pub const REPO: &str = "Wesley5432/RotaSim";
+pub const REPO_URL: &str = "https://github.com/Wesley5432/RotaSim";
+const LATEST_API: &str = "https://api.github.com/repos/Wesley5432/RotaSim/releases/latest";
+const RELEASES_API: &str = "https://api.github.com/repos/Wesley5432/RotaSim/releases?per_page=100";
 const RELEASE_PAGES: u32 = 5;
-const NEWEST_API: &str = "https://api.github.com/repos/openOMSI-org/openOMSI/releases?per_page=10";
+const NEWEST_API: &str = "https://api.github.com/repos/Wesley5432/RotaSim/releases?per_page=10";
 pub const FIRST_SELF_TESTED: &str = "0.2.32";
 
 /// A build the App Store delivers (every iPhone and iPad build, and a Mac build made with
@@ -226,7 +225,7 @@ impl Updater {
             if let Err(e) = result {
                 log::warn!("update to {}: {e:#}", r.version);
                 *lock(&status) =
-                    Status::Failed(format!("openOMSI was not updated to {}: {e}", r.version));
+                    Status::Failed(format!("RotaSim was not updated to {}: {e}", r.version));
             }
         });
     }
@@ -265,7 +264,7 @@ impl Updater {
                 Err(e) => {
                     log::warn!("update {}: background download: {e:#}", r.version);
                     *lock(&status) = Status::Failed(format!(
-                        "openOMSI {} could not be downloaded: {e}.",
+                        "RotaSim {} could not be downloaded: {e}.",
                         r.version
                     ));
                 }
@@ -279,9 +278,9 @@ impl Updater {
         #[cfg(target_os = "android")]
         if let Status::WaitingForInstaller(r) = self.status() {
             match crate::android::hooks().and_then(|h| (h.install_status)()) {
-                Some((3, _)) => self.set(Status::Failed(format!("openOMSI was not updated to {}: the installation was cancelled.", r.version))),
-                Some((4, msg)) => self.set(Status::Failed(format!("openOMSI was not updated to {}: {}", r.version, if msg.is_empty() { "the system's installer refused the package." } else { msg.as_str() }))),
-                Some((6, _)) => self.set(Status::Failed(format!("openOMSI was not updated to {}: installing apps was not allowed for openOMSI (Settings → Apps → openOMSI → Install unknown apps).", r.version))),
+                Some((3, _)) => self.set(Status::Failed(format!("RotaSim was not updated to {}: the installation was cancelled.", r.version))),
+                Some((4, msg)) => self.set(Status::Failed(format!("RotaSim was not updated to {}: {}", r.version, if msg.is_empty() { "the system's installer refused the package." } else { msg.as_str() }))),
+                Some((6, _)) => self.set(Status::Failed(format!("RotaSim was not updated to {}: installing apps was not allowed for RotaSim (Settings → Apps → RotaSim → Install unknown apps).", r.version))),
                 // (2, success: the system ends this process; the new app asks to be opened again)
                 _ => {}
             }
@@ -880,7 +879,7 @@ fn download(r: &Release, to: &Path, status: &Mutex<Status>) -> anyhow::Result<()
         .is_some_and(|age| age < std::time::Duration::from_secs(15))
     {
         anyhow::bail!(
-            "another download of openOMSI {} is under way; try again in a moment",
+            "another download of RotaSim {} is under way; try again in a moment",
             r.version
         );
     }
@@ -1010,12 +1009,12 @@ fn download_and_install(r: &Release, status: &Mutex<Status>) -> anyhow::Result<(
         if !writable(&place.dir) {
             if cfg!(windows) {
                 anyhow::bail!(
-                    "the folder {} cannot be written. Put openOMSI in a folder of yours (or start it once as administrator) and update again",
+                    "the folder {} cannot be written. Put RotaSim in a folder of yours (or start it once as administrator) and update again",
                     short_path(&place.dir)
                 );
             }
             anyhow::bail!(
-                "the folder {} cannot be written. Put openOMSI in a folder of yours and update again",
+                "the folder {} cannot be written. Put RotaSim in a folder of yours and update again",
                 short_path(&place.dir)
             );
         }
@@ -1057,7 +1056,7 @@ fn download_and_install(r: &Release, status: &Mutex<Status>) -> anyhow::Result<(
     #[cfg(target_os = "ios")]
     {
         let _ = file;
-        anyhow::bail!("openOMSI {} comes from the App Store", r.version)
+        anyhow::bail!("RotaSim {} comes from the App Store", r.version)
     }
 }
 
@@ -1094,7 +1093,7 @@ pub fn install_place() -> anyhow::Result<Place> {
     // (macOS runs an app opened straight from Downloads from a read-only copy elsewhere)
     if exe.to_string_lossy().contains("/AppTranslocation/") {
         anyhow::bail!(
-            "macOS runs openOMSI from a temporary read-only copy. Move openOMSI.app into your Applications folder (or any folder), start it from there and update again"
+            "macOS runs RotaSim from a temporary read-only copy. Move openOMSI.app into your Applications folder (or any folder), start it from there and update again"
         );
     }
     let bundle = exe
@@ -1282,7 +1281,7 @@ pub(crate) fn install_archive_checked(
         l == "openomsi" || l == "openomsi.exe" || l.ends_with(".app")
     });
     if !has_program {
-        anyhow::bail!("the update archive holds no openOMSI program");
+        anyhow::bail!("the update archive holds no RotaSim program");
     }
     // the new program must start before it replaces the old one: a build that cannot even
     // be loaded here (a library missing, a broken file) stops now, with nothing replaced

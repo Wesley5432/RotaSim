@@ -1,4 +1,16 @@
-# openOMSI notices and attribution
+# RotaSim notices and attribution
+
+RotaSim is an independent fork of [openOMSI](https://github.com/openOMSI-org/openOMSI)
+(based on its main branch after 0.3.59 beta, commit 9fbd4dbad), maintained at
+[Wesley5432/RotaSim](https://github.com/Wesley5432/RotaSim). It is not an official openOMSI
+release and is not endorsed by openOMSI.org. RotaSim keeps the license of the code it is built
+on, AGPL-3.0-only, and every notice below; its own changes are under the same license.
+The openOMSI name is used only for attribution and compatibility (file formats, folder names
+and identifiers other software reads), see [TRADEMARKS.md](TRADEMARKS.md).
+
+The notices of the original project follow.
+
+## openOMSI notices and attribution
 
 This file is an index of known project and third-party notices, not a replacement for their full terms or an exhaustive dependency inventory.
 

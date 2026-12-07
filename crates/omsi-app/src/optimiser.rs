@@ -26,7 +26,7 @@ pub(crate) fn recover_cut_short() {
 
 impl crate::App {
     pub(crate) fn can_optimise(&self) -> bool {
-        !self.vr_active() && omsi_cfg::flags::OMSI_SAFE_GPU.parse::<u32>().filter(|n| *n > 0).is_none()
+        !self.vr_active() && crate::gpu_lost::safe_level().is_none()
     }
 
     pub(crate) fn start_optimiser(&mut self, asked: u32) {

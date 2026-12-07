@@ -168,7 +168,7 @@ pub fn overrides(content: &Path, limit: usize) -> Vec<Override> {
 /// The report as text: a line per file, the mod it comes from and who else has it.
 pub fn report(entries: &[Override], mods: &[String]) -> String {
     let mut out =
-        String::from("# openOMSI mods: what they override\n# file\tprovided by\talso present in\n");
+        String::from("# RotaSim mods: what they override\n# file\tprovided by\talso present in\n");
     for e in entries {
         let kind = if e.between_mods(mods) {
             " (two mods)"

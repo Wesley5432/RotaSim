@@ -110,7 +110,7 @@ function Browse({ onChanged }) {
   };
   const shown = (list || []).filter((p) => !q || `${p.name} ${p.author || ''} ${p.description || ''} ${(p.tags || []).join(' ')}`.toLowerCase().includes(q.toLowerCase()));
   return html`
-    <${Card} title="Browse" hint="Reviewed, open source plugins of the openOMSI plugin catalog." actions=${html`<div style="width:220px;max-width:100%"><${Search} value=${q} onInput=${setQ} /></div>`}>
+    <${Card} title="Browse" hint="Reviewed, open source plugins of the RotaSim plugin catalog." actions=${html`<div style="width:220px;max-width:100%"><${Search} value=${q} onInput=${setQ} /></div>`}>
       ${error && html`<${Notice} kind="danger"><span class="selectable">${t(error)}</span> <${Button} small kind="ghost" icon="refresh" label="Refresh" onClick=${read} /></${Notice}>`}
       ${list == null && !error
         ? html`<div class="row muted"><${Spinner} /></div>`

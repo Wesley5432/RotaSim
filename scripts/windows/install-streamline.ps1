@@ -28,7 +28,7 @@ $RunningGame = @(Get-CimInstance Win32_Process -Filter "Name = 'openomsi.exe'" |
     $_.CommandLine -notmatch '--launcher-service' -and (-not $_.ExecutablePath -or $_.ExecutablePath -ieq $GameExe)
 })
 if ($RunningGame.Count -gt 0) {
-    throw 'Close openOMSI before installing NVIDIA DLSS files'
+    throw 'Close RotaSim before installing NVIDIA DLSS files'
 }
 $GameItem = Get-Item -LiteralPath $ResolvedGame -Force
 if ($GameItem.LinkType -or ($GameItem.Target -and $GameItem.Target.Count -gt 0)) {

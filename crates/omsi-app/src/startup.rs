@@ -173,13 +173,13 @@ pub(crate) use omsi_cfg::content_dir;
 /// there as well.
 pub(crate) fn save_fallback_dir() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    Some(PathBuf::from(home).join(".openomsi").join("content"))
+    Some(PathBuf::from(home).join(".rotasim").join("content"))
 }
 
 /// Where the last working installation was remembered.
 pub(crate) fn root_memo() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    Some(PathBuf::from(home).join(".openomsi-root"))
+    Some(PathBuf::from(home).join(".rotasim-root"))
 }
 
 /// Find the OMSI 2 installation without being told where it is.
@@ -196,7 +196,7 @@ pub(crate) fn find_root() -> Option<PathBuf> {
     }
     // the folder the launcher was told about (Setup)
     if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-        if let Ok(t) = std::fs::read_to_string(PathBuf::from(home).join(".openomsi/launcher.json")) {
+        if let Ok(t) = std::fs::read_to_string(PathBuf::from(home).join(".rotasim/launcher.json")) {
             if let Some(r) = serde_json::from_str::<serde_json::Value>(&t).ok().and_then(|v| v.get("root").and_then(|r| r.as_str()).map(PathBuf::from)) {
                 first.push(r);
             }
@@ -399,7 +399,7 @@ fn vulkan_passed_over(pin: Option<(u32, u32)>, backend: wgpu::Backend, vendor: u
 
 fn vulkan_lost_path() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    Some(PathBuf::from(home).join(".openomsi").join("vulkan-lost"))
+    Some(PathBuf::from(home).join(".rotasim").join("vulkan-lost"))
 }
 
 /// A renderer in software on the processor (wgpu calls it a CPU adapter: WARP, llvmpipe,
@@ -694,7 +694,7 @@ pub(crate) fn present_clear(surface: &mut SurfaceState<'_>, device: &wgpu::Devic
 #[rustfmt::skip]
 pub(crate) fn fatal_message(text: &str) {
     log::error!("{text}");
-    eprintln!("openOMSI: {text}");
+    eprintln!("RotaSim: {text}");
     #[cfg(target_os = "linux")]
     linux_message(text);
     #[cfg(windows)]
@@ -702,7 +702,7 @@ pub(crate) fn fatal_message(text: &str) {
         use windows::core::PCWSTR;
         use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
         let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
-        let (t, c) = (wide(text), wide("openOMSI"));
+        let (t, c) = (wide(text), wide("RotaSim"));
         unsafe {
             MessageBoxW(None, PCWSTR(t.as_ptr()), PCWSTR(c.as_ptr()), MB_OK | MB_ICONERROR);
         }
@@ -721,8 +721,8 @@ fn linux_message(text: &str) {
         return;
     }
     let tries: [(&str, Vec<&str>); 3] = [
-        ("zenity", vec!["--error", "--title=openOMSI", "--width=520", "--no-markup", "--text", text]),
-        ("kdialog", vec!["--title", "openOMSI", "--error", text]),
+        ("zenity", vec!["--error", "--title=RotaSim", "--width=520", "--no-markup", "--text", text]),
+        ("kdialog", vec!["--title", "RotaSim", "--error", text]),
         ("xmessage", vec!["-center", text]),
     ];
     for (program, args) in tries {

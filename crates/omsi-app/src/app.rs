@@ -183,7 +183,7 @@ impl App {
             .unwrap_or((1600, 900));
         let (fit, at) = crate::startup::fit_window(event_loop, lw as f64, lh as f64);
         let mut attrs = Window::default_attributes()
-            .with_title("openOMSI")
+            .with_title("RotaSim")
             .with_inner_size(fit)
             .with_window_icon(crate::startup::window_icon());
         if let Some(at) = at {
@@ -1086,6 +1086,8 @@ impl App {
                     "this run was started again after the graphics device was lost ({n}): lighter graphics for this run"
                 );
                 self.service_msg = Some(("The graphics driver reset the card: the game started again with lighter graphics for this drive. Settings → Graphics keeps yours for the next start.".into(), 12.0));
+            } else if crate::gpu_lost::remembered() {
+                self.service_msg = Some(("These graphics settings made the driver reset the card in two drives: lighter graphics until one of them is changed in Settings → Graphics.".into(), 12.0));
             }
             omsi_lan::game::drive_started(
                 &self.args.lan_config(),
@@ -1289,7 +1291,7 @@ pub(crate) fn report_missing_content(w: &World, msg: &mut Option<(String, f32)>)
             .push(format!("{what}: {f}"));
     }
     let mut text = format!(
-        "openOMSI: content this map uses that is not installed\nmap: {}\n\n",
+        "RotaSim: content this map uses that is not installed\nmap: {}\n\n",
         w.map_dir.display()
     );
     for (a, list) in &by_addon {

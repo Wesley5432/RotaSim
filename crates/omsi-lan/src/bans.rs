@@ -96,7 +96,7 @@ pub fn allow_hardware_id(on: bool) {
 /// The identifier a machine id makes (see the module's text).
 pub fn derive_hardware_id(machine_id: &str) -> String {
     let h = Sha256::new()
-        .chain_update(b"openOMSI hardware id v1\0")
+        .chain_update(b"RotaSim hardware id v1\0")
         .chain_update(machine_id.trim().to_ascii_lowercase().as_bytes())
         .finalize();
     h[..16].iter().map(|b| format!("{b:02x}")).collect()
@@ -240,7 +240,7 @@ impl BanStore {
             s.realm = random_realm();
             if !s.session.is_empty() || !s.owner.is_empty() {
                 log::warn!(
-                    "bans: hardware bans made before openOMSI's per-owner identifiers (LAN protocol 16) no longer match anybody; ban those players again"
+                    "bans: hardware bans made before RotaSim's per-owner identifiers (LAN protocol 16) no longer match anybody; ban those players again"
                 );
             }
             let fresh = s.owner_path.as_deref().is_some_and(|p| !p.exists());

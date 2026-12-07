@@ -12,27 +12,27 @@
   #define OutputDir "out"
 #endif
 #ifndef OutputName
-  #define OutputName "openOMSI-setup"
+  #define OutputName "RotaSim-setup"
 #endif
 #ifndef IconFile
   #define IconFile "assets\icons\app\openomsi.ico"
 #endif
 
 [Setup]
-AppName=openOMSI
+AppName=RotaSim
 ; Kept stable across versions so a new setup updates the same installation.
-AppId=openOMSI
+AppId=RotaSim
 AppVersion={#Version}
-AppVerName=openOMSI {#Version}
-AppPublisher=openOMSI
-AppPublisherURL=https://openomsi.org/
-AppSupportURL=https://github.com/openOMSI-org/openOMSI/issues
-AppUpdatesURL=https://github.com/openOMSI-org/openOMSI/releases/latest
+AppVerName=RotaSim {#Version}
+AppPublisher=RotaSim
+AppPublisherURL=https://github.com/Wesley5432/RotaSim
+AppSupportURL=https://github.com/Wesley5432/RotaSim/issues
+AppUpdatesURL=https://github.com/Wesley5432/RotaSim/releases/latest
 ; The same location as the NSIS installer: a writable folder, no administrator rights.
-DefaultDirName={userpf}\openOMSI
-DefaultGroupName=openOMSI
+DefaultDirName={userpf}\RotaSim
+DefaultGroupName=RotaSim
 DisableProgramGroupPage=yes
-UninstallDisplayName=openOMSI
+UninstallDisplayName=RotaSim
 UninstallDisplayIcon={app}\openomsi.exe
 SetupIconFile={#IconFile}
 Compression=lzma2/max
@@ -54,11 +54,11 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: checkedonc
 Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: ".openomsi-files,.openomsi-previous,\.openomsi-update\*,*.old-update,*.bad-update,*.lnk"
 
 [Icons]
-Name: "{group}\openOMSI"; Filename: "{app}\openomsi.exe"; IconFilename: "{app}\openomsi.exe"
-Name: "{userdesktop}\openOMSI"; Filename: "{app}\openomsi.exe"; Tasks: desktopicon
+Name: "{group}\RotaSim"; Filename: "{app}\openomsi.exe"; IconFilename: "{app}\openomsi.exe"
+Name: "{userdesktop}\RotaSim"; Filename: "{app}\openomsi.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\openomsi.exe"; Description: "Launch openOMSI"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\openomsi.exe"; Description: "Launch RotaSim"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Files the launcher may have added after the install: the optional NVIDIA DLLs and

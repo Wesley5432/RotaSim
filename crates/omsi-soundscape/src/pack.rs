@@ -96,7 +96,7 @@ impl Pack {
     pub fn user_dir() -> Option<PathBuf> {
         std::env::var_os("HOME")
             .or_else(|| std::env::var_os("USERPROFILE"))
-            .map(|h| PathBuf::from(h).join(".openomsi").join("ambience"))
+            .map(|h| PathBuf::from(h).join(".rotasim").join("ambience"))
     }
 
     /// Fetch the recordings in the background when there are none yet (a computer, the

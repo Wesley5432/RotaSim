@@ -45,7 +45,7 @@ fn path(info: &wgpu::AdapterInfo) -> Option<PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
     let home = PathBuf::from(home);
     home.is_absolute().then(|| {
-        home.join(".openomsi/cache")
+        home.join(".rotasim/cache")
             .join(file_name(info.backend, info.vendor, info.device))
     })
 }

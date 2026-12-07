@@ -627,7 +627,7 @@ impl Career {
             .or_else(|| std::env::var_os("USERPROFILE"))
             .map(PathBuf::from)
             .unwrap_or_default();
-        let dir = home.join(".openomsi").join("sessions");
+        let dir = home.join(".rotasim").join("sessions");
         std::fs::create_dir_all(&dir)?;
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

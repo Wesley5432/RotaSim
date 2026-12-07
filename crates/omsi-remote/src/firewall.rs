@@ -78,7 +78,7 @@ fn path_literal(exe: &str) -> String {
     )
 }
 
-const RULE: &str = "openOMSI, allowed from the game";
+const RULE: &str = "RotaSim, allowed from the game";
 
 pub(crate) fn check_script(exe: &str, ip: &str, port: u16) -> String {
     format!(

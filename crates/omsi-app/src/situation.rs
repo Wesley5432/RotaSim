@@ -207,7 +207,7 @@ pub(crate) fn apply_situation_parsed(sit: &omsi_content::situation::Situation, a
     // for placed buses (or 2+k alone without a player). Recognize the complete old
     // writer's pattern, including its description, so genuine OMSI starts at 8..10 km
     // survive and even the tenth legacy bus does not acquire a 10 km reading.
-    let legacy_odometer_ids = sit.description.starts_with("Saved by the openOMSI at ")
+    let legacy_odometer_ids = sit.description.starts_with("Saved by the RotaSim at ")
         && sit
             .vehicles
             .iter()
@@ -452,7 +452,7 @@ pub(crate) fn build_situation(
         name: name.to_string(),
         name_chosen: false,
         description: format!(
-            "Saved by the openOMSI at {:02}:{:02}",
+            "Saved by the RotaSim at {:02}:{:02}",
             (clock.time / 3600.0) as i32,
             ((clock.time % 3600.0) / 60.0) as i32
         ),
@@ -605,7 +605,7 @@ mod tests {
     fn legacy_odometer_ids_fall_back_for_player_and_placed_buses() {
         use omsi_content::situation::{Situation, SituationVehicle};
         let mut sit = Situation {
-            description: "Saved by the openOMSI at 08:45".into(),
+            description: "Saved by the RotaSim at 08:45".into(),
             vehicles: (1..=10)
                 .map(|id| SituationVehicle {
                     odometer_km: id as f64,

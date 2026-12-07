@@ -70,6 +70,7 @@ mod game_lists;
 #[rustfmt::skip]
 mod game_panels;
 mod game_controller_menu;
+mod gpu_lost;
 mod rail_drive;
 use omsi_scene::driver;
 use omsi_scene::export;
@@ -325,7 +326,7 @@ pub fn run() -> Result<()> {
         default_hook(info);
     }));
     log::info!(
-        "openOMSI {VERSION}, build {BUILD}{}",
+        "RotaSim {VERSION}, build {BUILD}{}",
         if std::env::var_os("MallocLargeCache").is_some() {
             " (large allocations returned at once)"
         } else {
@@ -493,7 +494,7 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option
             if server_cfg.is_some() || args.list_maps {
                 eprintln!("{text}");
             } else {
-                fatal_dialog(&omsi_ui::tr("openOMSI cannot start"), &text);
+                fatal_dialog(&omsi_ui::tr("RotaSim cannot start"), &text);
             }
             if cfg!(any(target_os = "android", target_os = "ios")) {
                 // (a phone's app is not ended from inside: back to the launcher)

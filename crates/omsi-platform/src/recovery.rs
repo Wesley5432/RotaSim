@@ -14,9 +14,10 @@ use std::time::{Duration, Instant};
 
 use crate::updater::{self, Place, Release};
 
-/// The project's list of broken releases, read from the repository's main branch.
+/// RotaSim's list of broken releases, read from the fork's main branch (openOMSI's own list
+/// names openOMSI's versions, not RotaSim's).
 const HEALTH_URL: &str =
-    "https://raw.githubusercontent.com/openOMSI-org/openOMSI/main/release/health.json";
+    "https://raw.githubusercontent.com/Wesley5432/RotaSim/main/release/health.json";
 
 /// Beside the installed program: the version the `*.old-update` files belong to.
 pub(crate) const PREVIOUS: &str = ".openomsi-previous";

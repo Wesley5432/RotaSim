@@ -176,7 +176,7 @@ pub fn session_dir() -> PathBuf {
 
 fn summary(value: &Value) -> String {
     format!(
-        "openOMSI support package (schema 1)\n\n{}\n\nLogs are privacy projections, not raw log copies. Null means unavailable.\nRoots and archives are aliases; no absolute paths or archive filenames are exported.\nhistory/ holds a record of each game of the last 30 days: the day it was played, frame times, how it ended and its error, filtered the same way.\nSettings are allowlisted; no environment, command line, chat, player identity, LAN codes, addresses, configuration files or serial numbers are attached.\n",
+        "RotaSim support package (schema 1)\n\n{}\n\nLogs are privacy projections, not raw log copies. Null means unavailable.\nRoots and archives are aliases; no absolute paths or archive filenames are exported.\nhistory/ holds a record of each game of the last 30 days: the day it was played, frame times, how it ended and its error, filtered the same way.\nSettings are allowlisted; no environment, command line, chat, player identity, LAN codes, addresses, configuration files or serial numbers are attached.\n",
         serde_json::to_string_pretty(value).unwrap_or_default()
     )
 }

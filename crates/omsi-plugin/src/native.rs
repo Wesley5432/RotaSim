@@ -123,7 +123,7 @@ pub struct FullAccess {
 }
 
 impl FullAccess {
-    /// Consent kept in `path` (`~/.openomsi/native-plugins.txt`; None: nothing is kept), and
+    /// Consent kept in `path` (`~/.rotasim/native-plugins.txt`; None: nothing is kept), and
     /// the developer's names from the environment.
     pub fn new(path: Option<PathBuf>) -> FullAccess {
         let dev = std::env::var(DEV_ENV)

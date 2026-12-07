@@ -1068,7 +1068,7 @@ impl Plugin {
         let dll = library_path(opl_path, plugins_dir, &opl.dll)
             .ok_or_else(|| format!("{} not found", opl.dll))?;
         if patches_omsi_exe(&dll) {
-            return Err("it patches the code of OMSI.exe, which openOMSI does not run".into());
+            return Err("it patches the code of OMSI.exe, which RotaSim does not run".into());
         }
         let (backend, procs) = match Library::load(&dll) {
             Ok(lib) => {

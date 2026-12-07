@@ -983,7 +983,7 @@ impl App {
                 .unwrap_or_default();
             self.perf.fps = self.perf.frames as f32;
             let title = format!(
-                "openOMSI - {} fps{speed} - {:.0},{:.0},{:.0} yaw {:.0}",
+                "RotaSim - {} fps{speed} - {:.0},{:.0},{:.0} yaw {:.0}",
                 self.perf.frames,
                 cam.position.x,
                 cam.position.y,

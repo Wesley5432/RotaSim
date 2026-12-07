@@ -48,12 +48,12 @@ pub fn cleanup(scope: &str, clear: bool) -> Result<Status, String> {
     }
     if running() {
         return Err(crate::i18n::tr(
-            "Close all running openOMSI games before cleaning the cache.",
+            "Close all running RotaSim games before cleaning the cache.",
         ));
     }
     let base = crate::data_dir();
     let _maintenance = omsi_cfg::cache_activity::maintenance(&base).ok_or_else(|| {
-        crate::i18n::tr("Close all running openOMSI games before cleaning the cache.")
+        crate::i18n::tr("Close all running RotaSim games before cleaning the cache.")
     })?;
     let mut reclaimed_local = 0;
     let mut reclaimed_lan = 0;

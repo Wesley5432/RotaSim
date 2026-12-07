@@ -125,9 +125,7 @@ fn read(text: &str) -> Result<Vec<Addon>, String> {
     let list: List =
         serde_json::from_str(text).map_err(|e| format!("the add-on list does not read: {e}"))?;
     if list.version > VERSION {
-        return Err(
-            "the add-on list is newer than this launcher: update openOMSI to see it".into(),
-        );
+        return Err("the add-on list is newer than this launcher: update RotaSim to see it".into());
     }
     let mut ids = HashSet::new();
     Ok(list

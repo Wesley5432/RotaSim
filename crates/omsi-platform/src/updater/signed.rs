@@ -86,7 +86,7 @@ pub fn verify(
             .is_ok()
     });
     if !good {
-        anyhow::bail!("the manifest's signature does not match openOMSI's key");
+        anyhow::bail!("the manifest's signature does not match RotaSim's key");
     }
     let m: Manifest = serde_json::from_slice(json)
         .map_err(|e| anyhow::anyhow!("the signed manifest cannot be read ({e})"))?;
@@ -153,7 +153,7 @@ pub fn manifest_of(r: &super::Release) -> anyhow::Result<Option<Manifest>> {
 /// SHA-256, without which it is refused too.
 pub fn trusted(r: &super::Release, current: &str) -> anyhow::Result<super::Release> {
     let m = manifest_of(r)
-        .map_err(|e| anyhow::anyhow!("openOMSI {} was not installed: {e}", r.version))?;
+        .map_err(|e| anyhow::anyhow!("RotaSim {} was not installed: {e}", r.version))?;
     trusted_with(r, current, m)
 }
 
@@ -165,13 +165,13 @@ pub(crate) fn trusted_with(
     let Some(m) = m else {
         if super::newer(&r.version, current) {
             anyhow::bail!(
-                "openOMSI {} has no signed manifest, so it cannot be checked and is not installed",
+                "RotaSim {} has no signed manifest, so it cannot be checked and is not installed",
                 r.version
             );
         }
         if r.sha256.is_none() {
             anyhow::bail!(
-                "openOMSI {} has neither a signed manifest nor a SHA-256 to check it by",
+                "RotaSim {} has neither a signed manifest nor a SHA-256 to check it by",
                 r.version
             );
         }

@@ -53,7 +53,8 @@ impl UiState {
     /// game has no theme of that id.
     pub fn ask_theme(&mut self, id: &str) -> Result<(), String> {
         let id = id.trim();
-        let id = if id.eq_ignore_ascii_case("openomsi") {
+        // (the own look by name: "openomsi" as the plugin API has it, or RotaSim's own name)
+        let id = if id.eq_ignore_ascii_case("openomsi") || id.eq_ignore_ascii_case("rotasim") {
             ""
         } else {
             id
@@ -85,7 +86,7 @@ mod tests {
         let themes = vec![
             ThemeInfo {
                 id: String::new(),
-                name: "openOMSI".into(),
+                name: "RotaSim".into(),
             },
             ThemeInfo {
                 id: "OmsiHub".into(),
@@ -101,6 +102,8 @@ mod tests {
         // (openOMSI's own look, by either name)
         ui.ask_theme("openOMSI").unwrap();
         assert_eq!(ui.take_theme_ask().as_deref(), Some(""));
+        ui.ask_theme("RotaSim").unwrap();
+        assert_eq!(ui.take_theme_ask().as_deref(), Some(""));
         assert!(ui.ask_theme("sparkle").unwrap_err().contains("sparkle"));
         assert_eq!(ui.take_theme_ask(), None);
     }
@@ -111,7 +114,7 @@ mod tests {
         let themes = vec![
             ThemeInfo {
                 id: String::new(),
-                name: "openOMSI".into(),
+                name: "RotaSim".into(),
             },
             ThemeInfo {
                 id: "omsihub".into(),

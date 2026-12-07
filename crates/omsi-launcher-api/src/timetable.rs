@@ -503,7 +503,7 @@ fn ensure_writable_tt(place: &Place, layer_tt: &Path) -> Result<(PathBuf, bool),
             copy_whole(layer_tt, &dir)?;
         } else {
             std::fs::create_dir_all(&dir).map_err(err)?;
-            std::fs::write(dir.join(COPY_MARK), b"TTData copied by the openOMSI launcher's timetable editor; its reset deletes this folder\n").map_err(err)?;
+            std::fs::write(dir.join(COPY_MARK), b"TTData copied by the RotaSim launcher's timetable editor; its reset deletes this folder\n").map_err(err)?;
         }
         if let (Some(src_ev), Some(dst_ev)) = (layer_tt.parent(), dir.parent()) {
             let src_cfg = src_ev.join("Chrono.cfg");
@@ -559,7 +559,7 @@ fn copy_whole(original: &Path, dir: &Path) -> Result<(), String> {
             std::fs::write(partial.join(&name), bytes).map_err(err)?;
         }
     }
-    std::fs::write(partial.join(COPY_MARK), b"TTData copied by the openOMSI launcher's timetable editor; its reset deletes this folder\n").map_err(err)?;
+    std::fs::write(partial.join(COPY_MARK), b"TTData copied by the RotaSim launcher's timetable editor; its reset deletes this folder\n").map_err(err)?;
     std::fs::rename(&partial, dir).map_err(err)
 }
 

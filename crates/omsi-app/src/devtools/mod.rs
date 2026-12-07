@@ -84,7 +84,7 @@ fn watch_file(bus: &std::path::Path) -> Option<PathBuf> {
     let name = bus.file_name()?.to_string_lossy().to_string();
     Some(
         PathBuf::from(home)
-            .join(".openomsi")
+            .join(".rotasim")
             .join("devtools")
             .join(format!("{name}.watch")),
     )
@@ -112,7 +112,7 @@ fn parse_watch(text: &str) -> Vec<Watch> {
 
 fn watch_text(list: &[Watch]) -> String {
     let mut out = String::from(
-        "# openOMSI developer tools: the variables watched for this bus ($: a string variable)\n",
+        "# RotaSim developer tools: the variables watched for this bus ($: a string variable)\n",
     );
     for w in list {
         out.push_str(&format!("{}{}\n", if w.string { "$" } else { "" }, w.name));

@@ -34,7 +34,7 @@ pub fn open_app_launcher(fatal_message: fn(&str)) -> Result<()> {
     let exe = std::env::current_exe().unwrap_or_default();
     let dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
     let Some(bin) = find_app_launcher() else {
-        let text = "The openOMSI launcher ({launcher}) was not found. It belongs in the same folder as the game ({folder}).\n\nPlease download openOMSI again and keep all of its files together.";
+        let text = "The RotaSim launcher ({launcher}) was not found. It belongs in the same folder as the game ({folder}).\n\nPlease download RotaSim again and keep all of its files together.";
         let vars: &[(&str, &dyn std::fmt::Display)] =
             &[("launcher", &APP_LAUNCHER), ("folder", &dir.display())];
         fatal_message(&trf(text, vars));
@@ -53,7 +53,7 @@ pub fn open_app_launcher(fatal_message: fn(&str)) -> Result<()> {
         Some(why) => {
             log::warn!("the desktop launcher could not open its window: {why}");
             Some((
-                "The openOMSI launcher ({launcher}) could not open its window ({why}).",
+                "The RotaSim launcher ({launcher}) could not open its window ({why}).",
                 why,
             ))
         }
@@ -141,7 +141,7 @@ fn start_app_launcher(bin: &Path, exe: &Path, fresh: bool) -> Option<Failure> {
         Ok(c) => c,
         Err(e) => {
             return Some((
-                "The openOMSI launcher ({launcher}) could not be started: {why}.",
+                "The RotaSim launcher ({launcher}) could not be started: {why}.",
                 e.to_string(),
             ));
         }
@@ -155,7 +155,7 @@ fn start_app_launcher(bin: &Path, exe: &Path, fresh: bool) -> Option<Failure> {
             Ok(Some(status)) if !status.success() => {
                 log::warn!("the desktop launcher ended at once: {status}");
                 return Some((
-                    "The openOMSI launcher ({launcher}) stopped right after it started ({why}).",
+                    "The RotaSim launcher ({launcher}) stopped right after it started ({why}).",
                     exit_reason(&status),
                 ));
             }
@@ -255,9 +255,9 @@ fn offer_webview2() -> bool {
     };
     let (t, c) = (
         wide(&tr(
-            "The openOMSI launcher shows its window with Microsoft Edge WebView2, which this Windows does not have yet.\n\nInstall it now with Microsoft's installer?",
+            "The RotaSim launcher shows its window with Microsoft Edge WebView2, which this Windows does not have yet.\n\nInstall it now with Microsoft's installer?",
         )),
-        wide("openOMSI"),
+        wide("RotaSim"),
     );
     // SAFETY: both strings are NUL-terminated and live for the call
     if unsafe {
@@ -286,7 +286,7 @@ fn webview_hint() -> String {
     if cfg!(windows) {
         match omsi_platform::webview2::runtime() {
             Some(rt) if rt.present => trf(
-                "Its log is in the openOMSI data folder (launcher.log); Microsoft Edge WebView2 {version} is installed.",
+                "Its log is in the RotaSim data folder (launcher.log); Microsoft Edge WebView2 {version} is installed.",
                 &[("version", &rt.version)],
             ),
             _ => tr(
@@ -313,7 +313,7 @@ fn webview_hint() -> String {
             base
         }
     } else {
-        tr("Its log is in the openOMSI data folder (launcher.log).")
+        tr("Its log is in the RotaSim data folder (launcher.log).")
     }
 }
 

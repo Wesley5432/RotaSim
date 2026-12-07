@@ -8,6 +8,49 @@ Releases are started by hand from `main` as the beta `MAJOR.MINOR.PATCH`, and te
 promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the downloads are on the
 [Releases](https://github.com/openOMSI-org/openOMSI/releases) page.
 
+## RotaSim 1.0 (fork)
+
+RotaSim is an independent fork of openOMSI, based on openOMSI's main branch after 0.3.59 beta
+(commit 9fbd4dbad, with every fix up to 6 December 2026). Its releases are on
+[Wesley5432/RotaSim](https://github.com/Wesley5432/RotaSim/releases); the entries below
+"Unreleased" are openOMSI's own history.
+
+### Name and coexistence with openOMSI
+
+- The game, the launcher, the installers and the Android app are called RotaSim, with an icon
+  and wordmark of their own.
+- The data folder is `~/.rotasim`. On the first start the settings, controls, launcher state,
+  servers, favourites, sessions and the OMSI 2 folder of an openOMSI installation
+  (`~/.openomsi`, `~/.openomsi-root`) are copied over; openOMSI's own folder is left as it was,
+  so both can be installed side by side.
+- The Windows installers install into `%LOCALAPPDATA%\Programs\RotaSim` with an uninstall entry
+  of their own; the Android app is `org.rotasim.game` and shares the `openOMSI` folder on the
+  shared storage (the copy of OMSI 2, the mods) with openOMSI.
+- Updates, the list of broken releases and bug reports point to the fork's repository.
+- Unchanged, so content, plugins and players keep working together: the multiplayer protocol
+  (18), the file formats and their section names (`[openOMSI.FFTuning]`, `openomsi_weather.cfg`
+  ...), the plugin API, the `OPENOMSI_*` and `OMSI_*` variables, the program's file name
+  (`openomsi`/`openomsi.exe`) and the release file names.
+
+### Old computers and the processor's graphics
+
+- **The first start chooses Low** on the processor's graphics outside a Mac (Intel HD, UHD,
+  Iris and Xe, AMD Vega and the plain "Radeon Graphics" of the Ryzen APUs; the Radeon
+  660M/680M/760M/780M/880M/890M keep Medium) and on any machine of less than 8 GB of memory.
+- **No ray tracing on a shared or small graphics chip** (as SSAO and MSAA before it): the
+  Radeon 680M/780M and Intel Arc graphics of newer laptops offer ray queries, but the
+  acceleration structures came out of the system's memory and lost the device.
+  `OMSI_FULL_GPU=1` keeps the settings as they are.
+- **Less texture memory on a machine of less than 8 GB** with the processor's graphics: an
+  eighth of the memory (a 4 GB laptop: 500 MB instead of 1000), so that the system and the
+  game keep enough and do not page at every new tile.
+- **Graphics settings that lost the graphics device in two drives are not used again as they
+  are**: every start draws lighter (as the restart right after a loss does) until one of the
+  graphics settings is changed, and the game says so. A single loss changes nothing for the
+  next start. `OMSI_FULL_GPU=1` keeps the settings.
+- The reduced renderer openOMSI found working on a graphics chip (`gpu-fallback.cfg`) is taken
+  over at the first start: a phone that needed the basic pipelines starts with them at once.
+
 ## Unreleased
 
 ### Renderer integration

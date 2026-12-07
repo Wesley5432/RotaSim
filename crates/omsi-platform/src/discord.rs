@@ -198,7 +198,7 @@ impl Presence {
         if multiplayer && party.is_none() {
             state.push(tr("Multiplayer"));
         }
-        let mut large_text = String::from("openOMSI");
+        let mut large_text = String::from("RotaSim");
         if show.map {
             large_text.push_str(&format!(" | {map}"));
         }
@@ -231,7 +231,7 @@ impl Presence {
         (enabled && !launching && !game_running).then(|| Self {
             details: tr("In launcher"),
             state: tr("Preparing a drive"),
-            large_text: "openOMSI".into(),
+            large_text: "RotaSim".into(),
             buttons: buttons(show_buttons),
             ..Default::default()
         })
@@ -243,7 +243,7 @@ fn buttons(shown: bool) -> Vec<(String, &'static str)> {
         return Vec::new();
     }
     vec![
-        (tr("Get openOMSI"), WEBSITE),
+        (tr("Get RotaSim"), WEBSITE),
         (tr("Join the Discord"), COMMUNITY),
     ]
 }
@@ -863,7 +863,7 @@ mod tests {
         let p = Presence::for_game(&online, show).unwrap();
         assert_eq!(p.details, "Map | Line 5");
         assert_eq!(p.state, "Bus | Tour 2");
-        assert_eq!(p.large_text, "openOMSI | Map | Full bus name");
+        assert_eq!(p.large_text, "RotaSim | Map | Full bus name");
         assert_eq!(p.small, Some(("online", "Multiplayer".into())));
         assert_eq!(p.party, Some((party_id(7), 3, 16)));
         assert_eq!(p.buttons.len(), 2);
@@ -913,7 +913,7 @@ mod tests {
         let hidden = Presence::for_game(&game, none).unwrap();
         assert_eq!(hidden.details, "");
         assert_eq!(hidden.state, "Driving");
-        assert_eq!(hidden.large_text, "openOMSI");
+        assert_eq!(hidden.large_text, "RotaSim");
         assert_eq!(hidden.small, Some(("bus", "Driving".into())));
         assert_eq!(hidden.party, None);
         assert!(hidden.buttons.is_empty());
@@ -1151,7 +1151,7 @@ mod tests {
         let wanted = Arc::new(Mutex::new(Some(Presence {
             details: "Map".into(),
             state: "On foot".into(),
-            large_text: "openOMSI".into(),
+            large_text: "RotaSim".into(),
             ..Default::default()
         })));
         let stop = Arc::new(AtomicBool::new(false));
@@ -1186,7 +1186,7 @@ mod tests {
         let p = Presence {
             details: "🚌".repeat(130),
             state: "line".into(),
-            large_text: "openOMSI".into(),
+            large_text: "RotaSim".into(),
             small: Some(("bus", "Driving".into())),
             party: Some(("abc".into(), 2, 8)),
             buttons: vec![("x".repeat(40), WEBSITE)],

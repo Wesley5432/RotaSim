@@ -106,7 +106,7 @@ impl Store {
             }
         };
         // one key for the blobs, one for their names, both from the store's key
-        let prk = Salt::new(HKDF_SHA256, b"openOMSI LAN store").extract(&master);
+        let prk = Salt::new(HKDF_SHA256, b"RotaSim LAN store").extract(&master);
         let sub = |what: &[u8]| -> Result<[u8; 32], String> {
             let mut k = [0u8; 32];
             prk.expand(&[what], Len32)
@@ -429,7 +429,7 @@ fn dpapi(data: &[u8], protect: bool) -> Option<Vec<u8>> {
         let r = if protect {
             CryptProtectData(
                 &input,
-                windows::core::w!("openOMSI LAN store"),
+                windows::core::w!("RotaSim LAN store"),
                 None,
                 None,
                 None,

@@ -27,7 +27,7 @@ pub fn read_off(dir: &Path) -> Vec<String> {
 pub fn game_data() -> Option<PathBuf> {
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(|h| PathBuf::from(h).join(".openomsi"))
+        .map(|h| PathBuf::from(h).join(".rotasim"))
 }
 
 /// A session that runs no plugin (plugins disabled): an empty report in `data` replaces the

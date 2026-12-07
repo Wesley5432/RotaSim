@@ -514,7 +514,7 @@ impl Radio {
 
     pub fn toggle_power(&mut self, v: Option<&omsi_sim::VehicleInstance>) -> String {
         if self.stations.is_empty() {
-            return "No radio stations (see ~/.openomsi/radio.cfg)".into();
+            return "No radio stations (see ~/.rotasim/radio.cfg)".into();
         }
         if v.is_some_and(|v| Self::has_radio(v) && Self::bus_button(v).is_some()) {
             return "The bus radio is on (switch it off in the cockpit)".into();
@@ -669,7 +669,7 @@ impl Radio {
     /// Shift+R: the next station of the list on every button.
     pub fn next_station(&mut self) -> String {
         if self.stations.is_empty() {
-            return "No radio stations (see ~/.openomsi/radio.cfg)".into();
+            return "No radio stations (see ~/.rotasim/radio.cfg)".into();
         }
         self.offset = (self.offset + 1) % self.stations.len();
         match &self.playing {
@@ -684,7 +684,7 @@ impl Radio {
     /// The station before on every button (`radio_previous`, #1293).
     pub fn previous_station(&mut self) -> String {
         if self.stations.is_empty() {
-            return "No radio stations (see ~/.openomsi/radio.cfg)".into();
+            return "No radio stations (see ~/.rotasim/radio.cfg)".into();
         }
         let n = self.stations.len();
         self.offset = (self.offset + n - 1) % n;
@@ -785,7 +785,7 @@ mod tests {
         r.stations.clear();
         assert_eq!(
             r.toggle_power(None),
-            "No radio stations (see ~/.openomsi/radio.cfg)"
+            "No radio stations (see ~/.rotasim/radio.cfg)"
         );
         assert!(!r.power);
     }

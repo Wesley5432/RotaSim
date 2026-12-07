@@ -256,9 +256,18 @@ fn system_memory_mb() -> Option<u64> {
     Some(SYSTEM_MB.load(std::sync::atomic::Ordering::Relaxed)).filter(|m| *m > 0)
 }
 
-/// A shared chip's texture cap (MB): a tenth of the RAM, at least 1000 (#2720).
+/// A shared chip's texture cap (MB): a tenth of the RAM, at least 1000 (#2720). Below 8 GB
+/// an eighth of it, at least 256: the processor's graphics take their textures from the
+/// same memory as the system and the game, and 1000 MB of a 4 GB laptop left them too
+/// little - it paged at every new tile, or the system closed the game.
 fn shared_cap_mb(ram: Option<u64>) -> Option<u64> {
-    ram.map(|r| (r / 10).max(1000))
+    ram.map(|r| {
+        if r < 8_000 {
+            (r / 8).max(256)
+        } else {
+            (r / 10).max(1000)
+        }
+    })
 }
 
 /// Conservative texture allowance in MB, distinct from physical VRAM.
@@ -444,15 +453,21 @@ pub(super) fn lighter_picture(
     match picture(info.backend, info.device_type, &info.name, vram) {
         Picture::Weak => {
             log::warn!(
-                "{}: a small or shared graphics chip - no SSAO, no MSAA, no puddle reflections, shadow maps of at most 1024 (OMSI_FULL_GPU=1 keeps the settings)",
+                "{}: a small or shared graphics chip - no SSAO, no MSAA, no puddle reflections, no ray tracing, shadow maps of at most 1024 (OMSI_FULL_GPU=1 keeps the settings)",
                 info.name
             );
+            // (ray tracing too: the processor's graphics of the newer laptops - Radeon 680M
+            // and 780M, Intel Arc - offer ray queries, but the scene's acceleration structures
+            // come out of the system's memory, and with the rest of Enhanced+ on a shared chip
+            // they ran it out of memory and lost the device, at a few frames a second)
             RenderOptions {
                 msaa: 1,
                 ssao: false,
                 shadow_size: options.shadow_size.min(1024),
                 street_light: options.street_light.or(Some(false)),
                 puddle_reflections: false,
+                ray_tracing: false,
+                rt_gi: false,
                 ..options
             }
         }
@@ -782,6 +797,11 @@ mod tests {
         assert_eq!(shared_cap_mb(Some(8_000)), Some(1_000));
         assert_eq!(shared_cap_mb(Some(65_536)), Some(6_553));
         assert_eq!(shared_cap_mb(None), None);
+        // a machine of less than 8 GB: an eighth (a 4 GB laptop: 500 MB, not 1000)
+        assert_eq!(shared_cap_mb(Some(4_000)), Some(500));
+        assert_eq!(shared_cap_mb(Some(6_000)), Some(750));
+        assert_eq!(shared_cap_mb(Some(7_900)), Some(987));
+        assert_eq!(shared_cap_mb(Some(1_500)), Some(256));
         let igpu = wgpu::AdapterInfo {
             name: String::new(),
             vendor: 0,
@@ -834,6 +854,17 @@ mod tests {
         assert_eq!(after(&weak, Some(8192), None), Some(false));
         assert_eq!(after(&weak, Some(8192), Some(true)), Some(true));
         assert!(!super::lighter_picture(&weak, Some(8192), asked(None)).puddle_reflections);
+        // no ray tracing on a shared chip; a card of its own keeps what was asked
+        let rt = super::RenderOptions {
+            ray_tracing: true,
+            rt_gi: true,
+            ..super::RenderOptions::default()
+        };
+        let o = super::lighter_picture(&weak, Some(8192), rt);
+        assert!(!o.ray_tracing && !o.rt_gi);
+        let big = chip(DeviceType::DiscreteGpu, Backend::Vulkan);
+        let o = super::lighter_picture(&big, Some(16304), rt);
+        assert!(o.ray_tracing && o.rt_gi);
         let modest = chip(DeviceType::DiscreteGpu, Backend::Vulkan);
         assert_eq!(after(&modest, Some(4076), None), Some(false));
         // a big card and an Apple chip keep the automatic setting, which turns it on

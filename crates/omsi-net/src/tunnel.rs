@@ -62,7 +62,7 @@ pub fn find_cloudflared() -> Option<PathBuf> {
 /// The game's own folder for the tools it fetches (`~/.openomsi/bin`).
 fn own_dir() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    Some(PathBuf::from(home).join(".openomsi").join("bin"))
+    Some(PathBuf::from(home).join(".rotasim").join("bin"))
 }
 
 /// The cloudflared release the game fetches: a fixed version whose files' SHA-256 (as
@@ -243,7 +243,7 @@ fn pid_file() -> Option<std::path::PathBuf> {
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(|h| {
             std::path::PathBuf::from(h)
-                .join(".openomsi")
+                .join(".rotasim")
                 .join("cloudflared.pid")
         })
 }

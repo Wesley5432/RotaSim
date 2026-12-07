@@ -86,7 +86,7 @@ fn dirs() -> Vec<PathBuf> {
 pub fn user_dir() -> Option<PathBuf> {
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(|h| PathBuf::from(h).join(".openomsi").join("avatars"))
+        .map(|h| PathBuf::from(h).join(".rotasim").join("avatars"))
 }
 
 /// The folder of the pack, if there is one.

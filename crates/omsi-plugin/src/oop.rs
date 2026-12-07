@@ -45,11 +45,11 @@ pub fn load(path: &Path) -> Result<Loaded, String> {
         return Err("larger than 512 MB".into());
     }
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    let oop = Oop::read(&bytes).map_err(|e| format!("not a usable .oop (damaged, changed after it was built, or made for another openOMSI): {e}"))?;
+    let oop = Oop::read(&bytes).map_err(|e| format!("not a usable .oop (damaged, changed after it was built, or made for another RotaSim): {e}"))?;
     let h = oop.header().clone();
     if h.api_abi > crate::wasm::ABI as u32 {
         return Err(format!(
-            "made for plugin API {}, this openOMSI has {} - update openOMSI",
+            "made for plugin API {}, this RotaSim has {} - update RotaSim",
             h.api_abi,
             crate::wasm::ABI
         ));
@@ -110,7 +110,7 @@ pub fn load(path: &Path) -> Result<Loaded, String> {
             }))
         }
         other => Err(format!(
-            "a plugin of kind {} this openOMSI does not know - update openOMSI",
+            "a plugin of kind {} this RotaSim does not know - update RotaSim",
             other.as_str()
         )),
     }

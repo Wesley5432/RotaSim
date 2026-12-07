@@ -66,7 +66,7 @@ pub extern "C" fn openomsi_ios_main() {
         }
     }));
     init_log();
-    log::info!("openOMSI {VERSION} for iOS, build {BUILD}");
+    log::info!("RotaSim {VERSION} for iOS, build {BUILD}");
     log::info!("home {}, content {}", home.display(), content.display());
     let _ = std::fs::write(content.join("README.txt"), README);
     // `openOMSI/env.txt`: the OMSI_* switches a computer takes from its environment, one

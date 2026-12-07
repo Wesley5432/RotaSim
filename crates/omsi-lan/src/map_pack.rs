@@ -197,7 +197,7 @@ fn place(src: &Path, dst: &Path, out: &mut Packed) -> Result<u64> {
 /// What was packed, beside it (`openomsi-map-pack.txt`): the map, the sizes, what is missing.
 fn write_report(to: &Path, cfg: &str, p: &Packed) -> Result<()> {
     let mut text = format!(
-        "openOMSI map pack\nmap = {cfg}\nfiles = {}\nbytes = {}\nlinked = {}\ncopied = {}\nkept = {}\n",
+        "RotaSim map pack\nmap = {cfg}\nfiles = {}\nbytes = {}\nlinked = {}\ncopied = {}\nkept = {}\n",
         p.files, p.bytes, p.linked, p.copied, p.kept
     );
     if !p.missing.is_empty() {

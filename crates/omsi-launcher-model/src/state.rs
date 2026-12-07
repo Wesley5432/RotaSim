@@ -1324,13 +1324,13 @@ pub fn root_problem(root: &str) -> String {
         || p.join("openomsi").is_file()
     {
         format!(
-            "The folder {root} is openOMSI's own folder, not OMSI 2's: choose the folder of the original game (with Omsi.exe in it) under Setup."
+            "The folder {root} is RotaSim's own folder, not OMSI 2's: choose the folder of the original game (with Omsi.exe in it) under Setup."
         )
     } else if missing.is_empty() {
         String::new()
     } else {
         format!(
-            "The folder {root} is not a complete OMSI 2 - it lacks {}. openOMSI plays on the original's stock content: choose the folder of a complete installation under Setup.",
+            "The folder {root} is not a complete OMSI 2 - it lacks {}. RotaSim plays on the original's stock content: choose the folder of a complete installation under Setup.",
             missing
                 .iter()
                 .take(3)

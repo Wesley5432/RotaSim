@@ -11,7 +11,7 @@ SetCompressor /SOLID lzma
 !include "FileFunc.nsh"
 ${UnStrLoc}
 
-!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\openOMSI"
+!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RotaSim"
 ; the WebView2 runtime's client key of Microsoft's updater (the same for every installation)
 !define WEBVIEW2_KEY "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 ; OMSI 2 on Steam (app 252530)
@@ -21,11 +21,11 @@ Var Omsi2Dir
 Var Omsi2Field
 Var Omsi2Browse
 
-Name "openOMSI"
+Name "RotaSim"
 OutFile "${OUT}"
-InstallDir "$LOCALAPPDATA\Programs\openOMSI"
+InstallDir "$LOCALAPPDATA\Programs\RotaSim"
 InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
-BrandingText "openOMSI ${VERSION}"
+BrandingText "RotaSim ${VERSION}"
 
 !define MUI_ICON "assets\icons\app\openomsi.ico"
 !define MUI_UNICON "assets\icons\app\openomsi.ico"
@@ -80,7 +80,7 @@ Page custom Omsi2Page Omsi2Leave
 
 !include "scripts\windows\installer-strings.nsh"
 
-Section "!openOMSI" SecGame
+Section "!RotaSim" SecGame
   SectionIn RO
   SetOutPath "$INSTDIR"
   File "${DIST}\*.*"
@@ -88,16 +88,16 @@ Section "!openOMSI" SecGame
   ; the OMSI 2 folder the player chose: the game and the launcher look there first
   ; (an empty choice leaves it to their own search: Steam libraries, the usual folders)
   ${If} $Omsi2Dir != ""
-    FileOpen $0 "$PROFILE\.openomsi-root" w
+    FileOpen $0 "$PROFILE\.rotasim-root" w
     ${IfNot} ${Errors}
       FileWrite $0 "$Omsi2Dir"
       FileClose $0
     ${EndIf}
   ${EndIf}
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "openOMSI"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "RotaSim"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\openomsi.exe"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "openOMSI"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "URLInfoAbout" "https://github.com/openOMSI-org/openOMSI"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "RotaSim"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "URLInfoAbout" "https://github.com/Wesley5432/RotaSim"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
@@ -105,11 +105,11 @@ Section "!openOMSI" SecGame
 SectionEnd
 
 Section "$(SEC_STARTMENU)" SecStartMenu
-  CreateShortcut "$SMPROGRAMS\openOMSI.lnk" "$INSTDIR\openomsi.exe"
+  CreateShortcut "$SMPROGRAMS\RotaSim.lnk" "$INSTDIR\openomsi.exe"
 SectionEnd
 
 Section "$(SEC_DESKTOP)" SecDesktop
-  CreateShortcut "$DESKTOP\openOMSI.lnk" "$INSTDIR\openomsi.exe"
+  CreateShortcut "$DESKTOP\RotaSim.lnk" "$INSTDIR\openomsi.exe"
 SectionEnd
 
 ; The launcher draws its window with Microsoft Edge WebView2 (part of Windows 11 and of an
@@ -171,7 +171,7 @@ Function .onInit
   ${GetOptions} $CMDLINE "/OMSI2=" $Omsi2Dir
   ${If} $Omsi2Dir == ""
     ClearErrors
-    FileOpen $0 "$PROFILE\.openomsi-root" r
+    FileOpen $0 "$PROFILE\.rotasim-root" r
     ${IfNot} ${Errors}
       FileRead $0 $Omsi2Dir
       FileClose $0
@@ -187,8 +187,8 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
-; OMSI 2's folder: openOMSI plays its maps and buses. Optional - without it the game starts
-; with what openOMSI brings and finds OMSI 2 itself once it is installed.
+; OMSI 2's folder: RotaSim plays its maps and buses. Optional - without it the game starts
+; with what RotaSim brings and finds OMSI 2 itself once it is installed.
 Function Omsi2Page
   !insertmacro MUI_HEADER_TEXT "$(OMSI2_TITLE)" "$(OMSI2_SUBTITLE)"
   nsDialogs::Create 1018
@@ -278,7 +278,7 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\.openomsi-update"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
-  Delete "$SMPROGRAMS\openOMSI.lnk"
-  Delete "$DESKTOP\openOMSI.lnk"
+  Delete "$SMPROGRAMS\RotaSim.lnk"
+  Delete "$DESKTOP\RotaSim.lnk"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
 SectionEnd

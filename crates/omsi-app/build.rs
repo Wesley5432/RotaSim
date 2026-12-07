@@ -56,8 +56,8 @@ fn windows_icon() {
     println!("cargo:rerun-if-changed=../../assets/icons/app/openomsi.ico");
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/icons/app/openomsi.ico")
-        .set("ProductName", "openOMSI")
-        .set("FileDescription", "openOMSI")
+        .set("ProductName", "RotaSim")
+        .set("FileDescription", "RotaSim")
         .set(
             "ProductVersion",
             &std::env::var("OPENOMSI_VERSION").unwrap_or_default(),

@@ -216,7 +216,7 @@ pub fn default_account_path() -> PathBuf {
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
         .unwrap_or_default();
-    home.join(".openomsi").join("steam.json")
+    home.join(".rotasim").join("steam.json")
 }
 
 pub fn load_account(path: &Path) -> Result<Option<Account>> {

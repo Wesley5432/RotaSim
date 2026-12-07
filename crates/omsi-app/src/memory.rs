@@ -49,11 +49,7 @@ pub(crate) fn texture_budget(video: u64) -> u64 {
         g => ram.min(g * 1_000_000),
     };
     let card = omsi_render::ADAPTER_VRAM_MB.load(std::sync::atomic::Ordering::Relaxed);
-    if card == 0
-        || omsi_cfg::flags::OMSI_SAFE_GPU
-            .parse::<u32>()
-            .is_some_and(|n| n > 0)
-    {
+    if card == 0 || crate::gpu_lost::safe_level().is_some() {
         return automatic;
     }
     automatic.max(video / 2)
@@ -83,10 +79,7 @@ pub(crate) fn video_memory_limit(settings: &settings::Settings) -> u64 {
     } else {
         mb * 1_000_000
     };
-    match omsi_cfg::flags::OMSI_SAFE_GPU
-        .parse::<u32>()
-        .filter(|n| *n > 0)
-    {
+    match crate::gpu_lost::safe_level() {
         Some(n) => safe_video_memory(limit, n),
         None => limit,
     }

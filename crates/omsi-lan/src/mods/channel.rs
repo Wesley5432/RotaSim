@@ -47,7 +47,7 @@ pub(crate) fn proven(session: u64, client: &str, host: &str, public: &str, sig: 
     }
 }
 /// What a host tells a game of the old protocol.
-pub(crate) const OLD_PEER: &str = "ERR the host's openOMSI sends its mods encrypted (OMSIMODS/3): update openOMSI to join with them";
+pub(crate) const OLD_PEER: &str = "ERR the host's RotaSim sends its mods encrypted (OMSIMODS/3): update RotaSim to join with them";
 
 /// The most plain bytes one frame carries.
 const FRAME: usize = 64 * 1024;
@@ -148,7 +148,7 @@ impl Handshake {
         } else {
             (peer.clone(), self.public.to_vec())
         };
-        let mut salt = b"openOMSI LAN mods 2 ".to_vec();
+        let mut salt = b"RotaSim LAN mods 2 ".to_vec();
         salt.extend_from_slice(&session.to_be_bytes());
         let derive =
             |shared: &[u8]| -> Result<(LessSafeKey, LessSafeKey), ring::error::Unspecified> {

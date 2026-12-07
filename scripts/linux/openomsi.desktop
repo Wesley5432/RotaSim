@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=openOMSI
+Name=RotaSim
 Comment=Bus simulator compatible with OMSI 2 maps and mods
 Exec=openomsi
 Icon=openomsi

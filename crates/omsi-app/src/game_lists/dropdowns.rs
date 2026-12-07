@@ -680,10 +680,7 @@ fn settings_in_mode(mode: &str) -> crate::settings::Settings {
     let file = settings_file();
     let text = omsi_launcher_lib::settings_to_text(&file, None);
     let mut s = text_in_mode(&text, mode);
-    if let Some(n) = omsi_cfg::flags::OMSI_SAFE_GPU
-        .parse::<u32>()
-        .filter(|n| *n > 0)
-    {
+    if let Some(n) = crate::gpu_lost::safe_level() {
         s.apply_safe_gpu(n);
     }
     s

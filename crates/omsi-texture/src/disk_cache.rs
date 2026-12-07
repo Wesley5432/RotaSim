@@ -107,7 +107,7 @@ impl DiskCache {
                 );
                 home.is_absolute().then(|| {
                     DiskCache::new(
-                        home.join(".openomsi").join("cache").join("textures"),
+                        home.join(".rotasim").join("cache").join("textures"),
                         DEFAULT_CAP,
                     )
                 })
