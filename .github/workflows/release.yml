@@ -245,8 +245,8 @@ jobs:
           foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\uninstall.exe", $lnk, $desk, $key) {
             if (-not (Test-Path $p)) { throw "the installer did not make $p" }
           }
-          if ((Get-Content -Raw "$env:USERPROFILE\.openomsi-root").Trim() -ne $omsi2) { throw "the installer did not note the OMSI 2 folder" }
-          Remove-Item "$env:USERPROFILE\.openomsi-root"
+          if ((Get-Content -Raw "$env:USERPROFILE\.rotasim-root").Trim() -ne $omsi2) { throw "the installer did not note the OMSI 2 folder" }
+          Remove-Item "$env:USERPROFILE\.rotasim-root"
           New-Item -ItemType Directory -Force "$dir\Mods\mine" | Out-Null
           Set-Content "$dir\Mods\mine\keep.txt" "a player's mod"
           Set-Content "$dir\later.dll" "a file an update brought"
