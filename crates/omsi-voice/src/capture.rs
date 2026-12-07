@@ -15,11 +15,16 @@ use std::sync::Arc;
 /// that does not keep up loses the oldest samples rather than the memory.
 const QUEUE_SECS: usize = 1;
 
+/// A device's name, as the system shows it.
+fn device_name(d: &cpal::Device) -> Option<String> {
+    d.description().ok().map(|d| d.name().to_string())
+}
+
 /// Names of the input devices, for the settings.
 pub fn input_devices() -> Vec<String> {
     let host = cpal::default_host();
     host.input_devices()
-        .map(|d| d.filter_map(|d| d.name().ok()).collect())
+        .map(|d| d.filter_map(|d| device_name(&d)).collect())
         .unwrap_or_default()
 }
 
@@ -85,15 +90,15 @@ fn build<T: SizedSample + Send + 'static>(
     device: &cpal::Device,
     config: &cpal::StreamConfig,
     queue: Arc<Mutex<VecDeque<f32>>>,
-) -> Result<cpal::Stream, cpal::BuildStreamError>
+) -> Result<cpal::Stream, cpal::Error>
 where
     f32: FromSample<T>,
 {
-    let mut conv = Converter::new(config.sample_rate.0, config.channels as usize);
+    let mut conv = Converter::new(config.sample_rate, config.channels as usize);
     let mut scratch = Vec::new();
     let mut floats = Vec::new();
     device.build_input_stream(
-        config,
+        config.clone(),
         move |data: &[T], _| {
             floats.clear();
             floats.extend(data.iter().map(|s| s.to_sample::<f32>()));
@@ -120,12 +125,12 @@ impl Capture {
             .then(|| {
                 host.input_devices()
                     .ok()
-                    .and_then(|mut d| d.find(|d| d.name().ok().as_deref() == Some(name)))
+                    .and_then(|mut d| d.find(|d| device_name(d).as_deref() == Some(name)))
             })
             .flatten()
             .or_else(|| host.default_input_device())
             .ok_or_else(|| "no microphone found".to_string())?;
-        let label = device.name().unwrap_or_default();
+        let label = device_name(&device).unwrap_or_default();
         let supported = device
             .default_input_config()
             .map_err(|e| format!("microphone {label} failed: {e}"))?;
@@ -151,7 +156,7 @@ impl Capture {
             .map_err(|e| format!("microphone {label} failed: {e}"))?;
         log::info!(
             "voice: microphone {label} open ({} Hz, {} channel(s))",
-            config.sample_rate.0,
+            config.sample_rate,
             config.channels
         );
         Ok(Capture {
