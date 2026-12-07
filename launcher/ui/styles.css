@@ -1358,9 +1358,27 @@ html.phone .ail-tick { width: 28px; height: 28px; }
 @keyframes home-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes home-dashes { to { transform: translateX(-52px); } }
 @keyframes home-drive { from { transform: translateX(-30px); } to { transform: translateX(calc(100vw)); } }
+/* a map without a picture: the accent's light and a large bus instead */
+.home-hero-art { position: absolute; right: 4%; top: 50%; z-index: -1; color: var(--accent); opacity: 0.16; transform: translate(calc(var(--lx) * 14px), calc(-50% + var(--ly) * 10px)) rotate(-6deg); transition: transform 0.35s ease-out; filter: drop-shadow(0 0 40px var(--accent)); pointer-events: none; }
+.home-hero:has(.home-hero-art) { background: radial-gradient(ellipse 60% 80% at 85% 40%, var(--accent-soft), transparent 70%), radial-gradient(ellipse 50% 60% at 10% 100%, rgba(60, 120, 200, 0.14), transparent 70%), #0d1014; }
+@media (max-width: 760px) { .home-hero-art { display: none; } }
+/* the library's numbers over the tiles, and the "What's new" card */
+.home-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.home-library { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.home-stat { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 14px; background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s ease, transform 0.15s ease; animation: home-in 0.45s ease-out both; }
+.home-stat:hover, .home-stat:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
+.home-stat-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.home-stat-text { display: flex; flex-direction: column; min-width: 0; }
+.home-stat-text b { font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.home-stat-text span { color: var(--muted); font-size: 12.5px; }
+.home-news { background: linear-gradient(160deg, var(--accent-soft), transparent 60%), var(--surface); }
+.home-news ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.home-news li { display: flex; gap: 10px; align-items: flex-start; color: var(--text); font-size: 13px; line-height: 1.35; }
+.home-news li svg { flex: none; margin-top: 1px; color: var(--accent); }
+@media (max-width: 560px) { .home-library { gap: 8px; } .home-stat { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; } .home-stat-icon { width: 30px; height: 30px; } .home-stat-text b { font-size: 19px; } }
 @media (max-width: 980px) { .home-lower { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) {
-  .home-hero-picture, .home-tile, .home-hero-body, .home-road::before, .home-road-bus { animation: none; transition: none; transform: none; }
+  .home-hero-picture, .home-hero-art, .home-tile, .home-stat, .home-hero-body, .home-road::before, .home-road-bus { animation: none; transition: none; transform: none; }
 }
 /* on a phone: the hero shorter, beside the rail */
 .phone .page-home, .phone .m-main .home { padding: 0; }

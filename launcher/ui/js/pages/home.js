@@ -12,6 +12,7 @@ import { curMap, curBus, curLine, curTour, start, loadSituations, weatherName, n
 import { mapPicture } from './drive.js';
 import { continueIsPrimary } from './drive-classic.js';
 import { withoutMaker } from './bus-list.js';
+import { openChangelog } from '../changelog.js';
 
 /** The tiles: page, label, icon, what it is for. */
 const TILES = [
@@ -25,6 +26,23 @@ const TILES = [
 
 /** Light for old computers and the processor's graphics, balanced, and the most. */
 const LOOKS = [['vanilla', 'Light'], ['vanilla_plus', 'Balanced'], ['enhanced', 'Enhanced']];
+
+/** What this version brings, on the "What's new" card: icon, text. */
+const NEWS = [
+  ['bus', 'The map live behind the loading screen, with your bus'],
+  ['users', "Wheelchair passengers and the bus's own lift"],
+  ['sliders', 'Light graphics for old computers and integrated graphics'],
+];
+
+/** The library's numbers: maps, buses, and the lines of the chosen map (none while unknown). */
+export function libraryCounts(s) {
+  const n = (list) => (Array.isArray(list) ? list.length : null);
+  return [
+    ['globe', 'Maps', n(s.maps), 'drive'],
+    ['bus', 'Buses', n(s.vehicles), 'depot'],
+    ['route', 'Lines', n(s.lines?.list), 'drive'],
+  ];
+}
 
 /** Good morning, afternoon or evening by the computer's clock. */
 export function greeting(hour = new Date().getHours()) {
@@ -47,6 +65,20 @@ function Hero() {
   const box = useRef();
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState(0);
+  // the map's picture, once it is known to load (a map without one gets the art instead)
+  const [shown, setShown] = useState('');
+  const wanted = c?.map ? mapPicture(c.map) : '';
+  useEffect(() => {
+    if (!wanted) return setShown('');
+    let live = true;
+    const img = new Image();
+    img.onload = () => live && setShown(wanted);
+    img.onerror = () => live && setShown('');
+    img.src = wanted;
+    return () => {
+      live = false;
+    };
+  }, [wanted]);
   useEffect(() => {
     loadSituations();
   }, [c?.map]);
@@ -86,7 +118,7 @@ function Hero() {
       setBusy(false);
     }
   };
-  const picture = c.map ? mapPicture(c.map) : '';
+  const picture = shown;
   const where = m ? m.friendly || m.name : t('No map chosen');
   const service = c.free ? t('Free drive') : [line && `${t('Line')} ${line.name}`, tour && `${t('Tour')} ${tour.number}`].filter(Boolean).join(' · ');
   const chips = [
@@ -99,6 +131,7 @@ function Hero() {
   return html`<section class="home-hero" ref=${box} onPointerMove=${lean} onPointerLeave=${rest}>
     <div class="home-hero-picture" style=${picture ? `background-image:url("${picture}")` : ''}></div>
     <div class="home-hero-shade"></div>
+    ${!picture && html`<div class="home-hero-art" aria-hidden="true"><${Icon} name="bus" size=${300} /></div>`}
     <div class="home-hero-body">
       <div class="home-hello">${t(greeting())}${name ? `, ${name}` : ''}</div>
       <h1 class="home-title">${where}</h1>
@@ -144,6 +177,28 @@ function Tiles() {
   </div>`;
 }
 
+function Library() {
+  const s = useStore();
+  const counts = libraryCounts(s);
+  if (counts.every(([, , n]) => n === null)) return null;
+  return html`<section class="home-library" aria-label=${t('Your library')}>
+    ${counts.map(([icon, label, n, page]) => html`<button class="home-stat" onClick=${() => set({ page })}>
+      <span class="home-stat-icon"><${Icon} name=${icon} size=${20} /></span>
+      <span class="home-stat-text"><b>${n ?? '–'}</b><span>${t(label)}</span></span>
+    </button>`)}
+  </section>`;
+}
+
+function News() {
+  const s = useStore();
+  const version = s.boot?.version || '';
+  return html`<div class="home-card home-news">
+    <div class="home-card-head"><${Icon} name="star" size=${18} /><b>${t("What's new in RotaSim {version}", { version })}</b></div>
+    <ul>${NEWS.map(([icon, text]) => html`<li><${Icon} name=${icon} size=${15} /><span>${t(text)}</span></li>`)}</ul>
+    <a class="home-link" onClick=${openChangelog}>${t('All changes')}<${Icon} name="right" size=${14} /></a>
+  </div>`;
+}
+
 function Quick() {
   const s = useStore();
   const st = s.settings;
@@ -151,6 +206,7 @@ function Quick() {
   const share = Number(st.pax_wheelchair_percent ?? 3);
   const put = (patch) => saveSettings(patch).catch((e) => toast(t(e.message), 'error'));
   return html`<section class="home-quick">
+    <${News} />
     <div class="home-card">
       <div class="home-card-head"><${Icon} name="sliders" size=${18} /><b>${t('Graphics for this computer')}</b></div>
       <p>${t('Light runs on old computers and the processor\'s own graphics; Enhanced wants a graphics card.')}</p>
@@ -180,7 +236,10 @@ export function HomePage() {
   return html`<div class="home">
     <${Hero} />
     <div class="home-lower">
-      <${Tiles} />
+      <div class="home-main">
+        <${Library} />
+        <${Tiles} />
+      </div>
       <${Quick} />
     </div>
   </div>`;
