@@ -6,12 +6,12 @@ use serde_json::{Value, json};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 
-const COPY_MARK: &str = ".openomsi-ttdata-copy";
-const CHRONO_CFG_MARK: &str = ".openomsi-chrono-cfg-copy";
+const COPY_MARK: &str = ".rotasim-ttdata-copy";
+const CHRONO_CFG_MARK: &str = ".rotasim-chrono-cfg-copy";
 /// The trips made in a map's own TTData folder (no copy of it): one name a line, so that a
 /// reset can take them away again.
-const NEW_TRIPS: &str = ".openomsi-new-trips";
-const PARTIAL: &str = "TTData.openomsi-partial";
+const NEW_TRIPS: &str = ".rotasim-new-trips";
+const PARTIAL: &str = "TTData.rotasim-partial";
 // (the quote is written as its code, so that a tool reading the file's string literals keeps in step)
 const NOT_IN_NAMES: [char; 9] = ['/', '\\', ':', '*', '?', '\u{22}', '<', '>', '|'];
 

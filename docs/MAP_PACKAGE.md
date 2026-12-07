@@ -10,7 +10,7 @@ that make packages.
 > and houses. A package adds what lies **outside** the map's tiles (the real town around it,
 > rivers, borders), plus named streets, regions, icons and lines. Inside the tiles, the map's own
 > layers are drawn over the package. The map's own layers are cached in
-> `~/.openomsi/cache/mapgen`; `OMSI_NO_MAP_CACHE=1` makes the game read them again.
+> `~/.rotasim/cache/mapgen`; `OMSI_NO_MAP_CACHE=1` makes the game read them again.
 
 openOMSI computes nothing from a package. It opens the files, picks the chunks near the camera
 and draws them. All the work (data sources, georeferencing, triangulation) is done beforehand by

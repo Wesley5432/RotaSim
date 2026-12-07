@@ -1,5 +1,5 @@
 [package]
-name = "openomsi-launcher-app"
+name = "rotasim-launcher-app"
 version = "0.2.33"
 edition = "2024"
 license = "AGPL-3.0-only"
@@ -11,7 +11,7 @@ publish = false
 [workspace]
 
 [[bin]]
-name = "openomsi-launcher-app"
+name = "rotasim-launcher-app"
 path = "src/main.rs"
 
 [build-dependencies]

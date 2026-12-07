@@ -60,15 +60,15 @@ cat <<NOTES
 
 | Platform | Download |
 | --- | --- |
-| Windows x64 | \`openOMSI-$version-windows-x64-setup.exe\` (installer) or \`openOMSI-$version-windows-x64.zip\` |
-| Windows ARM64 | \`openOMSI-$version-windows-arm64-setup.exe\` (installer) or \`openOMSI-$version-windows-arm64.zip\` |
-| macOS (Apple silicon) | \`openOMSI-$version-macos-arm64.dmg\` (disk image) or \`openOMSI-$version-macos-arm64.zip\` |
-| macOS (Intel) | \`openOMSI-$version-macos-x64.dmg\` (disk image) or \`openOMSI-$version-macos-x64.zip\` |
-| Linux x64 | \`openOMSI-$version-linux-x64.zip\` |
-| Linux ARM64 | \`openOMSI-$version-linux-arm64.zip\` |
-| Android (arm64, 8.0+) | \`openOMSI-$version-android-arm64.apk\` |
-| Dedicated server, Linux | \`openOMSI-$version-server-linux-x64.zip\`, \`openOMSI-$version-server-linux-arm64.zip\` |
-| Dedicated server, Windows | \`openOMSI-$version-server-windows-x64.zip\`, \`openOMSI-$version-server-windows-arm64.zip\` |
+| Windows x64 | \`RotaSim-$version-windows-x64-setup.exe\` (installer) or \`RotaSim-$version-windows-x64.zip\` |
+| Windows ARM64 | \`RotaSim-$version-windows-arm64-setup.exe\` (installer) or \`RotaSim-$version-windows-arm64.zip\` |
+| macOS (Apple silicon) | \`RotaSim-$version-macos-arm64.dmg\` (disk image) or \`RotaSim-$version-macos-arm64.zip\` |
+| macOS (Intel) | \`RotaSim-$version-macos-x64.dmg\` (disk image) or \`RotaSim-$version-macos-x64.zip\` |
+| Linux x64 | \`RotaSim-$version-linux-x64.zip\` |
+| Linux ARM64 | \`RotaSim-$version-linux-arm64.zip\` |
+| Android (arm64, 8.0+) | \`RotaSim-$version-android-arm64.apk\` |
+| Dedicated server, Linux | \`RotaSim-$version-server-linux-x64.zip\`, \`RotaSim-$version-server-linux-arm64.zip\` |
+| Dedicated server, Windows | \`RotaSim-$version-server-windows-x64.zip\`, \`RotaSim-$version-server-windows-arm64.zip\` |
 
 The SHA-256 of every file is in \`SHA256SUMS\`: \`sha256sum -c SHA256SUMS --ignore-missing\` checks the ones downloaded.
 NOTES

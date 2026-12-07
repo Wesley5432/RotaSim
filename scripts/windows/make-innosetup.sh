@@ -5,9 +5,9 @@
 set -eu
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 dist="${1:-dist/windows}"
-out="${2:-out/openOMSI-setup.exe}"
+out="${2:-out/RotaSim-setup.exe}"
 version="${OPENOMSI_VERSION:-$(sh scripts/version.sh 2>/dev/null || echo 0.0.0)}"
-[ -f "$dist/openomsi.exe" ] || { echo "No openomsi.exe in $dist; build the game first." >&2; exit 1; }
+[ -f "$dist/rotasim.exe" ] || { echo "No rotasim.exe in $dist; build the game first." >&2; exit 1; }
 
 compiler="${ISCC:-}"
 if [ -z "$compiler" ]; then

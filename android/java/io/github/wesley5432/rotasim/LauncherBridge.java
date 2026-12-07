@@ -1,4 +1,4 @@
-package org.openomsi.game;
+package io.github.wesley5432.rotasim;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;

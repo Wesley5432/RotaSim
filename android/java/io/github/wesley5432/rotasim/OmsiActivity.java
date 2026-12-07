@@ -1,4 +1,4 @@
-package org.openomsi.game;
+package io.github.wesley5432.rotasim;
 
 import android.Manifest;
 import android.app.NativeActivity;
@@ -47,8 +47,8 @@ public class OmsiActivity extends NativeActivity {
      * "Install unknown apps", 6 that refused. */
     private static volatile int installStatus = 0;
     private static volatile String installMessage = "";
-    private static final String ACTION_INSTALLED = "org.openomsi.game.INSTALL_STATUS";
-    private static final String EXTRA_INSTALL_TOKEN = "org.openomsi.game.INSTALL_TOKEN";
+    private static final String ACTION_INSTALLED = "io.github.wesley5432.rotasim.INSTALL_STATUS";
+    private static final String EXTRA_INSTALL_TOKEN = "io.github.wesley5432.rotasim.INSTALL_TOKEN";
     private static final String INSTALL_PREFS = "install";
     /** An APK waiting for the "Install unknown apps" permission. */
     private String pendingApk = null;
@@ -294,7 +294,7 @@ public class OmsiActivity extends NativeActivity {
             session = pi.openSession(id);
             File f = new File(path);
             InputStream in = new FileInputStream(f);
-            OutputStream out = session.openWrite("openomsi.apk", 0, f.length());
+            OutputStream out = session.openWrite("rotasim.apk", 0, f.length());
             byte[] buf = new byte[1 << 16];
             int n;
             while ((n = in.read(buf)) > 0) {

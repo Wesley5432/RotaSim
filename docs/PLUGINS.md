@@ -64,8 +64,8 @@ A plugin switched off is left out of the next game. Its files and settings stay.
 
 | File | Contents |
 | --- | --- |
-| `~/.openomsi/plugins-off.txt` | the plugins switched off, one per line, in lower case |
-| `~/.openomsi/plugins-status.json` | what the last game did with each plugin |
+| `~/.rotasim/plugins-off.txt` | the plugins switched off, one per line, in lower case |
+| `~/.rotasim/plugins-status.json` | what the last game did with each plugin |
 | `<data folder>/settings.schema.json` | the settings a plugin declared |
 | `<data folder>/settings.json` | the values the player chose |
 
@@ -501,7 +501,7 @@ The player allows hosts in the in-game options (Plugins page, up to 3 entries) a
 
 ### The telemetry file
 
-A program that only wants to follow the player's bus (a fleet map, an in-vehicle terminal, a stream overlay) can read `~/.openomsi/telemetry.json` instead of being a plugin. On Windows it is `%USERPROFILE%\.openomsi\telemetry.json`.
+A program that only wants to follow the player's bus (a fleet map, an in-vehicle terminal, a stream overlay) can read `~/.rotasim/telemetry.json` instead of being a plugin. On Windows it is `%USERPROFILE%\.openomsi\telemetry.json`.
 
 1. Create the file once, empty.
 2. The game fills it from then on, about twice a second. It replaces the whole file each time, so a reader never sees half of it.
@@ -682,7 +682,7 @@ A Lua plugin gets Lua 5.4 with the safe libraries only: `string`, `table`, `math
 
 **Esc** also denies; **Enter** never approves. The game and other plugins keep running while the window waits. Reloading or unloading the plugin cancels the request. The window is translated into every interface language; plugin names, paths and arguments are shown literally.
 
-**What "Always allow" binds to.** The approval is saved in `~/.openomsi/plugin-process-permissions.json`. It covers the plugin's entry file, its folder's executable content (Lua modules, native `.dll`, `.so`, `.dylib` libraries and, for a folder plugin, the other package files) and the helper, each by SHA-256. Changing any of these, or moving the plugin, asks again. Saved data (`*.save.lua`, non-executable files in `data/` or `*.data/`) is not included, so `omsi.save()`, `omsi.storage` and `omsi.files` do not invalidate it. For a one-file plugin in the top-level `plugins` folder, sibling Lua files are included because `require` can load them; use a folder plugin to keep them apart. To revoke an approval, close the game and remove it from that file.
+**What "Always allow" binds to.** The approval is saved in `~/.rotasim/plugin-process-permissions.json`. It covers the plugin's entry file, its folder's executable content (Lua modules, native `.dll`, `.so`, `.dylib` libraries and, for a folder plugin, the other package files) and the helper, each by SHA-256. Changing any of these, or moving the plugin, asks again. Saved data (`*.save.lua`, non-executable files in `data/` or `*.data/`) is not included, so `omsi.save()`, `omsi.storage` and `omsi.files` do not invalidate it. For a one-file plugin in the top-level `plugins` folder, sibling Lua files are included because `require` can load them; use a folder plugin to keep them apart. To revoke an approval, close the game and remove it from that file.
 
 **Deny** blocks every helper of that plugin for the rest of the session, even if the helper's name, content or arguments change.
 
@@ -742,7 +742,7 @@ Only the player gives it, in one of two places:
 
 The consent is bound to the plugin's code. It covers the entry file and, for a folder plugin, the code in its folder (Lua modules, native libraries, package files), as a SHA-256 fingerprint. A plugin whose code changes, an update from the catalog included, asks again. For a one-file plugin in the top-level plugins folder the fingerprint covers the other Lua files there too, because `require` can load them: put a plugin that asks for full access in a folder of its own.
 
-"Always allow" is kept in `~/.openomsi/native-plugins.txt`, never in the plugins folder, which downloads and catalog installs write into. A line names the plugin and the fingerprint of the code that was allowed:
+"Always allow" is kept in `~/.rotasim/native-plugins.txt`, never in the plugins folder, which downloads and catalog installs write into. A line names the plugin and the fingerprint of the code that was allowed:
 
 ```text
 # Plugins with full access to this computer ...
@@ -1267,9 +1267,9 @@ Plugins that only work with paid add-ons are fine; say so in the description.
 
 ## Debugging
 
-- **Watch `game.log`** (in `~/.openomsi/`) while you work. Every `omsi.log` and `print` line and every error is there, tagged `[lua <name>]`. `omsi.warn`, `omsi.error` and `omsi.debug` write at other levels; debug lines show with `RUST_LOG=debug`.
+- **Watch `game.log`** (in `~/.rotasim/`) while you work. Every `omsi.log` and `print` line and every error is there, tagged `[lua <name>]`. `omsi.warn`, `omsi.error` and `omsi.debug` write at other levels; debug lines show with `RUST_LOG=debug`.
 - **Save to reload.** The game reloads a changed plugin within a second and says "Lua plugin <name> reloaded". The Development Tools' **Live** switch does the same for a project.
-- **Check the status.** `~/.openomsi/plugins-status.json` and the launcher's **Plugins** page show whether each plugin loaded, failed (with the error) or was switched off.
+- **Check the status.** `~/.rotasim/plugins-status.json` and the launcher's **Plugins** page show whether each plugin loaded, failed (with the error) or was switched off.
 - **Find variable names.** The bus's `.osc` scripts list them, and so does `omsi.vars()`. The environment variable `OMSI_WATCH_VARS=Velocity,throttle` logs every change of those variables (see [Environment variables](DEBUG_FLAGS.md)).
 - **Catch expected errors** with `pcall`. A wrong argument is an error that names the function and the argument.
 - **Test for features** with `omsi.game.has("weather.set")` and `omsi.ui.version` when a plugin should run on older versions too.

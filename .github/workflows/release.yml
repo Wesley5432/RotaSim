@@ -187,7 +187,7 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          $name = "openOMSI-$env:OPENOMSI_VERSION-windows-${{ matrix.arch }}"
+          $name = "RotaSim-$env:OPENOMSI_VERSION-windows-${{ matrix.arch }}"
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item README.md, LICENSE dist/windows/
           python scripts/stage-notices.py dist/windows
@@ -196,13 +196,13 @@ jobs:
           # started with --server, start.cmd, and run-server.cmd that asks for the folder,
           # the settings and the map
           New-Item -ItemType Directory -Force dist/server | Out-Null
-          Copy-Item dist/windows/openomsi.exe, dist/windows/vcruntime140.dll, dist/windows/vcruntime140_1.dll, dist/windows/msvcp140.dll, scripts/server/start.cmd, scripts/server/run-server.cmd, scripts/server/run-server.ps1, LICENSE dist/server/
+          Copy-Item dist/windows/rotasim.exe, dist/windows/vcruntime140.dll, dist/windows/vcruntime140_1.dll, dist/windows/msvcp140.dll, scripts/server/start.cmd, scripts/server/run-server.cmd, scripts/server/run-server.ps1, LICENSE dist/server/
           # (Steam's library: the x64 program does not start without it beside it)
           if (Test-Path dist/windows/steam_api64.dll) { Copy-Item dist/windows/steam_api64.dll dist/server/ }
           Copy-Item docs/SERVER.md dist/server/README.md
           python scripts/stage-notices.py dist/server
-          New-Item -ItemType File -Force dist/server/.openomsi-content | Out-Null
-          Compress-Archive -Path dist/server/* -DestinationPath "out/openOMSI-$env:OPENOMSI_VERSION-server-windows-${{ matrix.arch }}.zip"
+          New-Item -ItemType File -Force dist/server/.rotasim-content | Out-Null
+          Compress-Archive -Path dist/server/* -DestinationPath "out/RotaSim-$env:OPENOMSI_VERSION-server-windows-${{ matrix.arch }}.zip"
       - name: Installer
         shell: bash
         run: |
@@ -215,7 +215,7 @@ jobs:
           # signed by Microsoft, for Windows without the runtime
           curl -fsSL --retry 3 -o out/MicrosoftEdgeWebview2Setup.exe "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
           pwsh -NoProfile -Command '$s = Get-AuthenticodeSignature out/MicrosoftEdgeWebview2Setup.exe; if ($s.Status -ne "Valid" -or $s.SignerCertificate.Subject -notmatch "(^|, )O=Microsoft Corporation(,|$)") { throw "WebView2 bootstrapper signature: $($s.Status) $($s.SignerCertificate.Subject)" }'
-          WEBVIEW2_SETUP=out/MicrosoftEdgeWebview2Setup.exe sh scripts/windows/make-installer.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-setup.exe"
+          WEBVIEW2_SETUP=out/MicrosoftEdgeWebview2Setup.exe sh scripts/windows/make-installer.sh dist/windows "out/RotaSim-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-setup.exe"
           rm -f out/MicrosoftEdgeWebview2Setup.exe
       # Opt-in alternative to NSIS, built from the same release folder with no binary assets
       # of its own (the icon already in assets/ is used). It is a separate file so the
@@ -229,7 +229,7 @@ jobs:
             choco install innosetup -y --no-progress
             export PATH="/c/Program Files (x86)/Inno Setup 6:/c/Program Files/Inno Setup 6:$PATH"
           fi
-          sh scripts/windows/make-innosetup.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-innosetup.exe"
+          sh scripts/windows/make-innosetup.sh dist/windows "out/RotaSim-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-innosetup.exe"
       - name: Installer install and uninstall
         if: matrix.arch == 'x64'
         shell: pwsh
@@ -241,8 +241,8 @@ jobs:
           $omsi2 = "$env:RUNNER_TEMP\OMSI2"
           New-Item -ItemType Directory -Force $omsi2 | Out-Null
           Set-Content "$omsi2\Omsi.exe" "not the real one"
-          Start-Process -Wait "out/openOMSI-$env:OPENOMSI_VERSION-windows-x64-setup.exe" -ArgumentList "/S", "/OMSI2=$omsi2", "/D=$dir"
-          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\uninstall.exe", $lnk, $desk, $key) {
+          Start-Process -Wait "out/RotaSim-$env:OPENOMSI_VERSION-windows-x64-setup.exe" -ArgumentList "/S", "/OMSI2=$omsi2", "/D=$dir"
+          foreach ($p in "$dir\rotasim.exe", "$dir\rotasim-launcher-app.exe", "$dir\uninstall.exe", $lnk, $desk, $key) {
             if (-not (Test-Path $p)) { throw "the installer did not make $p" }
           }
           if ((Get-Content -Raw "$env:USERPROFILE\.rotasim-root").Trim() -ne $omsi2) { throw "the installer did not note the OMSI 2 folder" }
@@ -250,10 +250,10 @@ jobs:
           New-Item -ItemType Directory -Force "$dir\Mods\mine" | Out-Null
           Set-Content "$dir\Mods\mine\keep.txt" "a player's mod"
           Set-Content "$dir\later.dll" "a file an update brought"
-          Set-Content "$dir\openomsi.exe.old-update" "the version before"
-          Set-Content "$dir\.openomsi-files" "later.dll`nopenomsi.exe`n..`nMods`n"
+          Set-Content "$dir\rotasim.exe.old-update" "the version before"
+          Set-Content "$dir\.rotasim-files" "later.dll`nrotasim.exe`n..`nMods`n"
           Start-Process -Wait "$dir\uninstall.exe" -ArgumentList "/S", "_?=$dir"
-          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\later.dll", "$dir\openomsi.exe.old-update", "$dir\.openomsi-files", $lnk, $desk, $key) {
+          foreach ($p in "$dir\rotasim.exe", "$dir\rotasim-launcher-app.exe", "$dir\later.dll", "$dir\rotasim.exe.old-update", "$dir\.rotasim-files", $lnk, $desk, $key) {
             if (Test-Path $p) { throw "the uninstaller left $p" }
           }
           if (-not (Test-Path "$dir\Mods\mine\keep.txt")) { throw "the uninstaller deleted the player's mods" }
@@ -263,21 +263,21 @@ jobs:
         if: ${{ matrix.arch == 'x64' && inputs.innosetup }}
         shell: pwsh
         run: |
-          $dir = "$env:RUNNER_TEMP\openOMSI-inno"
+          $dir = "$env:RUNNER_TEMP\RotaSim-inno"
           $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\RotaSim\RotaSim.lnk"
           $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\RotaSim_is1"
-          $setup = "out/openOMSI-$env:OPENOMSI_VERSION-windows-x64-innosetup.exe"
+          $setup = "out/RotaSim-$env:OPENOMSI_VERSION-windows-x64-innosetup.exe"
           Start-Process -Wait $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/SP-", "/DIR=$dir"
-          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\unins000.exe", $lnk, $key) {
+          foreach ($p in "$dir\rotasim.exe", "$dir\rotasim-launcher-app.exe", "$dir\unins000.exe", $lnk, $key) {
             if (-not (Test-Path $p)) { throw "the Inno installer did not make $p" }
           }
           New-Item -ItemType Directory -Force "$dir\Mods\mine" | Out-Null
           Set-Content "$dir\Mods\mine\keep.txt" "a player's mod"
           Set-Content "$dir\later.dll" "a file an update brought"
-          Set-Content "$dir\openomsi.exe.old-update" "the version before"
-          Set-Content "$dir\.openomsi-files" "later.dll`nopenomsi.exe`n..`nMods`n"
+          Set-Content "$dir\rotasim.exe.old-update" "the version before"
+          Set-Content "$dir\.rotasim-files" "later.dll`nrotasim.exe`n..`nMods`n"
           Start-Process -Wait "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/SP-"
-          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\later.dll", "$dir\openomsi.exe.old-update", "$dir\.openomsi-files", $lnk, $key) {
+          foreach ($p in "$dir\rotasim.exe", "$dir\rotasim-launcher-app.exe", "$dir\later.dll", "$dir\rotasim.exe.old-update", "$dir\.rotasim-files", $lnk, $key) {
             if (Test-Path $p) { throw "the Inno uninstaller left $p" }
           }
           if (-not (Test-Path "$dir\Mods\mine\keep.txt")) { throw "the Inno uninstaller deleted the player's mods" }
@@ -388,8 +388,8 @@ jobs:
           mkdir -p out
           cp README.md LICENSE dist/macos/
           python3 scripts/stage-notices.py dist/macos/
-          (cd dist/macos && ditto -c -k --sequesterRsrc . "../../out/openOMSI-$OPENOMSI_VERSION-macos-${{ matrix.arch }}.zip")
-          sh scripts/macos/make-dmg.sh dist/macos/openOMSI.app "out/openOMSI-$OPENOMSI_VERSION-macos-${{ matrix.arch }}.dmg"
+          (cd dist/macos && ditto -c -k --sequesterRsrc . "../../out/RotaSim-$OPENOMSI_VERSION-macos-${{ matrix.arch }}.zip")
+          sh scripts/macos/make-dmg.sh dist/macos/RotaSim.app "out/RotaSim-$OPENOMSI_VERSION-macos-${{ matrix.arch }}.dmg"
       - uses: actions/upload-artifact@v7
         with:
           # (a release keeps its files; a pull request's test builds are fetched within days)
@@ -466,8 +466,8 @@ jobs:
           cp LICENSE dist/server/
           python3 scripts/stage-notices.py dist/linux/
           python3 scripts/stage-notices.py dist/server/
-          (cd dist/linux && zip -qr "../../out/openOMSI-$OPENOMSI_VERSION-linux-${{ matrix.arch }}.zip" .)
-          (cd dist/server && zip -qr "../../out/openOMSI-$OPENOMSI_VERSION-server-linux-${{ matrix.arch }}.zip" .)
+          (cd dist/linux && zip -qr "../../out/RotaSim-$OPENOMSI_VERSION-linux-${{ matrix.arch }}.zip" .)
+          (cd dist/server && zip -qr "../../out/RotaSim-$OPENOMSI_VERSION-server-linux-${{ matrix.arch }}.zip" .)
       - uses: actions/upload-artifact@v7
         with:
           # (a release keeps its files; a pull request's test builds are fetched within days)
@@ -525,10 +525,10 @@ jobs:
       - name: Package
         run: |
           mkdir -p out
-          cp "dist/android/openOMSI-$OPENOMSI_VERSION.apk" "out/openOMSI-$OPENOMSI_VERSION-android-arm64.apk"
-          # (and under a name of its own: releases/latest/download/openOMSI-android.apk is
+          cp "dist/android/RotaSim-$OPENOMSI_VERSION.apk" "out/RotaSim-$OPENOMSI_VERSION-android-arm64.apk"
+          # (and under a name of its own: releases/latest/download/RotaSim-android.apk is
           # always the newest stable APK - for a phone whose installed build cannot update itself)
-          cp "dist/android/openOMSI-$OPENOMSI_VERSION.apk" "out/openOMSI-android.apk"
+          cp "dist/android/RotaSim-$OPENOMSI_VERSION.apk" "out/RotaSim-android.apk"
       - uses: actions/upload-artifact@v7
         with:
           # (a release keeps its files; a pull request's test builds are fetched within days)
@@ -565,7 +565,7 @@ jobs:
             echo "::error::the secret OPENOMSI_UPDATE_SIGNING_KEY is missing: without the signed manifest the updater installs nothing of this release (docs/VERSIONING.md)"
             exit 1
           fi
-          m="out/openOMSI-$VERSION-manifest.json"
+          m="out/RotaSim-$VERSION-manifest.json"
           python3 -I scripts/release/make-manifest.py "$VERSION" out > "$m"
           (umask 077 && printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/key.pem")
           openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/key.pem" -in "$m" | xxd -p -c 256 > "$m.sig"

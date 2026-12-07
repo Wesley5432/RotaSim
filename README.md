@@ -37,7 +37,7 @@ e as correções que vieram depois dela) e tem como foco:
 * **Nome e pasta próprios** - o RotaSim guarda configurações, logs e sessões em
   `~/.rotasim` (Windows: `C:\Users\<você>\.rotasim`). Na primeira vez que abre, ele **copia**
   as configurações, controles, servidores e favoritos de uma instalação do openOMSI
-  (`~/.openomsi`), sem apagar nada: os dois podem ficar instalados lado a lado.
+  (`~/.rotasim`), sem apagar nada: os dois podem ficar instalados lado a lado.
 * **Instala ao lado do openOMSI** - no Windows em `%LOCALAPPDATA%\Programs\RotaSim`, com
   entrada própria em *Aplicativos instalados*; no Android como um app próprio
   (`org.rotasim.game`), usando a mesma pasta `openOMSI` do armazenamento (a cópia do OMSI 2
@@ -91,9 +91,9 @@ arquivos ainda usam o nome técnico do projeto de origem:
 
 | Plataforma | Arquivo |
 | --- | --- |
-| Windows x64 / ARM64 | `openOMSI-<versão>-windows-x64-setup.exe` - instala o RotaSim na sua pasta de usuário, sem direitos de administrador (ou o `.zip`: execute `openomsi.exe`) |
+| Windows x64 / ARM64 | `openOMSI-<versão>-windows-x64-setup.exe` - instala o RotaSim na sua pasta de usuário, sem direitos de administrador (ou o `.zip`: execute `rotasim.exe`) |
 | macOS 11+ | `openOMSI-<versão>-macos-arm64.dmg` / `-macos-x64.dmg` |
-| Linux x64 / ARM64 | `openOMSI-<versão>-linux-x64.zip` - execute `openomsi` |
+| Linux x64 / ARM64 | `openOMSI-<versão>-linux-x64.zip` - execute `rotasim` |
 | Android 8.0+ (arm64) | `openOMSI-<versão>-android-arm64.apk` - veja [docs/ANDROID.md](docs/ANDROID.md) |
 | Servidor dedicado | `openOMSI-<versão>-server-<linux\|windows>-<x64\|arm64>.zip` |
 
@@ -138,9 +138,9 @@ A documentação do motor fica em [`docs/`](docs) (escrita pelo projeto openOMSI
 
 ```sh
 git clone https://github.com/Wesley5432/RotaSim.git RotaSim && cd RotaSim
-scripts/build-linux.sh        # Linux   → dist/linux/openomsi
-scripts\build-windows.cmd     # Windows → dist\windows\openomsi.exe
-scripts/build-macos.sh        # macOS   → dist/macos/openOMSI.app
+scripts/build-linux.sh        # Linux   → dist/linux/rotasim
+scripts\build-windows.cmd     # Windows → dist\windows\rotasim.exe
+scripts/build-macos.sh        # macOS   → dist/macos/RotaSim.app
 scripts/build-android.sh      # Android → dist/android/openOMSI-<versão>.apk (app RotaSim)
 scripts/build-server.sh       # servidor → dist/server
 ```

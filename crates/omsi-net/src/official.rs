@@ -84,7 +84,7 @@ pub fn resolve() -> Result<String, String> {
     }
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(8))
-        .user_agent("openOMSI")
+        .user_agent("RotaSim")
         .build();
     let body = agent
         .get(&format!("{RELAY}/{TOPIC}/json?poll=1&since=1h"))
@@ -120,7 +120,7 @@ pub fn announce(url: &str, pkcs8: &[u8]) -> Result<(), String> {
     let sig = pair.sign(text.as_bytes());
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(8))
-        .user_agent("openOMSI")
+        .user_agent("RotaSim")
         .build();
     agent
         .post(&format!("{RELAY}/{TOPIC}"))

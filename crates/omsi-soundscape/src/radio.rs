@@ -5,7 +5,7 @@
 //! knob). Here those variables tune in a list of internet stations, streamed while they
 //! play (see `omsi_audio::radio`); Shift+R steps through the list.
 //!
-//! The stations are kept in `~/.openomsi/radio.cfg`, one `name = address` per line
+//! The stations are kept in `~/.rotasim/radio.cfg`, one `name = address` per line
 //! (MP3, AAC or Ogg streams, or .m3u/.pls playlists), with `volume = 0..1`; the file is
 //! written with a default list the first time. A map can bring stations of its own: a
 //! `radio.cfg` of the same kind beside its global.cfg, whose stations come before the

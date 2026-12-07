@@ -27,7 +27,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 # (Windows PowerShell 5.1 has no $PSScriptRoot in a parameter's default)
-if (-not $Exe) { $Exe = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "..\target\release\openomsi.exe" }
+if (-not $Exe) { $Exe = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "..\target\release\rotasim.exe" }
 $Exe = (Resolve-Path $Exe).Path
 $work = Join-Path ([IO.Path]::GetTempPath()) ("openomsi-e2e-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 New-Item -ItemType Directory -Force $work | Out-Null

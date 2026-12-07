@@ -58,8 +58,8 @@ The first passes built the game up, roughly in this order:
 A first user report brought: keyboard steering that swings back like a damped spring; a braked
 bus that stays still (static friction); `Axle_Suspension_*` with the right sign; Z/X/C indicators;
 the outside camera clipped against ground and obstacles; a hand cursor over switches; SSAO and
-5×5 PCF shadows; weather that changes the light; `~/.openomsi/settings.cfg`; the first
-navigator (N); `--export-glb`; session summaries in `~/.openomsi/sessions/`; the first Enhanced
+5×5 PCF shadows; weather that changes the light; `~/.rotasim/settings.cfg`; the first
+navigator (N); `--export-glb`; session summaries in `~/.rotasim/sessions/`; the first Enhanced
 path; and the Tauri launcher (profile, bus with 3D preview and liveries, depot, line, tour,
 roadbook, time, date, weather, settings).
 
@@ -208,7 +208,7 @@ figure was removed again: in the cab view the driver is only in the mirrors, as 
 
 Rain: texture `.cfg` lookup, `[moisture]` on junctions, puddles spreading as the road soaks.
 Traffic fixes (`OMSI_CHECK_OVERLAP`, `OMSI_DEBUG_STUCK`). NaN guards for Vulkan and Direct3D.
-Walking inside the bus; a running gait. **The dedicated server** (`openomsi --server server.cfg`)
+Walking inside the bus; a running gait. **The dedicated server** (`rotasim --server server.cfg`)
 with WebSocket transport, `/status`, Cloudflare tunnels, and the launcher's Multiplayer page.
 
 ### Round 20 (Sept 26)

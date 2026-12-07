@@ -1244,7 +1244,7 @@ openOMSI keeps textures compressed on the GPU where it can:
   255 becomes 1-bit BC1, a soft one BC3.
 - Text and script textures and render targets stay RGBA. Scenery `[texttexture]` pictures are
   shared when they show the same thing.
-- Compressed textures are cached in `~/.openomsi/cache/textures`.
+- Compressed textures are cached in `~/.rotasim/cache/textures`.
 
 `options.cfg`'s `[texture]` (two values) and `[texmemlimit]` (401.0 MB in the stock file) are
 not imported. openOMSI uses its own `texture_compression=` (on by default) and `video_memory=`

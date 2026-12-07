@@ -59,7 +59,7 @@ pub fn find_cloudflared() -> Option<PathBuf> {
         .or(own)
 }
 
-/// The game's own folder for the tools it fetches (`~/.openomsi/bin`).
+/// The game's own folder for the tools it fetches (`~/.rotasim/bin`).
 fn own_dir() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
     Some(PathBuf::from(home).join(".rotasim").join("bin"))
@@ -237,7 +237,7 @@ impl Drop for Tunnel {
     }
 }
 
-/// Where the running tunnel's process id is kept (`~/.openomsi/cloudflared.pid`).
+/// Where the running tunnel's process id is kept (`~/.rotasim/cloudflared.pid`).
 fn pid_file() -> Option<std::path::PathBuf> {
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))

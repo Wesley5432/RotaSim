@@ -55,7 +55,7 @@ impl DeviceCfg {
     }
 }
 
-/// The `gamectrler.cfg` in use: the newer of `~/.openomsi/Inputs`' (written by the launcher)
+/// The `gamectrler.cfg` in use: the newer of `~/.rotasim/Inputs`' (written by the launcher)
 /// and the content folder's, before OMSI 2's own.
 pub fn cfg_path(root: &Path) -> PathBuf {
     omsi_cfg::input_in_use("gamectrler.cfg")

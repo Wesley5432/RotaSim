@@ -995,7 +995,7 @@ pub struct HostConfig {
     pub off: Vec<String>,
     /// Where the session's [`status::Report`] goes (None: nowhere).
     pub status_file: Option<PathBuf>,
-    /// The player's consent to full access (`~/.openomsi/native-plugins.txt`, see [`native`];
+    /// The player's consent to full access (`~/.rotasim/native-plugins.txt`, see [`native`];
     /// None: none is kept, and only this session's answers count).
     pub full_access_file: Option<PathBuf>,
 }
@@ -1003,7 +1003,7 @@ pub struct HostConfig {
 impl HostConfig {
     /// The host next to the running program and, off Windows, `wine` from the path; the
     /// plugins switched off in the launcher and where the session's status goes, both in
-    /// `~/.openomsi` (`omsi_lan::data_dir`, the launcher's `data_dir`).
+    /// `~/.rotasim` (`omsi_lan::data_dir`, the launcher's `data_dir`).
     pub fn detect() -> HostConfig {
         let exe_dir = std::env::current_exe()
             .ok()

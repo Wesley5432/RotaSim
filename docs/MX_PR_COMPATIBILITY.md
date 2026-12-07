@@ -375,7 +375,7 @@ A conflict-free simulation is not a performance or security review. Auxiliary br
 ### #4431: Android: touch controls and photo panel keep out of the camera cut-out
 
 - Source: `openOMSI-org:fix/android-cutout-insets` at `83c1204d936e65798c1e9571e52236c43da5a185`.
-- Retained files: `android/java/org/openomsi/game/OmsiActivity.java`, `crates/omsi-app/src/android.rs`, `crates/omsi-app/src/platform.rs`.
+- Retained files: `android/java/io/github/wesley5432/rotasim/OmsiActivity.java`, `crates/omsi-app/src/android.rs`, `crates/omsi-app/src/platform.rs`.
 - Removed-stack files: `crates/omsi-app-mx/src/android.rs`, `crates/omsi-app-mx/src/platform.rs`.
 - Existing conflicts: none.
 - New conflicts: `crates/omsi-app-mx/src/android.rs`, `crates/omsi-app-mx/src/platform.rs`.

@@ -11,7 +11,7 @@
 # (start.sh stays as it was: start.sh /path/to/OMSI2 [server.cfg])
 set -u
 here="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-exe="$here/openomsi"
+exe="$here/rotasim"
 conf="$here/run-server.conf"
 cfg="$here/server.cfg"
 log="$here/server.log"

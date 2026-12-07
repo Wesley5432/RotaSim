@@ -43,7 +43,7 @@ pub(crate) fn prepare_once() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         use clap::Parser;
-        let args = crate::cli::Args::parse_from(["openomsi"]);
+        let args = crate::cli::Args::parse_from(["rotasim"]);
         if let Err(e) = crate::prepare(args, true) {
             log::error!("{e:#}");
         }
@@ -721,7 +721,7 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
                 "launcher",
             );
             let out = core::data_dir().join("support").join(format!(
-                "openOMSI-support-{}.json",
+                "RotaSim-support-{}.json",
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map(|d| d.as_secs())

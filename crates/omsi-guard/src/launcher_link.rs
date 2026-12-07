@@ -1,5 +1,5 @@
 //! The launcher is another program: the desktop launcher (`launcher/`, a Tauri window over
-//! omsi-launcher-core, `openomsi-launcher-app`) beside the game, or any program
+//! omsi-launcher-core, `rotasim-launcher-app`) beside the game, or any program
 //! `OMSI_LAUNCHER` names. A plain start opens it; the game has no launcher window of its own.
 
 use anyhow::{Result, anyhow};
@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 
 /// The desktop launcher's program name.
 const APP_LAUNCHER: &str = if cfg!(windows) {
-    "openomsi-launcher-app.exe"
+    "rotasim-launcher-app.exe"
 } else {
-    "openomsi-launcher-app"
+    "rotasim-launcher-app"
 };
 
 /// The desktop launcher: beside this program (in the same bundle on macOS; a development

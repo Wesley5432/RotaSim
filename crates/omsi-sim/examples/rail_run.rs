@@ -2,7 +2,7 @@
 //! (or its scripts) - 30 s of full throttle, then the service brake to a stop.
 //!
 //! usage: rail_run <vehicle.ovh|.bus> [--grade 0.02] [--wet 0..2]
-//! (the OMSI 2 installation is taken from $OMSI_ROOT or ~/.openomsi-root)
+//! (the OMSI 2 installation is taken from $OMSI_ROOT or ~/.rotasim-root)
 use std::path::{Path, PathBuf};
 
 fn original_root() -> Option<PathBuf> {

@@ -168,7 +168,7 @@ Script options:
 | `-Root` | (required) | The OMSI 2 folder |
 | `-Name` | `th-wald` | Name of the run's artifacts |
 | `-Bus` | `Vehicles/MB_C2_EN_BVG/MB_C2_E6_Gn_BVG_main.bus` | Another installed vehicle |
-| `-Exe` | `target/release/openomsi.exe` | A saved executable to test |
+| `-Exe` | `target/release/rotasim.exe` | A saved executable to test |
 | `-View` | `outside` | `outside` or `driver` |
 | `-Backend` | `auto` | `auto`, `dx12`, `vulkan` or `gl` |
 | `-NoSplineBatching`, `-NoGroundSplineBatching`, `-NoMaterialSplineBatching`, `-NoBoundsCache`, `-NoRenderPool` | off | Disable one change |

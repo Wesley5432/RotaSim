@@ -1255,7 +1255,7 @@ pub fn window_handle(window: &winit::window::Window) -> Option<isize> {
     None
 }
 
-/// Save to `~/.openomsi/Inputs`. The original OMSI installation is read-only.
+/// Save to `~/.rotasim/Inputs`. The original OMSI installation is read-only.
 pub fn save_cfg(devices: &[DeviceCfg]) -> Result<std::path::PathBuf, String> {
     let path = omsi_cfg::own_input("gamectrler.cfg")
         .ok_or("No home folder was found to keep the controllers in")?;

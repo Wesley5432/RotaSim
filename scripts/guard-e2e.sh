@@ -11,9 +11,9 @@
 # (OPENOMSI_VERSION=0.9.1 / 0.9.2 cargo build --release -p omsi-app), each with
 # libsteam_api.dylib beside it on macOS. Nothing is shown on the screen (hidden launcher
 # windows, the guard's messages written to a file), nothing touches the real installation or
-# ~/.openomsi (a fresh HOME per scenario), and no update is fetched from GitHub. Needs bash,
+# ~/.rotasim (a fresh HOME per scenario), and no update is fetched from GitHub. Needs bash,
 # python3 and zip. Exits 0 when every scenario passed. GUARD_E2E_BUNDLE=1 (macOS) lays every
-# installation and release out as an openOMSI.app bundle, as players have it.
+# installation and release out as an RotaSim.app bundle, as players have it.
 set -uo pipefail
 
 SCENARIOS=(update_crashes update_hangs fixed_release_heals update_cannot_start listed_broken nothing_helps good_start_cleans_up)
@@ -49,18 +49,18 @@ FAIL=0
 
 BUNDLE="${GUARD_E2E_BUNDLE:-}"
 # the program of an installation, and the top-level items a release holds
-prog() { if [ -n "$BUNDLE" ]; then echo "$1/openOMSI.app/Contents/MacOS/openomsi"; else echo "$1/openomsi"; fi; }
-if [ -n "$BUNDLE" ]; then ITEMS='openOMSI.app\n'; else ITEMS='openomsi\nlibsteam_api.dylib\n'; fi
+prog() { if [ -n "$BUNDLE" ]; then echo "$1/RotaSim.app/Contents/MacOS/rotasim"; else echo "$1/rotasim"; fi; }
+if [ -n "$BUNDLE" ]; then ITEMS='RotaSim.app\n'; else ITEMS='openomsi\nlibsteam_api.dylib\n'; fi
 
-# copy a build's program files into a folder (an openOMSI.app in it with GUARD_E2E_BUNDLE)
+# copy a build's program files into a folder (an RotaSim.app in it with GUARD_E2E_BUNDLE)
 put_build() { # <bin> <dir>
   local to="$2"
   if [ -n "$BUNDLE" ]; then
-    to="$2/openOMSI.app/Contents/MacOS"; mkdir -p "$to"
-    printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>openomsi</string><key>CFBundleIdentifier</key><string>io.github.openomsi.e2e</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>\n' > "$2/openOMSI.app/Contents/Info.plist"
+    to="$2/RotaSim.app/Contents/MacOS"; mkdir -p "$to"
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>openomsi</string><key>CFBundleIdentifier</key><string>io.github.openomsi.e2e</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>\n' > "$2/RotaSim.app/Contents/Info.plist"
   fi
   mkdir -p "$to"
-  cp "$1" "$to/openomsi"
+  cp "$1" "$to/rotasim"
   local lib; lib="$(dirname "$1")/libsteam_api.dylib"
   [ -f "$lib" ] && cp "$lib" "$to/"
   return 0
@@ -78,10 +78,10 @@ make_release() { # <version> <bin or 'garbage'> <out dir> [name=content ...]
   fi
   local kv
   for kv in "$@"; do printf '%s\n' "${kv#*=}" > "$stage/${kv%%=*}"; done
-  local zip="$out/openOMSI-$v-$SUFFIX"
+  local zip="$out/RotaSim-$v-$SUFFIX"
   (cd "$stage" && zip -qry "$zip" .)
   # its signed manifest, signed with this run's key (OMSI_UPDATE_KEY, see run_launcher)
-  local mdir="$out/manifest-$v" manifest="$out/openOMSI-$v-manifest.json"
+  local mdir="$out/manifest-$v" manifest="$out/RotaSim-$v-manifest.json"
   rm -rf "$mdir"; mkdir -p "$mdir"; cp "$zip" "$mdir/"
   python3 -I "$REPO/scripts/release/make-manifest.py" "$v" "$mdir" > "$manifest"
   "$OPENSSL" pkeyutl -sign -rawin -inkey "$WORK/update-key.pem" -in "$manifest" | xxd -p -c 256 > "$manifest.sig"
@@ -102,13 +102,13 @@ PY
 updated_install() { # <dir> <new bin> [name=content ...]
   local dir="$1" bin="$2"; shift 2
   put_build "$OLD_BIN" "$dir"
-  printf "$ITEMS" > "$dir/.openomsi-files"
-  for f in openomsi libsteam_api.dylib openOMSI.app .openomsi-files; do [ -e "$dir/$f" ] && mv "$dir/$f" "$dir/$f.old-update"; done
+  printf "$ITEMS" > "$dir/.rotasim-files"
+  for f in openomsi libsteam_api.dylib RotaSim.app .rotasim-files; do [ -e "$dir/$f" ] && mv "$dir/$f" "$dir/$f.old-update"; done
   put_build "$bin" "$dir"
   local list="$ITEMS" kv
   for kv in "$@"; do printf '%s\n' "${kv#*=}" > "$dir/${kv%%=*}"; list="$list${kv%%=*}\n"; done
-  printf "$list" > "$dir/.openomsi-files"
-  printf '%s' "$OLD_V" > "$dir/.openomsi-previous"
+  printf "$list" > "$dir/.rotasim-files"
+  printf '%s' "$OLD_V" > "$dir/.rotasim-previous"
 }
 
 # start the launcher of <dir> as a player would (hidden), and wait until no program of that
@@ -183,7 +183,7 @@ for s in "${SCENARIOS[@]}"; do
       # started by the guard (no earlier version kept)
       put_build "$OLD_BIN" "$D"
       printf 'panic\n' > "$D/guard-test-break"
-      printf "${ITEMS}guard-test-break\n" > "$D/.openomsi-files"
+      printf "${ITEMS}guard-test-break\n" > "$D/.rotasim-files"
       run_launcher "$D" "$H" OMSI_UPDATE_URL="file://$REL_NEW_GOOD"
       check "the fixed release $NEW_V is installed" test "$(installed_version "$D")" = "$NEW_V"
       check "the player was told it updated" grep -q "updated itself to $NEW_V" "$H/messages.txt"
@@ -236,7 +236,7 @@ for s in "${SCENARIOS[@]}"; do
       check "the kept earlier version is gone" bash -c "! ls -a '$D' | grep -q 'old-update\|openomsi-previous'"
       check "the start is healthy in the journal" grep -q '"healthy": true' "$G/starts.json"
       check "no message was shown" test ! -s "$H/messages.txt"
-      check "no watcher is left" bash -c "! pgrep -f 'openomsi --guard-watch' > /dev/null"
+      check "no watcher is left" bash -c "! pgrep -f 'rotasim --guard-watch' > /dev/null"
       ;;
     *) echo "    unknown scenario"; FAILED=1 ;;
   esac

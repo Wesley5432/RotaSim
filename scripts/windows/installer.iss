@@ -33,7 +33,7 @@ DefaultDirName={userpf}\RotaSim
 DefaultGroupName=RotaSim
 DisableProgramGroupPage=yes
 UninstallDisplayName=RotaSim
-UninstallDisplayIcon={app}\openomsi.exe
+UninstallDisplayIcon={app}\rotasim.exe
 SetupIconFile={#IconFile}
 Compression=lzma2/max
 SolidCompression=yes
@@ -51,14 +51,14 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: checkedonc
 [Files]
 ; Everything in the prepared release folder. The updater's state and leftovers stay
 ; outside the installation log: uninstalling must not remove a player's mods or saves.
-Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: ".openomsi-files,.openomsi-previous,\.openomsi-update\*,*.old-update,*.bad-update,*.lnk"
+Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: ".rotasim-files,.rotasim-previous,\.rotasim-update\*,*.old-update,*.bad-update,*.lnk"
 
 [Icons]
-Name: "{group}\RotaSim"; Filename: "{app}\openomsi.exe"; IconFilename: "{app}\openomsi.exe"
-Name: "{userdesktop}\RotaSim"; Filename: "{app}\openomsi.exe"; Tasks: desktopicon
+Name: "{group}\RotaSim"; Filename: "{app}\rotasim.exe"; IconFilename: "{app}\rotasim.exe"
+Name: "{userdesktop}\RotaSim"; Filename: "{app}\rotasim.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\openomsi.exe"; Description: "Launch RotaSim"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\rotasim.exe"; Description: "Launch RotaSim"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Files the launcher may have added after the install: the optional NVIDIA DLLs and
@@ -77,13 +77,13 @@ Type: files; Name: "{app}\NVIDIA-Streamline-LICENSE.txt"
 Type: files; Name: "{app}\NVIDIA-Streamline-NOTICE.txt"
 Type: files; Name: "{app}\*.old-update"
 Type: files; Name: "{app}\*.bad-update"
-Type: files; Name: "{app}\.openomsi-files"
-Type: files; Name: "{app}\.openomsi-previous"
-Type: filesandordirs; Name: "{app}\.openomsi-update"
+Type: files; Name: "{app}\.rotasim-files"
+Type: files; Name: "{app}\.rotasim-previous"
+Type: filesandordirs; Name: "{app}\.rotasim-update"
 
 [Code]
 // Files added by in-app updates are not in Inno's uninstall log. The launcher lists them in
-// .openomsi-files; remove them here just as installer.nsi does. Entries with a path separator
+// .rotasim-files; remove them here just as installer.nsi does. Entries with a path separator
 // are skipped, so a bad manifest cannot delete anything outside the game folder.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
@@ -94,7 +94,7 @@ var
 begin
   if CurUninstallStep <> usUninstall then
     Exit;
-  Manifest := ExpandConstant('{app}\.openomsi-files');
+  Manifest := ExpandConstant('{app}\.rotasim-files');
   if not FileExists(Manifest) then
     Exit;
   if not LoadStringsFromFile(Manifest, Names) then

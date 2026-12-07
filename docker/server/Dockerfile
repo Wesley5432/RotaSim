@@ -18,11 +18,11 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     export OPENOMSI_VERSION="${OPENOMSI_VERSION:-$(tr -d ' \r\n' < VERSION)}" \
  && cargo build --locked --release -p omsi-app \
  && mkdir -p /out \
- && cp target/release/openomsi /out/ \
+ && cp target/release/rotasim /out/ \
  && python3 scripts/stage-notices.py /out \
- && strip --strip-debug /out/openomsi \
+ && strip --strip-debug /out/rotasim \
  && (cp target/release/libsteam_api.so /out/ 2>/dev/null || true) \
- && ldd /out/openomsi
+ && ldd /out/rotasim
 
 FROM debian:bookworm-slim
 # the libraries the program is linked against (ldd: ALSA, udev and Steam's library beside
@@ -32,7 +32,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates libasound2 libudev1 curl \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/ /opt/openomsi/
-ENV LD_LIBRARY_PATH=/opt/openomsi
+ENV LD_LIBRARY_PATH=/opt/rotasim
 # the players' buses (lan-store), the logs and the server's data: a volume, so they outlive
 # the container
 VOLUME ["/root/.openomsi"]
@@ -40,5 +40,5 @@ VOLUME ["/root/.openomsi"]
 # gateway (status, icon, WebSocket players)
 EXPOSE 27015/udp 27015/tcp 27025/tcp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10m CMD curl -fsS http://127.0.0.1:27025/status >/dev/null || exit 1
-ENTRYPOINT ["/opt/openomsi/openomsi"]
+ENTRYPOINT ["/opt/openomsi/rotasim"]
 CMD ["--root", "/omsi", "--server", "/server/server.cfg"]

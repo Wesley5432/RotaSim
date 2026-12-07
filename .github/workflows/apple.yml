@@ -73,7 +73,7 @@ jobs:
         run: |
           scripts/build-apple.sh rust ios-sim
           scripts/build-apple.sh project
-          xcodebuild -project apple/openOMSI.xcodeproj -scheme openOMSI-iOS -configuration Release -sdk iphonesimulator \
+          xcodebuild -project apple/openOMSI.xcodeproj -scheme RotaSim-iOS -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' OPENOMSI_RUST_TARGET="$PWD/target" OPENOMSI_SKIP_RUST=1 CODE_SIGNING_ALLOWED=NO build
       - name: iPhone and iPad (.ipa)
         if: ${{ github.event_name != 'pull_request' }}
@@ -92,8 +92,8 @@ jobs:
         run: |
           mkdir -p out
           v="$(sh scripts/version.sh)"
-          [ -f dist/apple/openOMSI.ipa ] && cp dist/apple/openOMSI.ipa "out/openOMSI-$v-ios.ipa" || true
-          ditto -c -k --keepParent dist/apple/openOMSI.app "out/openOMSI-$v-macos-universal.zip"
+          [ -f dist/apple/openOMSI.ipa ] && cp dist/apple/openOMSI.ipa "out/RotaSim-$v-ios.ipa" || true
+          ditto -c -k --keepParent dist/apple/RotaSim.app "out/RotaSim-$v-macos-universal.zip"
       - uses: actions/upload-artifact@v7
         with:
           retention-days: 14

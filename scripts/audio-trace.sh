@@ -12,7 +12,7 @@
 #
 # AUDIO_TRACE_SEED (1) changes OMSI_SEED. Needs the original OMSI 2 install ($OMSI_ROOT,
 # else "OMSI 2 Original" beside the checkout); the ambience's recordings are taken from
-# $OMSI_AMBIENCE_DIR, else ~/.openomsi/ambience (without them the ambience is silent in
+# $OMSI_AMBIENCE_DIR, else ~/.rotasim/ambience (without them the ambience is silent in
 # both runs alike). Every scene runs with a fresh, empty $HOME and OMSI_SEED fixed.
 #
 # A run writes <scene>.trace (one line per request to the mixer: voices started with their

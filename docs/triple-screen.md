@@ -71,7 +71,7 @@ Three views cost more to draw than one.
 
 ## Saved settings
 
-The launcher and the game share `settings.cfg` in `~/.openomsi` (on Windows in your user folder):
+The launcher and the game share `settings.cfg` in `~/.rotasim` (on Windows in your user folder):
 
 ```text
 triple_screen=1

@@ -101,7 +101,7 @@ pub struct ServerCfg {
     pub public_server: bool,
     /// The public list's address (`public_list_url`; empty: openOMSI's own).
     pub public_list_url: String,
-    /// The owner's ban list (`owner_bans`; None: `~/.openomsi/bans-owner.json`).
+    /// The owner's ban list (`owner_bans`; None: `~/.rotasim/bans-owner.json`).
     pub owner_bans: Option<std::path::PathBuf>,
     /// A player whose game sends no hardware identifier is turned away.
     pub require_hardware_id: bool,

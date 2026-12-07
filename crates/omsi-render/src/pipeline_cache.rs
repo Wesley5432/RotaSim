@@ -1,4 +1,4 @@
-//! The driver's compiled pipelines kept between runs (`~/.openomsi/cache/pipelines-*.bin`).
+//! The driver's compiled pipelines kept between runs (`~/.rotasim/cache/pipelines-*.bin`).
 //!
 //! Vulkan and OpenGL (the fork's `PIPELINE_CACHE` for program binaries: ANGLE, phones) compile
 //! every pipeline from the shader text at each start; with the cache the second start takes the

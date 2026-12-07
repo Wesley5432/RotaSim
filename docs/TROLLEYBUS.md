@@ -869,7 +869,7 @@ An offscreen test run (see [Command line](COMMAND_LINE.md)):
 
 ```bash
 OMSI_TROLLEY_FILE=trolley.txt OMSI_TROLLEY_UP=1 OMSI_DEBUG_TROLLEY=1 OMSI_AUTOPILOT=40 \
-  openomsi --map maps/<map>/global.cfg --bus Vehicles/<bus>.bus --offscreen out.png \
+  rotasim --map maps/<map>/global.cfg --bus Vehicles/<bus>.bus --offscreen out.png \
   --drive 30 --spawn x,y,heading --view outside --snapshots 14.5
 ```
 

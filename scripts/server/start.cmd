@@ -11,4 +11,4 @@ if "%~1"=="" (
 set "CFG=%~2"
 if "%CFG%"=="" set "CFG=%HERE%server.cfg"
 rem (the output stays in this window, as start.sh shows it)
-"%HERE%openomsi.exe" --root "%~1" --server "%CFG%"
+"%HERE%rotasim.exe" --root "%~1" --server "%CFG%"

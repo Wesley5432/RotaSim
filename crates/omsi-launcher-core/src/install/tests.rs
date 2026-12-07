@@ -761,7 +761,7 @@ fn seven_zip_names_stay_inside_the_staging_folder() {
     );
     for bad in [
         "a/C:Plugins/evil.dll",
-        "a/C:openomsi.exe",
+        "a/C:rotasim.exe",
         "C:\\Plugins\\evil.dll",
         "\\\\host\\share\\x",
         "../x",

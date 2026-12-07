@@ -1,4 +1,4 @@
-//! On Windows, the application icon goes into `openomsi-launcher.exe`.
+//! On Windows, the application icon goes into `rotasim-launcher.exe`.
 
 fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {

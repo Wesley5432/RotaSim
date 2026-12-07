@@ -209,7 +209,7 @@ struct Shell {
 #[rustfmt::skip]
 fn new_window(event_loop: &ActiveEventLoop) -> Option<Arc<Window>> {
     let attrs = Window::default_attributes()
-        .with_title("openOMSI")
+        .with_title("RotaSim")
         // (the game's own controls reach the edges: the system's swipes there wait for a
         // second swipe, and the home bar keeps out of the picture)
         .with_prefers_home_indicator_hidden(true)
@@ -253,7 +253,7 @@ impl Shell {
         }
         let Some(line) = omsi_launcher_lib::take_in_process_launch() else { return };
         log::info!("starting the game: {}", line.join(" "));
-        let mut argv: Vec<String> = std::iter::once("openomsi".to_string()).chain(line).collect();
+        let mut argv: Vec<String> = std::iter::once("rotasim".to_string()).chain(line).collect();
         // (`OMSI_APPLE_EXIT_AFTER=secs`: the session ends by itself, for checking the way back
         // to the launcher without a person at it)
         if let Ok(s) = std::env::var("OMSI_APPLE_EXIT_AFTER") {

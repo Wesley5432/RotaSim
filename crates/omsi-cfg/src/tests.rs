@@ -98,8 +98,8 @@ fn own_inputs_outlive_the_program_folder() {
     let t = std::env::temp_dir().join(format!("omsi-own-inputs-{}", std::process::id()));
     let own = t.join("home").join("Inputs").join("keyboard.cfg");
     let (first, second) = (
-        t.join("openOMSI-0.2.38").join("keyboard.cfg"),
-        t.join("openOMSI-0.2.39").join("keyboard.cfg"),
+        t.join("RotaSim-0.2.38").join("keyboard.cfg"),
+        t.join("RotaSim-0.2.39").join("keyboard.cfg"),
     );
     std::fs::create_dir_all(first.parent().unwrap()).unwrap();
     std::fs::create_dir_all(second.parent().unwrap()).unwrap();
@@ -135,21 +135,21 @@ fn own_inputs_outlive_the_program_folder() {
     );
     assert_eq!(std::fs::read_dir(own.parent().unwrap()).unwrap().count(), 1);
     std::fs::remove_dir_all(&t).unwrap();
-    std::fs::create_dir_all(t.join("openOMSI-0.2.38")).unwrap();
-    std::fs::write(t.join("openOMSI-0.2.38").join("openomsi.exe"), b"x").unwrap();
+    std::fs::create_dir_all(t.join("RotaSim-0.2.38")).unwrap();
+    std::fs::write(t.join("RotaSim-0.2.38").join("rotasim.exe"), b"x").unwrap();
     std::fs::create_dir_all(t.join("photos")).unwrap();
     assert_eq!(
-        sibling_installs(&t.join("openOMSI-0.2.40")),
-        vec![t.join("openOMSI-0.2.38")]
+        sibling_installs(&t.join("RotaSim-0.2.40")),
+        vec![t.join("RotaSim-0.2.38")]
     );
     std::fs::remove_dir_all(&t).unwrap();
     assert_eq!(
-        content_folder_of_program(Path::new("/x/Games/openOMSI.app/Contents/MacOS/openomsi")),
+        content_folder_of_program(Path::new("/x/Games/RotaSim.app/Contents/MacOS/rotasim")),
         Some(PathBuf::from("/x/Games"))
     );
     assert_eq!(
-        content_folder_of_program(Path::new("/x/openOMSI-0.2.38/openomsi.exe")),
-        Some(PathBuf::from("/x/openOMSI-0.2.38"))
+        content_folder_of_program(Path::new("/x/RotaSim-0.2.38/rotasim.exe")),
+        Some(PathBuf::from("/x/RotaSim-0.2.38"))
     );
 }
 

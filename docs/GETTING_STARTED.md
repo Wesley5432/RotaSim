@@ -39,13 +39,13 @@ Windows and macOS also have a portable `.zip`. Each release lists the checksums 
 3. If SmartScreen warns about an unknown app, choose **More info → Run anyway**.
 
 With the portable `.zip`, unpack it into a folder you can write to (Documents, a games folder, or
-the OMSI 2 folder itself) and run `openomsi.exe`. Do not use `Program Files`: the launcher cannot
+the OMSI 2 folder itself) and run `rotasim.exe`. Do not use `Program Files`: the launcher cannot
 update itself there.
 
 ### macOS
 
-1. Open the `.dmg` and drag `openOMSI.app` onto **Applications**.
-2. Start `openOMSI.app`.
+1. Open the `.dmg` and drag `RotaSim.app` onto **Applications**.
+2. Start `RotaSim.app`.
 3. If macOS refuses an app from the internet, right-click it, choose **Open**, then **Open** again.
 
 ### Linux
@@ -72,8 +72,8 @@ Android: [Android](ANDROID.md). iPhone, iPad and the Apple app: [iPhone, iPad an
   `uninstall.exe` in the install folder (`unins000.exe` in an Inno Setup install). It removes the
   game and its shortcuts, but keeps `Mods` in the install folder and your data in
   `%USERPROFILE%\.openomsi`, so reinstalling does not lose them.
-- **Uninstall on macOS.** Quit openOMSI and move `openOMSI.app` to the Trash. Your data in
-  `~/.openomsi` is kept.
+- **Uninstall on macOS.** Quit openOMSI and move `RotaSim.app` to the Trash. Your data in
+  `~/.rotasim` is kept.
 - **Portable `.zip`.** Delete its folder; copy out anything you want to keep first.
 
 ## First start

@@ -59,7 +59,7 @@ version goes back to the one before, or on to a fixed one, at the next start.
 
 A crash in the middle of a drive is not a broken start: nothing is changed then.
 
-The watcher keeps its record in `~/.openomsi/guard/` (`guard.log`, `starts.json`,
+The watcher keeps its record in `~/.rotasim/guard/` (`guard.log`, `starts.json`,
 `bad-versions`). On Android the next start after one that never reached the launcher looks for an
 update at once; going back is the system's business there.
 
@@ -88,7 +88,7 @@ itself after failed starts. If the game runs in safe mode, try in turn:
   DMA-BUF renderer back.
 
 When nothing helps, the game says why, names the launcher's log (`launcher.log`, see
-[Logs](#logs)) and offers to start with its own menu instead (the same as `openomsi --menu`), so
+[Logs](#logs)) and offers to start with its own menu instead (the same as `rotasim --menu`), so
 the game can be played while the launcher is fixed. Started on its own, the launcher hands its
 failure to the game program, which asks the same.
 
@@ -125,7 +125,7 @@ A SteamOS update can remove the package again; then run the same commands once m
 
 ## Logs
 
-All in `~/.openomsi` (on Windows `C:\Users\<you>\.openomsi`):
+All in `~/.rotasim` (on Windows `C:\Users\<you>\.openomsi`):
 
 | File | What it holds |
 | --- | --- |
@@ -161,8 +161,8 @@ games → Show the log file** opens a running or recently ended game's log.
 ### From the command line
 
 ```bash
-openomsi --check "Vehicles/MAN_SD200/MAN_SD80.bus"
-openomsi --check maps/Grundorf --root "/path/to/OMSI 2" --deep
+rotasim --check "Vehicles/MAN_SD200/MAN_SD80.bus"
+rotasim --check maps/Grundorf --root "/path/to/OMSI 2" --deep
 ```
 
 The findings go to the terminal as one JSON line. No window opens. See
@@ -182,9 +182,9 @@ cargo run --release -p omsi-check -- "/path/to/OMSI 2"
 1. When the game ends on an error, the launcher shows it with **Copy report** and **Report on
    GitHub**.
 2. Make a **support package**: **Settings → General → Support → Support package**. It saves a ZIP
-   into `~/.openomsi` with the system, graphics card, driver, settings, controllers, last map and
+   into `~/.rotasim` with the system, graphics card, driver, settings, controllers, last map and
    bus, and the game records of the last 30 days. No paths, names, chat or addresses. Nothing is
-   sent. `openomsi --export-diagnostics <file.zip>` makes one without starting the game.
+   sent. `rotasim --export-diagnostics <file.zip>` makes one without starting the game.
 3. Look inside the ZIP, then attach it to an
    [issue on GitHub](https://github.com/openOMSI-org/openOMSI/issues), or ask on
    [Discord](https://discord.gg/openomsi).

@@ -17,7 +17,7 @@ fn the_platform_file_of_a_github_release() {
     let v = serde_json::json!({
         "tag_name": "v0.1.9", "html_url": "https://github.com/openOMSI-org/openOMSI/releases/tag/v0.1.9", "body": "notes",
         "assets": [
-            {"name": "openOMSI-0.1.9-server-linux-x64.zip", "browser_download_url": "https://x/server", "size": 5},
+            {"name": "RotaSim-0.1.9-server-linux-x64.zip", "browser_download_url": "https://x/server", "size": 5},
             {"name": name, "browser_download_url": "https://x/mine", "size": 42, "digest": "sha256:ABCDEF"}
         ]
     });
@@ -209,7 +209,7 @@ fn the_beta_channel_takes_the_newest_release_betas_included() {
         Some("0.3.6".into())
     );
     let mut one_platform = release("v0.3.8", true, false);
-    one_platform["assets"] = serde_json::json!([{"name": "openOMSI-0.3.8-some-other-platform.zip", "browser_download_url": "https://x/o.zip", "size": 7}]);
+    one_platform["assets"] = serde_json::json!([{"name": "RotaSim-0.3.8-some-other-platform.zip", "browser_download_url": "https://x/o.zip", "size": 7}]);
     let with_one_platform = serde_json::json!([
         one_platform,
         release("v0.3.7", true, false),
@@ -363,7 +363,7 @@ fn a_broken_download_goes_on_where_it_stopped() {
         version: "9.9.9".into(),
         page: String::new(),
         notes: String::new(),
-        asset_name: format!("openOMSI-test-{}.zip", std::process::id()),
+        asset_name: format!("RotaSim-test-{}.zip", std::process::id()),
         asset_url: format!("http://127.0.0.1:{port}/file.zip"),
         size: data.len() as u64,
         sha256: Some(sha),
@@ -385,43 +385,43 @@ fn a_broken_download_goes_on_where_it_stopped() {
 #[test]
 fn the_program_path_survives_the_swap() {
     assert_eq!(
-        program_path(Path::new("/home/me/openOMSI/openomsi")),
-        PathBuf::from("/home/me/openOMSI/openomsi")
+        program_path(Path::new("/home/me/openOMSI/rotasim")),
+        PathBuf::from("/home/me/openOMSI/rotasim")
     );
     assert_eq!(
-        program_path(Path::new("/home/me/openOMSI/openomsi.old-update")),
-        PathBuf::from("/home/me/openOMSI/openomsi")
+        program_path(Path::new("/home/me/openOMSI/rotasim.old-update")),
+        PathBuf::from("/home/me/openOMSI/rotasim")
     );
     assert_eq!(
-        program_path(Path::new("/home/me/openOMSI/openomsi.old-update (deleted)")),
-        PathBuf::from("/home/me/openOMSI/openomsi")
+        program_path(Path::new("/home/me/openOMSI/rotasim.old-update (deleted)")),
+        PathBuf::from("/home/me/openOMSI/rotasim")
     );
     assert_eq!(
-        program_path(Path::new("C:\\Games\\openOMSI\\openomsi.exe.old-update")),
-        PathBuf::from("C:\\Games\\openOMSI\\openomsi.exe")
+        program_path(Path::new("C:\\Games\\openOMSI\\rotasim.exe.old-update")),
+        PathBuf::from("C:\\Games\\openOMSI\\rotasim.exe")
     );
     assert_eq!(
-        program_path(Path::new("C:\\Games\\openOMSI\\openomsi.exe.2.old-update")),
-        PathBuf::from("C:\\Games\\openOMSI\\openomsi.exe")
+        program_path(Path::new("C:\\Games\\openOMSI\\rotasim.exe.2.old-update")),
+        PathBuf::from("C:\\Games\\openOMSI\\rotasim.exe")
     );
 }
 
 #[test]
 fn development_builds_are_recognised() {
     assert!(is_dev_build(Path::new(
-        "/src/openOMSI/target/release/openomsi"
+        "/src/openOMSI/target/release/rotasim"
     )));
     assert!(is_dev_build(Path::new(
-        "C:\\src\\target\\x86_64-pc-windows-msvc\\release\\openomsi.exe"
+        "C:\\src\\target\\x86_64-pc-windows-msvc\\release\\rotasim.exe"
     )));
     assert!(!is_dev_build(Path::new(
-        "/Applications/openOMSI.app/Contents/MacOS/openomsi"
+        "/Applications/RotaSim.app/Contents/MacOS/rotasim"
     )));
-    assert!(!is_dev_build(Path::new("/home/me/Games/openOMSI/openomsi")));
+    assert!(!is_dev_build(Path::new("/home/me/Games/openOMSI/rotasim")));
     let dir = std::env::temp_dir().join(format!("openomsi-dev-build-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("builds/release")).unwrap();
     std::fs::write(dir.join("builds/CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55\n# This file is a cache directory tag created by cargo.\n").unwrap();
-    assert!(is_dev_build(&dir.join("builds/release/openomsi")));
+    assert!(is_dev_build(&dir.join("builds/release/rotasim")));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -433,13 +433,13 @@ fn an_archive_replaces_the_program_and_nothing_else() {
     let _ = std::fs::remove_dir_all(&root);
     let dir = root.join("install");
     std::fs::create_dir_all(dir.join("Vehicles/MyMod")).unwrap();
-    std::fs::write(dir.join("openomsi"), "old game").unwrap();
-    std::fs::write(dir.join("openomsi-launcher"), "old cli").unwrap();
+    std::fs::write(dir.join("rotasim"), "old game").unwrap();
+    std::fs::write(dir.join("rotasim-launcher"), "old cli").unwrap();
     std::fs::write(dir.join("retired.dll"), "old").unwrap();
     std::fs::write(dir.join("Vehicles/MyMod/bus.bus"), "mod").unwrap();
     std::fs::write(
         dir.join(MANIFEST),
-        "openomsi\nopenomsi-launcher\nretired.dll\n",
+        "openomsi\nrotasim-launcher\nretired.dll\n",
     )
     .unwrap();
     // the new release
@@ -448,8 +448,8 @@ fn an_archive_replaces_the_program_and_nothing_else() {
         let mut z = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
         let o = zip::write::SimpleFileOptions::default().unix_permissions(0o755);
         for (n, body) in [
-            ("openomsi", "new game"),
-            ("openomsi-launcher", "new cli"),
+            ("rotasim", "new game"),
+            ("rotasim-launcher", "new cli"),
             ("README.md", "readme"),
         ] {
             z.start_file(n, o).unwrap();
@@ -460,15 +460,15 @@ fn an_archive_replaces_the_program_and_nothing_else() {
     let place = Place {
         dir: dir.clone(),
         bundle: None,
-        exe: dir.join("openomsi"),
+        exe: dir.join("rotasim"),
     };
     install_archive_with(&zip_path, &place, false).unwrap();
     assert_eq!(
-        std::fs::read_to_string(dir.join("openomsi")).unwrap(),
+        std::fs::read_to_string(dir.join("rotasim")).unwrap(),
         "new game"
     );
     assert_eq!(
-        std::fs::read_to_string(dir.join("openomsi-launcher")).unwrap(),
+        std::fs::read_to_string(dir.join("rotasim-launcher")).unwrap(),
         "new cli"
     );
     assert_eq!(
@@ -481,7 +481,7 @@ fn an_archive_replaces_the_program_and_nothing_else() {
         "mod"
     );
     assert_eq!(
-        std::fs::read_to_string(dir.join("openomsi.old-update")).unwrap(),
+        std::fs::read_to_string(dir.join("rotasim.old-update")).unwrap(),
         "old game"
     );
     assert!(!dir.join(STAGING).exists());
@@ -489,7 +489,7 @@ fn an_archive_replaces_the_program_and_nothing_else() {
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(
-            std::fs::metadata(dir.join("openomsi"))
+            std::fs::metadata(dir.join("rotasim"))
                 .unwrap()
                 .permissions()
                 .mode()
@@ -508,7 +508,7 @@ fn an_archive_replaces_the_program_and_nothing_else() {
     }
     assert!(install_archive_with(&bad, &place, false).is_err());
     assert_eq!(
-        std::fs::read_to_string(dir.join("openomsi")).unwrap(),
+        std::fs::read_to_string(dir.join("rotasim")).unwrap(),
         "new game"
     );
     let _ = std::fs::remove_dir_all(&root);
@@ -519,16 +519,16 @@ fn an_app_bundle_update_leaves_the_applications_folder_alone() {
     let root = std::env::temp_dir().join(format!("omsi_update_app_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let dir = root.join("Applications");
-    let bundle = dir.join("openOMSI.app");
+    let bundle = dir.join("RotaSim.app");
     std::fs::create_dir_all(bundle.join("Contents/MacOS")).unwrap();
-    std::fs::write(bundle.join("Contents/MacOS/openomsi"), "old game").unwrap();
+    std::fs::write(bundle.join("Contents/MacOS/rotasim"), "old game").unwrap();
     std::fs::write(dir.join("Other.txt"), "theirs").unwrap();
     let zip_path = root.join("new.zip");
     {
         let mut z = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
         let o = zip::write::SimpleFileOptions::default().unix_permissions(0o755);
         for (n, body) in [
-            ("openOMSI.app/Contents/MacOS/openomsi", "new game"),
+            ("RotaSim.app/Contents/MacOS/rotasim", "new game"),
             ("README.md", "readme"),
             ("LICENSE", "license"),
         ] {
@@ -540,11 +540,11 @@ fn an_app_bundle_update_leaves_the_applications_folder_alone() {
     let place = Place {
         dir: dir.clone(),
         bundle: Some(bundle.clone()),
-        exe: bundle.join("Contents/MacOS/openomsi"),
+        exe: bundle.join("Contents/MacOS/rotasim"),
     };
     install_archive_with(&zip_path, &place, false).unwrap();
     assert_eq!(
-        std::fs::read_to_string(bundle.join("Contents/MacOS/openomsi")).unwrap(),
+        std::fs::read_to_string(bundle.join("Contents/MacOS/rotasim")).unwrap(),
         "new game"
     );
     assert!(!dir.join("README.md").exists());

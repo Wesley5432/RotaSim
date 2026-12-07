@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 /// The avatars' archive (a pre-release of the project's own), its SHA-256 and size.
 const PACK_URL: &str =
-    "https://github.com/openOMSI-org/openOMSI/releases/download/avatars-2/openOMSI-avatars-2.zip";
+    "https://github.com/openOMSI-org/openOMSI/releases/download/avatars-2/RotaSim-avatars-2.zip";
 const PACK_SHA256: &str = "fb6d40d34f51f1860b6b57934341f9bd032c987ceef8b4caf2aae63b8f21823d";
 const PACK_BYTES: u64 = 326_209_348;
 

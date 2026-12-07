@@ -52,7 +52,7 @@ impl Message {
                 &[("version", version)],
             ),
             Message::GiveUp { version, log } => trf(
-                "RotaSim {version} does not start on this computer, and it could not heal itself.\n\nDownload the latest version: {url}\n\nThe start's log: {log}\nTo report it, attach a support package: openomsi --export-diagnostics support.json",
+                "RotaSim {version} does not start on this computer, and it could not heal itself.\n\nDownload the latest version: {url}\n\nThe start's log: {log}\nTo report it, attach a support package: rotasim --export-diagnostics support.json",
                 &[("version", version), ("url", &DOWNLOADS), ("log", log)],
             ),
         }

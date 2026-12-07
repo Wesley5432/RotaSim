@@ -210,7 +210,7 @@ impl std::fmt::Display for LogonError {
 
 impl std::error::Error for LogonError {}
 
-/// Where the sign-in is kept by default: `~/.openomsi/steam.json`.
+/// Where the sign-in is kept by default: `~/.rotasim/steam.json`.
 pub fn default_account_path() -> PathBuf {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))

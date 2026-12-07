@@ -36,7 +36,7 @@ After the player acknowledges NVIDIA's terms and requests installation in the la
 - NVIDIA retains the rights in its SDK and binaries; openOMSI does not grant downstream rights beyond NVIDIA's license.
 - Using these DLLs does **not** imply NVIDIA sponsorship, endorsement or an assignment of distributor liability to NVIDIA.
 
-**Integration code.** No part of the **openOMSI-authored integration code** is removed from AGPLv3 by this notice. Third-party code originating from NVIDIA's MIT headers retains its own attribution and license as applicable. The vendor runtime and the project source have different licensors; neither license is applied to the other's software by this notice.
+**Integration code.** No part of the **RotaSim-authored integration code** is removed from AGPLv3 by this notice. Third-party code originating from NVIDIA's MIT headers retains its own attribution and license as applicable. The vendor runtime and the project source have different licensors; neither license is applied to the other's software by this notice.
 
 ## Important legal limitation
 

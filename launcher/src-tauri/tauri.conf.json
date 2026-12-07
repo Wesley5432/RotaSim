@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "openOMSI Launcher",
+  "productName": "RotaSim Launcher",
   "version": "0.2.33",
-  "identifier": "io.github.turbo-devv.openomsi.launcher",
+  "identifier": "io.github.wesley5432.rotasim.launcher",
   "build": {
     "frontendDist": "../ui"
   },

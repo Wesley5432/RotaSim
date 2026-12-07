@@ -1,5 +1,5 @@
 //! User-visible cache budgets. These apply to the *cache* and the joining player's
-//! *sealed LAN store*, not the full ~/.openomsi folder (settings, saves and mods live there).
+//! *sealed LAN store*, not the full ~/.rotasim folder (settings, saves and mods live there).
 //! Cleanup is suspended while any game holds a cache lease, including CLI runs.
 
 use omsi_cfg::cache_budget::{self, Kind};

@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
 $here = $PSScriptRoot
-$exe = Join-Path $here 'openomsi.exe'
+$exe = Join-Path $here 'rotasim.exe'
 if (-not (Test-Path -LiteralPath $exe)) { $exe = Join-Path $here 'openomsi' }
 $conf = Join-Path $here 'run-server.conf'
 $cfg = Join-Path $here 'server.cfg'
@@ -39,7 +39,7 @@ function Quit([int]$code, [string]$en, [string]$ptText) {
 }
 
 if (-not (Test-Path -LiteralPath $exe)) {
-    Quit 1 "openomsi.exe is not beside this script ($here)" "o openomsi.exe não está ao lado deste script ($here)"
+    Quit 1 "rotasim.exe is not beside this script ($here)" "o rotasim.exe não está ao lado deste script ($here)"
 }
 
 # run-server.conf: root=<OMSI 2 folder>, last=<last map>, preset.<name>=<map>
@@ -47,10 +47,10 @@ if (-not (Test-Path -LiteralPath $exe)) {
 function Read-Lines([string]$path) {
     if (Test-Path -LiteralPath $path) { [IO.File]::ReadAllLines($path, $utf8) }
 }
-# openomsi.exe that Windows did not start (an antivirus, Smart App Control, a download still
+# rotasim.exe that Windows did not start (an antivirus, Smart App Control, a download still
 # blocked): the reason and the way out - no other folder or map would do
 function Not-Started([string]$why) {
-    Quit 1 "openomsi.exe could not be started: $why`nWindows or an antivirus may block a program just downloaded: right-click the .zip, Properties, tick Unblock and extract it again; or allow openomsi.exe in Windows Security (Protection history) or your antivirus." "O openomsi.exe não pôde ser iniciado: $why`nO Windows ou um antivírus podem bloquear um programa recém-baixado: clique com o botão direito no .zip, Propriedades, marque Desbloquear e extraia de novo; ou permita o openomsi.exe na Segurança do Windows (Histórico de proteção) ou no seu antivírus."
+    Quit 1 "rotasim.exe could not be started: $why`nWindows or an antivirus may block a program just downloaded: right-click the .zip, Properties, tick Unblock and extract it again; or allow rotasim.exe in Windows Security (Protection history) or your antivirus." "O rotasim.exe não pôde ser iniciado: $why`nO Windows ou um antivírus podem bloquear um programa recém-baixado: clique com o botão direito no .zip, Propriedades, marque Desbloquear e extraia de novo; ou permita o rotasim.exe na Segurança do Windows (Histórico de proteção) ou no seu antivírus."
 }
 
 # one argument as Windows programs read their command line (spaces, quotes, a backslash
@@ -62,7 +62,7 @@ function Quote-Arg([string]$a) {
     return '"' + $a + '"'
 }
 
-# openomsi.exe is a windowed program: run with &, PowerShell neither waits for it nor keeps
+# rotasim.exe is a windowed program: run with &, PowerShell neither waits for it nor keeps
 # its exit code (the map list came after the prompt, $LASTEXITCODE unset). Started here, its
 # output comes through pipes, and it is waited for.
 function Start-Openomsi([string[]]$argv) {

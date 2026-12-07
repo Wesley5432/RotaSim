@@ -104,9 +104,9 @@ fn find_game(configured: &str) -> Option<PathBuf> {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             cands.push(dir.join(if cfg!(windows) {
-                "openomsi.exe"
+                "rotasim.exe"
             } else {
-                "openomsi"
+                "rotasim"
             }));
         }
     }
@@ -117,7 +117,7 @@ fn find_game(configured: &str) -> Option<PathBuf> {
             .file_stem()
             .map(|s| s.to_string_lossy().to_ascii_lowercase())
             .unwrap_or_default();
-        if stem == "openomsi" {
+        if stem == "rotasim" {
             cands.push(c);
         }
     }
@@ -126,19 +126,19 @@ fn find_game(configured: &str) -> Option<PathBuf> {
     }
     if let Ok(exe) = std::env::current_exe() {
         for a in exe.ancestors().skip(1).take(7) {
-            cands.push(a.join("openomsi"));
-            cands.push(a.join("openomsi.exe"));
-            cands.push(a.join("target").join("release").join("openomsi"));
-            cands.push(a.join("target").join("release").join("openomsi.exe"));
-            cands.push(a.join("Resources").join("openomsi"));
+            cands.push(a.join("rotasim"));
+            cands.push(a.join("rotasim.exe"));
+            cands.push(a.join("target").join("release").join("rotasim"));
+            cands.push(a.join("target").join("release").join("rotasim.exe"));
+            cands.push(a.join("Resources").join("rotasim"));
         }
     }
     if let Ok(cwd) = std::env::current_dir() {
         for a in cwd.ancestors().take(4) {
-            cands.push(a.join("target").join("release").join("openomsi"));
+            cands.push(a.join("target").join("release").join("rotasim"));
         }
     }
-    cands.push(data_dir().join("openomsi"));
+    cands.push(data_dir().join("rotasim"));
     cands.into_iter().find(|p| p.is_file())
 }
 
@@ -1657,7 +1657,7 @@ fn shared_depot_names() -> Vec<String> {
     names
 }
 
-/// One line into ~/.openomsi/launcher.log.
+/// One line into ~/.rotasim/launcher.log.
 fn log_line(line: &str) {
     use std::io::Write;
     let p = data_dir().join("launcher.log");
@@ -3026,7 +3026,7 @@ pub fn delete_profile(name: &str) -> Result<()> {
 mod profile_cleanup_tests;
 
 // ---------------------------------------------------------------------------------------
-// key bindings: the newer of ~/.openomsi/Inputs/keyboard.cfg and the content folder's once
+// key bindings: the newer of ~/.rotasim/Inputs/keyboard.cfg and the content folder's once
 // the page has saved one (the game reads that first), else the original installation's,
 // which is never written
 
@@ -3095,7 +3095,7 @@ pub fn save_keybindings(v: &Value) -> Result<()> {
 }
 
 // ---------------------------------------------------------------------------------------
-// settings (the game's ~/.openomsi/settings.cfg)
+// settings (the game's ~/.rotasim/settings.cfg)
 
 pub fn get_settings() -> Result<Value> {
     let text = std::fs::read_to_string(data_dir().join("settings.cfg")).ok();
@@ -5716,7 +5716,7 @@ pub fn check_join(text: &str) -> Value {
 // ---------------------------------------------------------------------------------------
 // small services for the window
 
-/// How the desktop launcher (`openomsi-launcher-app`) ends when it cannot show its window,
+/// How the desktop launcher (`rotasim-launcher-app`) ends when it cannot show its window,
 /// read by the game's start guard (omsi-guard's `launcher_link`), which then tells the player
 /// what to do and offers the game's own menu instead. A panic still ends it with Rust's 101.
 pub mod launcher_exit {
@@ -5729,12 +5729,12 @@ pub mod launcher_exit {
     pub const FAILED_ENV: &str = "OPENOMSI_LAUNCHER_FAILED";
 }
 
-/// The launcher's log: ~/.openomsi/launcher.log (on Windows in the openOMSI data folder).
+/// The launcher's log: ~/.rotasim/launcher.log (on Windows in the openOMSI data folder).
 pub fn launcher_log_path() -> std::path::PathBuf {
     data_dir().join("launcher.log")
 }
 
-/// A line into ~/.openomsi/launcher.log. The log is kept below 1 MB: past that the old part
+/// A line into ~/.rotasim/launcher.log. The log is kept below 1 MB: past that the old part
 /// becomes launcher.log.old, so the lines of the last starts are always there to attach.
 pub fn log_to_file(line: &str) {
     use std::io::Write;

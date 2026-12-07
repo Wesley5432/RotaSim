@@ -271,7 +271,7 @@ mod tests {
     fn a_file_or_a_quoted_path_means_its_folder() {
         let dir = std::env::temp_dir().join("openomsi-root-guess");
         let _ = std::fs::create_dir_all(dir.join("maps"));
-        let exe = dir.join("openomsi.exe");
+        let exe = dir.join("rotasim.exe");
         std::fs::write(&exe, b"").unwrap();
         assert_eq!(root_guesses(&exe)[0], dir);
         let quoted = PathBuf::from(format!("\"{}\" ", dir.display()));

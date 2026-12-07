@@ -3,7 +3,7 @@
 //!
 //! **The identifier.** 128 bits: SHA-256 over a fixed text and the machine's own id (the
 //! platform's machine GUID / `machine-id` / `IOPlatformUUID`; on a system with none, a random
-//! number kept in `~/.openomsi/hardware-id`), cut to 16 bytes. That one never leaves the
+//! number kept in `~/.rotasim/hardware-id`), cut to 16 bytes. That one never leaves the
 //! machine: a host sends its realm (`REALM`, a random key kept in the owner's list), and the
 //! game sends `omsi_net::host_hardware_id` of the two. A host's sessions all get the same
 //! identifier, so a banned machine is known again; two owners get different ones, so they
@@ -20,7 +20,7 @@
 //! reason, who banned, when, optionally until when, and a scope:
 //! * `session` - this session's list, beside `server.cfg` (`bans.json`) for a dedicated
 //!   server; for a game hosting by code it lasts as long as that game runs;
-//! * `owner` ("all my sessions") - the owner's list, `~/.openomsi/bans-owner.json`, which every
+//! * `owner` ("all my sessions") - the owner's list, `~/.rotasim/bans-owner.json`, which every
 //!   session hosted from this user account on this machine reads, dedicated servers and
 //!   hosting games alike; `owner_bans = <file>` in `server.cfg` points several servers (on
 //!   other machines too, by a synced file) at one list.
@@ -259,7 +259,7 @@ impl BanStore {
         s
     }
 
-    /// The owner's list of this account (`~/.openomsi/bans-owner.json`).
+    /// The owner's list of this account (`~/.rotasim/bans-owner.json`).
     pub fn default_owner_path() -> Option<PathBuf> {
         Some(crate::data_dir()?.join("bans-owner.json"))
     }

@@ -1,7 +1,7 @@
 //! The developer tools: a panel over the game for those who build vehicles (Ctrl+Shift+D).
 //!
 //! * **Variables**: the bus's script variables and string variables - looked up by name,
-//!   watched (the list kept per bus in `~/.openomsi/devtools/`), set, or held at a value
+//!   watched (the list kept per bus in `~/.rotasim/devtools/`), set, or held at a value
 //!   every frame against what the scripts write.
 //! * **Overlays** on the picture: the paths and their points, the seats and standing
 //!   places, the boxes, the axles and wheels, the interior lights with their variables,
@@ -78,7 +78,7 @@ pub(crate) struct DevTools {
     pub scripts_changed: bool,
 }
 
-/// Where the watch lists are kept: `~/.openomsi/devtools/<bus file>.watch`.
+/// Where the watch lists are kept: `~/.rotasim/devtools/<bus file>.watch`.
 fn watch_file(bus: &std::path::Path) -> Option<PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
     let name = bus.file_name()?.to_string_lossy().to_string();

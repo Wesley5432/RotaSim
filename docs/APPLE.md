@@ -40,10 +40,10 @@ The folder to copy is the one that holds `Omsi.exe`, `maps` and `Vehicles`. On S
 
 | What | iPhone / iPad | Mac |
 |---|---|---|
-| OMSI 2, mods, screenshots | The app's Documents ("openOMSI" in Files) | The content folder beside the app, or `~/.openomsi/content` |
-| Settings, profiles, sessions | `Library/Application Support/openOMSI` inside the app | `~/.openomsi` |
-| `game.log` | `Library/Application Support/openOMSI` | `~/.openomsi` |
-| `crash.log` | The app's Documents | `~/.openomsi` |
+| OMSI 2, mods, screenshots | The app's Documents ("openOMSI" in Files) | The content folder beside the app, or `~/.rotasim/content` |
+| Settings, profiles, sessions | `Library/Application Support/openOMSI` inside the app | `~/.rotasim` |
+| `game.log` | `Library/Application Support/openOMSI` | `~/.rotasim` |
+| `crash.log` | The app's Documents | `~/.rotasim` |
 | Testing switches | `env.txt` in the content folder, one `OMSI_*=value` per line | Environment variables |
 
 See [Environment variables](DEBUG_FLAGS.md) for the `OMSI_*` switches.
@@ -90,7 +90,7 @@ On Apple silicon Macs, the Graphics settings offer Apple MetalFX upscaling and M
   - `main.swift` calls `openomsi_ios_main`, which runs winit's event loop (UIKit's `UIApplicationMain`).
   - The app keeps UIKit's scene life cycle. Its scene delegate (`apple/iOS/SceneDelegate.swift`) shows the launcher in the scene's window.
   - For a drive, the game's window is put on the same scene in front of it (`apple.rs` ↔ `apple/iOS/GameHost.swift`). When the session ends, that window goes and the launcher is back.
-- **Mac:** the app is the launcher (`apple/macOS/OpenOMSIApp.swift`). The game program `openomsi` lies beside it in `Contents/MacOS` and runs every drive as its own process. The app's own program is `openOMSI-Mac`, because a Mac's disk does not tell `openOMSI` from `openomsi`.
+- **Mac:** the app is the launcher (`apple/macOS/OpenOMSIApp.swift`). The game program `openomsi` lies beside it in `Contents/MacOS` and runs every drive as its own process. The app's own program is `RotaSim-Mac`, because a Mac's disk does not tell `openOMSI` from `openomsi`.
 - **The launcher** (`apple/Shared`) is SwiftUI in the look and structure of the desktop launcher (`launcher/ui`):
   - neutral graphite surfaces without outlines, one amber accent;
   - Inter for all text (`apple/Resources/Fonts`, with its licence);
@@ -108,7 +108,7 @@ Needs Xcode 26 (with the iOS platform), Rust and XcodeGen (`brew install xcodege
 
 ```bash
 scripts/build-apple.sh sim                 # iOS Simulator: build, install, start
-scripts/build-apple.sh mac                 # dist/apple/openOMSI.app
+scripts/build-apple.sh mac                 # dist/apple/RotaSim.app
 scripts/build-apple.sh project             # apple/openOMSI.xcodeproj to work in Xcode
 OPENOMSI_TEAM_ID=XXXXXXXXXX scripts/build-apple.sh ipa        # App Store .ipa
 OPENOMSI_TEAM_ID=XXXXXXXXXX scripts/build-apple.sh mac-store  # Mac App Store
@@ -119,7 +119,7 @@ The Xcode project builds the Rust library itself before the Swift sources, throu
 
 ### Releasing (one-time setup)
 
-1. **Apple Developer:** create the App ID `io.github.turbo-devv.openomsi` (one for iPhone, iPad and Mac). Give it the capabilities *Increased Memory Limit* and *Extended Virtual Addressing*. For LAN sessions found by broadcast, also *Multicast Networking* (Apple grants it on request).
+1. **Apple Developer:** create the App ID `io.github.wesley5432.rotasim` (one for iPhone, iPad and Mac). Give it the capabilities *Increased Memory Limit* and *Extended Virtual Addressing*. For LAN sessions found by broadcast, also *Multicast Networking* (Apple grants it on request).
 2. **App Store Connect:** create the app record (iOS and macOS), and an API key for the CI (**Users and Access → Integrations**, role App Manager).
 3. **GitHub:** add the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`.
 4. Run the *Apple* workflow (`.github/workflows/apple.yml`, started by hand). It builds the .ipa, the notarised Mac app and the Mac App Store package, and uploads them with `upload`.

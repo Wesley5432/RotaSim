@@ -69,7 +69,7 @@ pub(crate) fn optional_pipeline<T>(
     }
 }
 /// The file that remembers, per graphics adapter, the reduced renderer that worked there
-/// (`~/.openomsi/gpu-fallback.cfg`, lines `adapter|msaa|basic@<version>`: the game's version
+/// (`~/.rotasim/gpu-fallback.cfg`, lines `adapter|msaa|basic@<version>`: the game's version
 /// that found the full set failing, see `build_with_fallbacks`; older lines have no version).
 pub(crate) fn fallback_path() -> Option<std::path::PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;

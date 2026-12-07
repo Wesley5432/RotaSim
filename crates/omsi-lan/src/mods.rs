@@ -7,14 +7,14 @@
 //! their number in it: no path a client names is ever opened. A joining game asks for the
 //! list before its world is loaded, fetches what it does not have in the same version
 //! (compared by SHA-256), checks every file against the list's size and hash, and mounts
-//! them for this session at `~/.openomsi/lan-mods/<pid>`, which becomes the first content
+//! them for this session at `~/.rotasim/lan-mods/<pid>`, which becomes the first content
 //! root. The mount goes when the session ends (and a folder an older version left there
 //! goes at the next start).
 //!
 //! Not to be copied: the connection is encrypted (`channel`: a key agreement of its own,
 //! bound to the session, then authenticated frames - an older game is told to update), and
 //! nothing the host sends is ever written to the disk in plain form. The files are kept
-//! sealed in the store (`store`, `~/.openomsi/lan-store`, so the next join need not fetch
+//! sealed in the store (`store`, `~/.rotasim/lan-store`, so the next join need not fetch
 //! them again), named by a keyed hash, and the session's mount is a sealed store of
 //! `omsi_cfg::vfs`: the engine reads them decrypted into memory under their own names,
 //! while a copy of the game's folders gives nothing but noise. Nothing the engine derives
@@ -852,7 +852,7 @@ fn handle(
 // -------------------------------------------------------------------------------------
 // the joining player
 
-/// The session folder of this game (`~/.openomsi/lan-mods/<pid>`).
+/// The session folder of this game (`~/.rotasim/lan-mods/<pid>`).
 fn sandbox_base() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
     Some(PathBuf::from(home).join(".rotasim").join("lan-mods"))
@@ -1182,7 +1182,7 @@ fn open_waiting(host: SocketAddr, session: u64, wait: Duration) -> Result<Connec
     ))
 }
 
-/// The downloads kept between sessions, sealed (`~/.openomsi/lan-store`, see `store`): a
+/// The downloads kept between sessions, sealed (`~/.rotasim/lan-store`, see `store`): a
 /// map fetched once is not fetched again at the next join.
 fn store_dir() -> Option<PathBuf> {
     sandbox_base().map(|b| b.with_file_name("lan-store"))

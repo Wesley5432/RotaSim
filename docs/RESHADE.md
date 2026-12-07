@@ -6,7 +6,7 @@ with its own licence. RotaSim does not ship it.
 ## Installing
 
 1. Download ReShade from reshade.me and run its installer.
-2. Point it at `openomsi.exe` in RotaSim's folder.
+2. Point it at `rotasim.exe` in RotaSim's folder.
    - The installer puts its files next to the game, including `ReShade.ini` and a graphics library.
 3. Choose the graphics API that RotaSim draws with (Settings → Graphics API):
 
@@ -54,4 +54,4 @@ Some of this depends on the Graphics API setting, and some of it is written into
 - **Old PCs.** On an old PC or integrated graphics, every ReShade effect costs frames. Low and
   Medium with one or two light effects (LUT, sharpening) is a good compromise.
 - **Removing ReShade.** Run ReShade's installer again and choose Uninstall, or delete its files
-  next to `openomsi.exe`.
+  next to `rotasim.exe`.

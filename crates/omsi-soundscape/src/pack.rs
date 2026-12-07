@@ -173,7 +173,7 @@ impl Pack {
 /// The recordings' archive (a pre-release of the project's own, see `tools/ambience`), its
 /// SHA-256 and size.
 const PACK_URL: &str =
-    "https://github.com/openOMSI-org/openOMSI/releases/download/ambience-1/openOMSI-ambience-1.zip";
+    "https://github.com/openOMSI-org/openOMSI/releases/download/ambience-1/RotaSim-ambience-1.zip";
 const PACK_SHA256: &str = "f0f90ed4108dcd28c492cc2d0ff4fd01c776cb12886556187280eb3d714cacc3";
 const PACK_BYTES: u64 = 297_379_915;
 

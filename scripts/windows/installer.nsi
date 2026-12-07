@@ -38,7 +38,7 @@ BrandingText "RotaSim ${VERSION}"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "assets\icons\app\installer-sidebar.bmp"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "assets\icons\app\installer-sidebar.bmp"
 !define MUI_ABORTWARNING
-!define MUI_FINISHPAGE_RUN "$INSTDIR\openomsi.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\rotasim.exe"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
@@ -95,7 +95,7 @@ Section "!RotaSim" SecGame
     ${EndIf}
   ${EndIf}
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "RotaSim"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\openomsi.exe"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\rotasim.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "RotaSim"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "URLInfoAbout" "https://github.com/Wesley5432/RotaSim"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
@@ -105,11 +105,11 @@ Section "!RotaSim" SecGame
 SectionEnd
 
 Section "$(SEC_STARTMENU)" SecStartMenu
-  CreateShortcut "$SMPROGRAMS\RotaSim.lnk" "$INSTDIR\openomsi.exe"
+  CreateShortcut "$SMPROGRAMS\RotaSim.lnk" "$INSTDIR\rotasim.exe"
 SectionEnd
 
 Section "$(SEC_DESKTOP)" SecDesktop
-  CreateShortcut "$DESKTOP\RotaSim.lnk" "$INSTDIR\openomsi.exe"
+  CreateShortcut "$DESKTOP\RotaSim.lnk" "$INSTDIR\rotasim.exe"
 SectionEnd
 
 ; The launcher draws its window with Microsoft Edge WebView2 (part of Windows 11 and of an
@@ -234,7 +234,7 @@ FunctionEnd
 Section "Uninstall"
   !include "${UNINSTALL_LIST}"
   ClearErrors
-  FileOpen $0 "$INSTDIR\.openomsi-files" r
+  FileOpen $0 "$INSTDIR\.rotasim-files" r
   IfErrors manifest_done
   manifest_next:
     ClearErrors
@@ -273,9 +273,9 @@ Section "Uninstall"
   Delete "$INSTDIR\NVIDIA-Streamline-NOTICE.txt"
   Delete "$INSTDIR\*.old-update"
   Delete "$INSTDIR\*.bad-update"
-  Delete "$INSTDIR\.openomsi-files"
-  Delete "$INSTDIR\.openomsi-previous"
-  RMDir /r "$INSTDIR\.openomsi-update"
+  Delete "$INSTDIR\.rotasim-files"
+  Delete "$INSTDIR\.rotasim-previous"
+  RMDir /r "$INSTDIR\.rotasim-update"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\RotaSim.lnk"

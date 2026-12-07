@@ -7823,8 +7823,8 @@ _version: 2
   en: "The project lists RotaSim {from} as broken: {why}.\n\nIt was replaced by {to} and starts again now."
 "RotaSim {version} could not start on this computer, and there is no newer or earlier version for it yet.\n\nIt tries once more in safe mode (simple graphics, no plugins).":
   en: "RotaSim {version} could not start on this computer, and there is no newer or earlier version for it yet.\n\nIt tries once more in safe mode (simple graphics, no plugins)."
-"RotaSim {version} does not start on this computer, and it could not heal itself.\n\nDownload the latest version: {url}\n\nThe start's log: {log}\nTo report it, attach a support package: openomsi --export-diagnostics support.json":
-  en: "RotaSim {version} does not start on this computer, and it could not heal itself.\n\nDownload the latest version: {url}\n\nThe start's log: {log}\nTo report it, attach a support package: openomsi --export-diagnostics support.json"
+"RotaSim {version} does not start on this computer, and it could not heal itself.\n\nDownload the latest version: {url}\n\nThe start's log: {log}\nTo report it, attach a support package: rotasim --export-diagnostics support.json":
+  en: "RotaSim {version} does not start on this computer, and it could not heal itself.\n\nDownload the latest version: {url}\n\nThe start's log: {log}\nTo report it, attach a support package: rotasim --export-diagnostics support.json"
 "Open the download page":
   en: "Open the download page"
 "OK":
@@ -7967,8 +7967,8 @@ _version: 2
   en: "the folder {} cannot be written. Put RotaSim in a folder of yours (or start it once as administrator) and update again"
 "the folder {} cannot be written. Put RotaSim in a folder of yours and update again":
   en: "the folder {} cannot be written. Put RotaSim in a folder of yours and update again"
-"macOS runs RotaSim from a temporary read-only copy. Move openOMSI.app into your Applications folder (or any folder), start it from there and update again":
-  en: "macOS runs RotaSim from a temporary read-only copy. Move openOMSI.app into your Applications folder (or any folder), start it from there and update again"
+"macOS runs RotaSim from a temporary read-only copy. Move RotaSim.app into your Applications folder (or any folder), start it from there and update again":
+  en: "macOS runs RotaSim from a temporary read-only copy. Move RotaSim.app into your Applications folder (or any folder), start it from there and update again"
 "Pole {} is on the wire":
   en: "Pole {} is on the wire"
 "Pole {} is down on its hook":

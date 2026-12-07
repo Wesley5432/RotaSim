@@ -130,7 +130,7 @@ pub(crate) fn fatal_dialog(title: &str, text: &str) {
 /// openOMSI's own content folder: the folder of the game binary, laid out like an OMSI 2
 /// installation (Vehicles, maps, Sceneryobjects ...). Mods live here; it is searched before
 /// the original installation.
-/// The `Inputs/keyboard.cfg` the game follows: the newer of `~/.openomsi/Inputs`' and the
+/// The `Inputs/keyboard.cfg` the game follows: the newer of `~/.rotasim/Inputs`' and the
 /// content folder's once the launcher has saved key bindings, else the original installation's
 /// (never written) - or, where that has none, its `keyboard_reset.cfg`, the standard keys OMSI
 /// falls back to as well.
@@ -167,7 +167,7 @@ fn own_bindings_in(file: &Path, modifier: i32) -> std::collections::HashSet<i32>
 
 pub(crate) use omsi_cfg::content_dir;
 
-/// Where a save goes when the content folder takes none (`~/.openomsi/content`): a game
+/// Where a save goes when the content folder takes none (`~/.rotasim/content`): a game
 /// unpacked into Program Files, or a folder Windows' controlled folder access guards, said
 /// "Could not save: access is denied (os error 5)" (#1673). The launcher lists the saves
 /// there as well.
@@ -932,7 +932,7 @@ pub(crate) fn restart_with_allocator_settings() {
 
 /// A Windows GUI program has no console; when it was started from one (cmd, PowerShell)
 /// the log and --help still belong there, unless its output was sent to a file or a pipe
-/// (`openomsi.exe ... > game.log 2>&1`): attached, the log went to the console instead and
+/// (`rotasim.exe ... > game.log 2>&1`): attached, the log went to the console instead and
 /// the file stayed empty.
 #[cfg(windows)]
 pub(crate) fn attach_parent_console() {

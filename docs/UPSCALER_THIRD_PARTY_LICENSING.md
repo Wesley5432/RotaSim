@@ -66,7 +66,7 @@ These provisions do not automatically prohibit every open-source game. They do m
 
 ### Why separation alone does not settle it
 
-- Because openOMSI's optional DLSS integration dynamically loads this DLL, merely placing it beside `openomsi.exe` or calling it a separate file does not prove a GPL/AGPL-compatible aggregate.
+- Because openOMSI's optional DLSS integration dynamically loads this DLL, merely placing it beside `rotasim.exe` or calling it a separate file does not prove a GPL/AGPL-compatible aggregate.
 - The GNU GPL FAQ treats linking with GPL-incompatible libraries as needing an appropriate exception unless a defined exception applies.
 - A custom linking exception for AGPL code cannot be granted unilaterally for other authors' contributions.
 

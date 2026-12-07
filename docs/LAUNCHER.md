@@ -150,7 +150,7 @@ Projects made for openOMSI by others, with a link to each website. The list is r
 ## Controls
 
 The keys of `Inputs/keyboard.cfg` and the game controllers. Keys and controllers are kept in
-`~/.openomsi/Inputs` (on Windows `C:\Users\<you>\.openomsi\Inputs`), so an update or a new
+`~/.rotasim/Inputs` (on Windows `C:\Users\<you>\.openomsi\Inputs`), so an update or a new
 program folder keeps them. Keys saved beside the program are brought over there.
 
 ### Keyboard
@@ -205,7 +205,7 @@ without setting up (see [Driving](DRIVING.md#gamepad)).
 
 **Test the direction** checks the direction (take your hands off the wheel). A Logitech G923 is
 turned round by itself. **Reset tuning** puts the tuning back. Changes are saved in
-`~/.openomsi/Inputs/gamectrler.cfg`, the tuning in a section `[openOMSI.FFTuning]` that OMSI 2
+`~/.rotasim/Inputs/gamectrler.cfg`, the tuning in a section `[openOMSI.FFTuning]` that OMSI 2
 ignores. A running game takes them the next time you drive, or at once with **Reload saved
 controllers** in its controller menu. The same rows are in the game under **Controls → Game
 controllers**.
@@ -220,7 +220,7 @@ Where things are.
 | **Game program** | the `openomsi` program the duties start. Empty: the one beside the launcher |
 
 Press **Save**. The page also shows the content folder (mods), the settings and logs folder
-(`~/.openomsi`), with buttons to open them. The OMSI 2 folder may be given with quotes, as
+(`~/.rotasim`), with buttons to open them. The OMSI 2 folder may be given with quotes, as
 `Omsi.exe`, or as a folder inside it. Unpacked into the OMSI 2 folder itself, openOMSI keeps its
 own content in an `openOMSI` folder there and never writes to the game's.
 
@@ -248,11 +248,11 @@ They come from OMSI 2's `Tutorials` folder.
 The driver whose personnel file the game writes: hours, kilometres, punctuality, tickets,
 experience and level, and the recent runs. Create, choose or delete a driver here. The figures
 come from OMSI's `.odr` personnel files and the session summaries the game writes to
-`~/.openomsi/sessions`.
+`~/.rotasim/sessions`.
 
 ## Settings
 
-**Settings** holds every setting of `~/.openomsi/settings.cfg`. Every change is saved at once;
+**Settings** holds every setting of `~/.rotasim/settings.cfg`. Every change is saved at once;
 the game reads them when it starts (many also change at once in a running game, through its
 **Options**). Keys the page does not manage are kept as they are.
 
@@ -442,7 +442,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Flashlight follows the cursor (`flashlight_cursor`) | with the cursor free | off |
 
 **Reset the seat position** puts the seat and pitch back. The seat set in the game menu is kept
-per bus in `~/.openomsi/seats.cfg`; a bus never fitted uses the seat of these settings. The
+per bus in `~/.rotasim/seats.cfg`; a bus never fitted uses the seat of these settings. The
 automatic steering turn is suppressed while VR or head tracking controls the view.
 
 ### Outside views, head tracking, triple screen, VR
@@ -528,7 +528,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox) with living faces:
 they blink, look about, smile when they pay and move their lips. It is drawn on your computer
 only; where people go, sit and pay does not change, and in multiplayer the others see their own
-people. The avatars are downloaded once (about 310 MB, into `~/.openomsi/avatars`); until then
+people. The avatars are downloaded once (about 310 MB, into `~/.rotasim/avatars`); until then
 the people stay the content's own.
 
 ### Traffic

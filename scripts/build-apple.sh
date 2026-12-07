@@ -6,7 +6,7 @@
 #   scripts/build-apple.sh project                 the Xcode project (apple/openOMSI.xcodeproj)
 #   scripts/build-apple.sh rust ios|ios-sim|macos  the game library (and on a Mac the game program)
 #   scripts/build-apple.sh sim [device]            build for the iOS Simulator, install, start
-#   scripts/build-apple.sh mac                     dist/apple/openOMSI.app (signed when a team is set)
+#   scripts/build-apple.sh mac                     dist/apple/RotaSim.app (signed when a team is set)
 #   scripts/build-apple.sh ipa                     dist/apple/openOMSI.ipa (an App Store build)
 #   scripts/build-apple.sh mac-store               dist/apple/openOMSI.pkg (the Mac App Store)
 #   scripts/build-apple.sh shots <out> WxH [pages] the Swift launcher's pages as PNG files
@@ -56,21 +56,21 @@ rust() {
             MACOSX_DEPLOYMENT_TARGET=15.0 cargo rustc --locked $(cargo_flags) --manifest-path "$root/crates/omsi-app/Cargo.toml" --lib --crate-type staticlib --target "$t"
             MACOSX_DEPLOYMENT_TARGET=11.0 cargo build --locked $(cargo_flags) --manifest-path "$root/Cargo.toml" -p omsi-app -p omsi-launcher-core --target "$t"
             libs="$libs $target_dir/$t/$profile/libopenomsi_game.a"
-            games="$games $target_dir/$t/$profile/openomsi"
+            games="$games $target_dir/$t/$profile/rotasim"
         done
         out="$target_dir/universal-apple-darwin/$profile"
         mkdir -p "$out"
         # shellcheck disable=SC2086
         lipo -create $libs -output "$out/libopenomsi_game.a"
         # shellcheck disable=SC2086
-        lipo -create $games -output "$out/openomsi"
+        lipo -create $games -output "$out/rotasim"
         launchers=""
         for a in $archs; do
             case "$a" in arm64 | aarch64) t=aarch64-apple-darwin ;; *) t=x86_64-apple-darwin ;; esac
-            launchers="$launchers $target_dir/$t/$profile/openomsi-launcher"
+            launchers="$launchers $target_dir/$t/$profile/rotasim-launcher"
         done
         # shellcheck disable=SC2086
-        lipo -create $launchers -output "$out/openomsi-launcher"
+        lipo -create $launchers -output "$out/rotasim-launcher"
         ;;
     *)
         echo "rust: ios, ios-sim or macos" >&2
@@ -95,19 +95,19 @@ rust_for_xcode() {
 embed_game() {
     dir="$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH"
     src="$target_dir/universal-apple-darwin/$profile"
-    cp "$src/openomsi" "$dir/openomsi"
-    cp "$src/openomsi-launcher" "$dir/openomsi-launcher"
+    cp "$src/rotasim" "$dir/rotasim"
+    cp "$src/rotasim-launcher" "$dir/rotasim-launcher"
     cp "$root/assets/steam_redist/libsteam_api.dylib" "$dir/"
     identity="${EXPANDED_CODE_SIGN_IDENTITY:-}"
     if [ -n "$identity" ] && [ "$identity" != "-" ]; then
         ent="$apple/macOS/openOMSI.entitlements"
         [ "${OPENOMSI_STORE:-}" = 1 ] && ent="$apple/macOS/openomsi-game-AppStore.entitlements"
         codesign --force --options runtime --timestamp --sign "$identity" "$dir/libsteam_api.dylib"
-        for b in openomsi openomsi-launcher; do
+        for b in openomsi rotasim-launcher; do
             codesign --force --options runtime --timestamp --entitlements "$ent" --sign "$identity" "$dir/$b"
         done
     else
-        codesign --force --sign - "$dir/libsteam_api.dylib" "$dir/openomsi" "$dir/openomsi-launcher" 2>/dev/null || true
+        codesign --force --sign - "$dir/libsteam_api.dylib" "$dir/rotasim" "$dir/rotasim-launcher" 2>/dev/null || true
     fi
 }
 
@@ -126,12 +126,12 @@ sim() {
     device="${1:-iPhone 17 Pro}"
     rust ios-sim
     project
-    xcb -scheme openOMSI-iOS -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,name=$device" \
+    xcb -scheme RotaSim-iOS -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,name=$device" \
         -derivedDataPath "$dist/derived" OPENOMSI_SKIP_RUST=1 CODE_SIGNING_ALLOWED=NO build
-    app="$dist/derived/Build/Products/Release-iphonesimulator/openOMSI.app"
+    app="$dist/derived/Build/Products/Release-iphonesimulator/RotaSim.app"
     xcrun simctl boot "$device" 2>/dev/null || true
     xcrun simctl install "$device" "$app"
-    xcrun simctl launch "$device" io.github.turbo-devv.openomsi
+    xcrun simctl launch "$device" io.github.wesley5432.rotasim
 }
 
 mac() {
@@ -139,7 +139,7 @@ mac() {
     project
     mkdir -p "$dist"
     if [ -n "$team" ]; then
-        xcb -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS.xcarchive" OPENOMSI_SKIP_RUST=1 archive
+        xcb -scheme RotaSim-macOS -configuration Release -archivePath "$dist/RotaSim-macOS.xcarchive" OPENOMSI_SKIP_RUST=1 archive
         cat > "$dist/export-mac.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -149,19 +149,19 @@ mac() {
 <key>signingStyle</key><string>automatic</string>
 </dict></plist>
 EOF
-        xcb -exportArchive -archivePath "$dist/openOMSI-macOS.xcarchive" -exportPath "$dist" -exportOptionsPlist "$dist/export-mac.plist" $(asc_auth)
+        xcb -exportArchive -archivePath "$dist/RotaSim-macOS.xcarchive" -exportPath "$dist" -exportOptionsPlist "$dist/export-mac.plist" $(asc_auth)
         if [ -n "${OPENOMSI_ASC_KEY_ID:-}" ]; then
-            ditto -c -k --keepParent "$dist/openOMSI.app" "$dist/openOMSI-notarize.zip"
-            xcrun notarytool submit "$dist/openOMSI-notarize.zip" --key "$OPENOMSI_ASC_KEY" --key-id "$OPENOMSI_ASC_KEY_ID" --issuer "$OPENOMSI_ASC_ISSUER" --wait
-            xcrun stapler staple "$dist/openOMSI.app"
-            rm -f "$dist/openOMSI-notarize.zip"
+            ditto -c -k --keepParent "$dist/RotaSim.app" "$dist/RotaSim-notarize.zip"
+            xcrun notarytool submit "$dist/RotaSim-notarize.zip" --key "$OPENOMSI_ASC_KEY" --key-id "$OPENOMSI_ASC_KEY_ID" --issuer "$OPENOMSI_ASC_ISSUER" --wait
+            xcrun stapler staple "$dist/RotaSim.app"
+            rm -f "$dist/RotaSim-notarize.zip"
         fi
     else
-        xcb -scheme openOMSI-macOS -configuration Release -derivedDataPath "$dist/derived" OPENOMSI_SKIP_RUST=1 CODE_SIGN_IDENTITY=- build
-        rm -rf "$dist/openOMSI.app"
-        cp -R "$dist/derived/Build/Products/Release/openOMSI.app" "$dist/"
+        xcb -scheme RotaSim-macOS -configuration Release -derivedDataPath "$dist/derived" OPENOMSI_SKIP_RUST=1 CODE_SIGN_IDENTITY=- build
+        rm -rf "$dist/RotaSim.app"
+        cp -R "$dist/derived/Build/Products/Release/RotaSim.app" "$dist/"
     fi
-    printf '\nopenOMSI %s for Mac: %s\n' "$version" "$dist/openOMSI.app"
+    printf '\nopenOMSI %s for Mac: %s\n' "$version" "$dist/RotaSim.app"
 }
 
 # The App Store Connect API key, for xcodebuild's automatic signing on a machine that is
@@ -177,7 +177,7 @@ ipa() {
     rust ios
     project
     mkdir -p "$dist"
-    xcb -scheme openOMSI-iOS -configuration Release -destination "generic/platform=iOS" -archivePath "$dist/openOMSI-iOS.xcarchive" OPENOMSI_SKIP_RUST=1 $(asc_auth) archive
+    xcb -scheme RotaSim-iOS -configuration Release -destination "generic/platform=iOS" -archivePath "$dist/RotaSim-iOS.xcarchive" OPENOMSI_SKIP_RUST=1 $(asc_auth) archive
     cat > "$dist/export-ios.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -188,7 +188,7 @@ ipa() {
 <key>destination</key><string>export</string>
 </dict></plist>
 EOF
-    xcb -exportArchive -archivePath "$dist/openOMSI-iOS.xcarchive" -exportPath "$dist" -exportOptionsPlist "$dist/export-ios.plist" $(asc_auth)
+    xcb -exportArchive -archivePath "$dist/RotaSim-iOS.xcarchive" -exportPath "$dist" -exportOptionsPlist "$dist/export-ios.plist" $(asc_auth)
     printf '\nopenOMSI %s for iPhone and iPad: %s\n' "$version" "$dist/openOMSI.ipa"
 }
 
@@ -198,8 +198,8 @@ mac_store() {
     rust macos
     project
     mkdir -p "$dist"
-    xcb -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS-store.xcarchive" OPENOMSI_SKIP_RUST=1 OPENOMSI_STORE=1 \
-        CODE_SIGN_ENTITLEMENTS=macOS/openOMSI-AppStore.entitlements $(asc_auth) archive
+    xcb -scheme RotaSim-macOS -configuration Release -archivePath "$dist/RotaSim-macOS-store.xcarchive" OPENOMSI_SKIP_RUST=1 OPENOMSI_STORE=1 \
+        CODE_SIGN_ENTITLEMENTS=macOS/RotaSim-AppStore.entitlements $(asc_auth) archive
     cat > "$dist/export-mac-store.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -210,7 +210,7 @@ mac_store() {
 <key>destination</key><string>export</string>
 </dict></plist>
 EOF
-    xcb -exportArchive -archivePath "$dist/openOMSI-macOS-store.xcarchive" -exportPath "$dist/store" -exportOptionsPlist "$dist/export-mac-store.plist" $(asc_auth)
+    xcb -exportArchive -archivePath "$dist/RotaSim-macOS-store.xcarchive" -exportPath "$dist/store" -exportOptionsPlist "$dist/export-mac-store.plist" $(asc_auth)
 }
 
 shots() {

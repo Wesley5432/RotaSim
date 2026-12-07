@@ -1,4 +1,4 @@
-//! The joining player's store of the host's mods (`~/.openomsi/lan-store`), kept between
+//! The joining player's store of the host's mods (`~/.rotasim/lan-store`), kept between
 //! sessions so a map fetched once is not fetched again: every file only sealed (see
 //! `omsi_cfg::vfs::seal`), its blob named by a keyed hash of its SHA-256 - neither its name
 //! nor its hash can be read off the disk.

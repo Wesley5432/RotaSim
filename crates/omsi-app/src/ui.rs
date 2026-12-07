@@ -1412,7 +1412,7 @@ impl Loading {
     }
 }
 
-/// How long the last loads of each map took (`~/.openomsi/cache/load-times.json`: the map's
+/// How long the last loads of each map took (`~/.rotasim/cache/load-times.json`: the map's
 /// file → the last three loads in seconds), so that the loading bar can go along the time the
 /// next one will likely take.
 pub struct LoadTimes;

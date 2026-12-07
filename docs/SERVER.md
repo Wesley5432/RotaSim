@@ -62,7 +62,7 @@ start.cmd C:\path\to\OMSI2 [server.cfg]
 Both run:
 
 ```bash
-openomsi --root /path/to/OMSI2 --server /path/to/server.cfg
+rotasim --root /path/to/OMSI2 --server /path/to/server.cfg
 ```
 
 A missing `server.cfg` is written with its defaults and a comment for every key on the first start.
@@ -239,7 +239,7 @@ With `0`, players install the map themselves and are told which one is missing. 
 To put a map on the server with everything it uses, pack it into the server's content folder:
 
 ```bash
-openomsi --root "/path/to/OMSI2" --pack-map "<map name>" --pack-to content
+rotasim --root "/path/to/OMSI2" --pack-map "<map name>" --pack-to content
 ```
 
 On the same disk, files go in as hard links and take no extra space. `--pack-to map.zip` makes a zip for another machine.
@@ -281,7 +281,7 @@ Old keys `voice_server_uid`, `voice_channel` and `voice_channel_password` are ig
 |---|---|---|
 | `public_server` | `0` | `1`: list the server in the public server list ([Public server list](#public-server-list)). |
 | `public_list_url` | empty | The list service's `https://` address. Empty: openOMSI's own. Not in the written file. |
-| `owner_bans` | empty | The owner's ban list file, shared by all your sessions. Empty: `~/.openomsi/bans-owner.json`. |
+| `owner_bans` | empty | The owner's ban list file, shared by all your sessions. Empty: `~/.rotasim/bans-owner.json`. |
 | `require_hardware_id` | `0` | `1`: turn away players whose game sends no machine identifier. |
 
 ### Logs and privacy
@@ -310,7 +310,7 @@ A game that already has the same bus file for file uses its own copy. Otherwise 
 **Transfer.** Files go in pieces of 1 MiB, compressed when that helps, over four connections at once.
 An interrupted transfer resumes where it stopped. A file counts only when its SHA-256 matches its list and it passes the content checks. A bus is drawn only when all its files are there.
 
-**Storage on the server.** Every file is kept sealed once in `~/.openomsi/lan-store`, by its SHA-256. A file several buses share is kept once.
+**Storage on the server.** Every file is kept sealed once in `~/.rotasim/lan-store`, by its SHA-256. A file several buses share is kept once.
 Every bus is a list of files in `lan-store/vehicles/<fingerprint>.json`. Two versions of the same mod are two buses, both kept.
 
 - Uploads are taken without asking and have no size limit.
@@ -540,7 +540,7 @@ To lift a ban: **Player list...** → **Banned machines**, the web panel, or `un
 | Scope | File |
 |---|---|
 | This session | `bans.json` beside `server.cfg`. For a game hosting by code: only while it runs. |
-| All my sessions | The owner's list, `~/.openomsi/bans-owner.json` of the account the server runs as. Every game and server started from that account reads it, running ones within a second. |
+| All my sessions | The owner's list, `~/.rotasim/bans-owner.json` of the account the server runs as. Every game and server started from that account reads it, running ones within a second. |
 
 To share one list between servers or machines, point `owner_bans` at a file in a synced folder.
 The files are JSON, written to a temporary file and moved into place. A file that cannot be read gives no bans (the log says so, and a `.bak` copy is kept). It is never silently emptied.
@@ -548,7 +548,7 @@ The files are JSON, written to a temporary file and moved into place. A file tha
 ### How the identifier works
 
 When a game joins, the host answers its first hello with a *realm*, a random key kept in the owner's list.
-The game sends SHA-256 over the machine's own ID and that realm, cut to 128 bits. The machine ID is Windows `MachineGuid`, Linux `/etc/machine-id` or macOS `IOPlatformUUID`; on a system with none, a random number kept in `~/.openomsi/hardware-id`.
+The game sends SHA-256 over the machine's own ID and that realm, cut to 128 bits. The machine ID is Windows `MachineGuid`, Linux `/etc/machine-id` or macOS `IOPlatformUUID`; on a system with none, a random number kept in `~/.rotasim/hardware-id`.
 
 - The machine ID never leaves the machine and cannot be recovered from the hash. No disk or board serial is read.
 - Every session of one owner list gets the same identifier from a machine. Another owner gets a different one, so owners cannot compare who joined them unless they share a list on purpose.
@@ -671,7 +671,7 @@ sudo systemctl enable --now openomsi-server
 journalctl -u openomsi-server -f
 ```
 
-The players' buses and the owner's ban list live in the service user's `~/.openomsi`.
+The players' buses and the owner's ban list live in the service user's `~/.rotasim`.
 
 ### Windows
 
@@ -710,7 +710,7 @@ Tell your players what is kept, for example in the `motd`. `server.cfg` lists th
 | Players' internet addresses | The same log | Public addresses cut to their network unless `log_addresses = 1`. Local network addresses are written whole. |
 | Logins, refused passwords, admin and moderator operations, with whole source addresses for web logins | `admin-audit.log` | About 3 MB in total. |
 | Banned machines' identifiers | `bans.json`, the owner's list | Until the ban is lifted. |
-| Players' buses (`accept_uploads = 1`) | `~/.openomsi/lan-store` | `uploads_keep_days` after last use. |
+| Players' buses (`accept_uploads = 1`) | `~/.rotasim/lan-store` | `uploads_keep_days` after last use. |
 | Name, icon, map, players count, motd | The public list (`public_server = 1`) | Until three minutes after the server stops. |
 | Names, buses, lines, positions | Anyone asking `GET /players` (`share_positions = 1`) | Live only. |
 | AI buses' lines, tours, trips and positions | Anyone asking `GET /buses` (`share_ai = 1`) | Live only, no player data. |

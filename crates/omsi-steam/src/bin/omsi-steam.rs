@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 #[derive(Parser)]
 #[command(about = "OMSI 2 from your own Steam account")]
 struct Cli {
-    /// Where the sign-in is kept (default ~/.openomsi/steam.json).
+    /// Where the sign-in is kept (default ~/.rotasim/steam.json).
     #[arg(long, global = true)]
     account: Option<PathBuf>,
     /// Log on anonymously instead (free depots only; for testing).

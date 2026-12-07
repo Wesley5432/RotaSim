@@ -1,4 +1,4 @@
-//! The privacy-filtered support package (`openomsi --export-diagnostics`, Setup → Export
+//! The privacy-filtered support package (`rotasim --export-diagnostics`, Setup → Export
 //! diagnostics): what may go in, the logs' projection, and the ZIP. The game fills in what
 //! it ran with (`omsi-app`'s `support_bundle::snapshot`); nothing is sent anywhere.
 
@@ -169,7 +169,7 @@ fn tail(path: &Path) -> std::io::Result<String> {
     })
 }
 
-/// Where a game started from the launcher keeps its snapshot (`~/.openomsi/support/<id>.json`).
+/// Where a game started from the launcher keeps its snapshot (`~/.rotasim/support/<id>.json`).
 pub fn session_dir() -> PathBuf {
     omsi_launcher_lib::data_dir().join("support")
 }

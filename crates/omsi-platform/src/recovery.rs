@@ -20,7 +20,7 @@ const HEALTH_URL: &str =
     "https://raw.githubusercontent.com/Wesley5432/RotaSim/main/release/health.json";
 
 /// Beside the installed program: the version the `*.old-update` files belong to.
-pub(crate) const PREVIOUS: &str = ".openomsi-previous";
+pub(crate) const PREVIOUS: &str = ".rotasim-previous";
 /// What a rollback sets aside (deleted with the `*.old-update` files once a start went well).
 pub(crate) const BAD: &str = ".bad-update";
 
@@ -103,9 +103,9 @@ impl std::error::Error for SelfTestFailed {}
 /// one inside its `.app` on macOS.
 pub(crate) fn staged_program(staging: &Path) -> Option<PathBuf> {
     let exe = if cfg!(windows) {
-        "openomsi.exe"
+        "rotasim.exe"
     } else {
-        "openomsi"
+        "rotasim"
     };
     if staging.join(exe).is_file() {
         return Some(staging.join(exe));
@@ -115,7 +115,7 @@ pub(crate) fn staged_program(staging: &Path) -> Option<PathBuf> {
         .flatten()
         .map(|e| e.path())
         .find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("app")))
-        .map(|app| app.join("Contents").join("MacOS").join("openomsi"))
+        .map(|app| app.join("Contents").join("MacOS").join("rotasim"))
         .filter(|p| p.is_file())
 }
 
@@ -385,7 +385,7 @@ mod tests {
     fn the_last_aside_of_a_file_is_the_one_with_the_highest_number() {
         let d = temp("asides");
         for f in [
-            "openomsi.old-update",
+            "rotasim.old-update",
             "openomsi.2.old-update",
             "LICENSE.old-update",
             "README.md",
@@ -396,7 +396,7 @@ mod tests {
         a.sort();
         assert_eq!(a.len(), 2);
         assert_eq!(a[0].0, "LICENSE");
-        assert_eq!(a[1].0, "openomsi");
+        assert_eq!(a[1].0, "rotasim");
         assert!(a[1].1.ends_with("openomsi.2.old-update"));
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -407,12 +407,12 @@ mod tests {
         let place = Place {
             dir: d.clone(),
             bundle: None,
-            exe: d.join("openomsi"),
+            exe: d.join("rotasim"),
         };
         // as an update leaves it: the new program and a file it brought, the old program aside
-        std::fs::write(d.join("openomsi"), "new").unwrap();
+        std::fs::write(d.join("rotasim"), "new").unwrap();
         std::fs::write(d.join("new-lib.dll"), "new lib").unwrap();
-        std::fs::write(d.join("openomsi.old-update"), "old").unwrap();
+        std::fs::write(d.join("rotasim.old-update"), "old").unwrap();
         std::fs::write(d.join("gone.txt.old-update"), "a file the update took away").unwrap();
         std::fs::write(d.join(updater::MANIFEST), "openomsi\nnew-lib.dll\n").unwrap();
         std::fs::write(d.join(PREVIOUS), "0.2.29").unwrap();
@@ -420,7 +420,7 @@ mod tests {
         assert_eq!(previous_version(&place).as_deref(), Some("0.2.29"));
         let back = rollback(&place).unwrap();
         assert_eq!(back, "0.2.29");
-        assert_eq!(std::fs::read_to_string(d.join("openomsi")).unwrap(), "old");
+        assert_eq!(std::fs::read_to_string(d.join("rotasim")).unwrap(), "old");
         assert_eq!(
             std::fs::read_to_string(d.join("gone.txt")).unwrap(),
             "a file the update took away"
@@ -444,7 +444,7 @@ mod tests {
     fn an_update_installed_and_taken_back_leaves_the_folder_as_it_was() {
         use std::io::Write;
         let d = temp("roundtrip");
-        std::fs::write(d.join("openomsi"), "old game").unwrap();
+        std::fs::write(d.join("rotasim"), "old game").unwrap();
         std::fs::write(d.join("retired.dll"), "old lib").unwrap();
         std::fs::write(d.join(updater::MANIFEST), "openomsi\nretired.dll\n").unwrap();
         std::fs::create_dir_all(d.join("Vehicles")).unwrap();
@@ -452,7 +452,7 @@ mod tests {
         let zip_path = d.join("new.zip");
         {
             let mut z = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
-            for (n, body) in [("openomsi", "new game"), ("added.dll", "new lib")] {
+            for (n, body) in [("rotasim", "new game"), ("added.dll", "new lib")] {
                 z.start_file(n, zip::write::SimpleFileOptions::default())
                     .unwrap();
                 z.write_all(body.as_bytes()).unwrap();
@@ -462,11 +462,11 @@ mod tests {
         let place = Place {
             dir: d.clone(),
             bundle: None,
-            exe: d.join("openomsi"),
+            exe: d.join("rotasim"),
         };
         updater::install_archive_with(&zip_path, &place, false).unwrap();
         assert_eq!(
-            std::fs::read_to_string(d.join("openomsi")).unwrap(),
+            std::fs::read_to_string(d.join("rotasim")).unwrap(),
             "new game"
         );
         assert!(!d.join("retired.dll").exists());
@@ -476,7 +476,7 @@ mod tests {
         );
         rollback(&place).unwrap();
         assert_eq!(
-            std::fs::read_to_string(d.join("openomsi")).unwrap(),
+            std::fs::read_to_string(d.join("rotasim")).unwrap(),
             "old game"
         );
         assert_eq!(
@@ -502,11 +502,11 @@ mod tests {
         let place = Place {
             dir: d.clone(),
             bundle: None,
-            exe: d.join("openomsi"),
+            exe: d.join("rotasim"),
         };
-        std::fs::write(d.join("openomsi"), "only").unwrap();
+        std::fs::write(d.join("rotasim"), "only").unwrap();
         assert!(rollback(&place).is_err());
-        assert_eq!(std::fs::read_to_string(d.join("openomsi")).unwrap(), "only");
+        assert_eq!(std::fs::read_to_string(d.join("rotasim")).unwrap(), "only");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -523,7 +523,7 @@ mod tests {
         };
         assert!(
             self_test(
-                &script("good", "echo 'openomsi 1.0 self-test ok'"),
+                &script("good", "echo 'rotasim 1.0 self-test ok'"),
                 Duration::from_secs(10)
             )
             .is_ok()

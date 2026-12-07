@@ -238,9 +238,9 @@ fn fit_zoom(window: tauri::WebviewWindow, size: f64) -> Answer {
 fn update_relaunch(app: AppHandle) -> Answer {
     let place = omsi_platform::updater::install_place().map_err(err)?;
     let game = place.exe.with_file_name(if cfg!(windows) {
-        "openomsi.exe"
+        "rotasim.exe"
     } else {
-        "openomsi"
+        "rotasim"
     });
     let program = if game.is_file() {
         game

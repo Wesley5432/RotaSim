@@ -3,7 +3,7 @@
 //! The page asks `steam_status` about twice a second while it is open. A sign-in
 //! (`steam_login`) and a download (`steam_download`) run on threads of their own; the status
 //! says where they are: the QR code to show, "scanned", how far the download is. The sign-in
-//! is kept in `~/.openomsi/steam.json` (readable by the player alone) for the next time.
+//! is kept in `~/.rotasim/steam.json` (readable by the player alone) for the next time.
 
 use omsi_launcher_lib as core;
 use omsi_steam::{Depot, LoginEvent, OMSI2_APP, Progress, Session, auth};

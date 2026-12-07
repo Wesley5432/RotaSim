@@ -1114,7 +1114,7 @@ pub const CONTENT_FOLDERS: &[&str] = &[
 
 /// Marker file of an openOMSI content folder (so it is never mistaken for the OMSI 2
 /// installation itself).
-pub const CONTENT_MARKER: &str = ".openomsi-content";
+pub const CONTENT_MARKER: &str = ".rotasim-content";
 /// The marker of a content folder made before the project was called openOMSI.
 pub const LEGACY_CONTENT_MARKER: &str = ".omsi-rewrite-content";
 
@@ -1152,7 +1152,7 @@ pub fn content_folder_of(dir: &Path) -> PathBuf {
 }
 
 /// A folder of programs - macOS's `/Applications` or `~/Applications`, where an
-/// openOMSI.app is usually copied to - is no place for the content folder: the game laid
+/// RotaSim.app is usually copied to - is no place for the content folder: the game laid
 /// OMSI's folders (Vehicles, maps, Mods ...) out among the user's applications (#1043). The
 /// content folder then lives in the user's data folder instead - unless content was already
 /// installed there by an older version, which then stays where the player put it.
@@ -1191,7 +1191,7 @@ fn holds_content(dir: &Path) -> bool {
 
 /// Check if a directory is writable by attempting to create and remove a probe file.
 pub fn is_writable(dir: &Path) -> bool {
-    let probe = dir.join(".openomsi-write-test");
+    let probe = dir.join(".rotasim-write-test");
     let ok = std::fs::write(&probe, b"x").is_ok();
     let _ = std::fs::remove_file(&probe);
     ok
@@ -1286,7 +1286,7 @@ fn sibling_installs(here: &Path) -> Vec<PathBuf> {
         .flatten()
         .map(|e| e.path())
         .filter(|d| {
-            ["openomsi", "openomsi.exe", "openOMSI.app"]
+            ["rotasim", "rotasim.exe", "RotaSim.app"]
                 .iter()
                 .any(|p| d.join(p).exists())
         })

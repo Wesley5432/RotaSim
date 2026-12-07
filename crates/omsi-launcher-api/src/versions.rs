@@ -264,9 +264,9 @@ fn reason(e: &str) -> &str {
 
 fn program(place: &updater::Place) -> PathBuf {
     let game = place.exe.with_file_name(if cfg!(windows) {
-        "openomsi.exe"
+        "rotasim.exe"
     } else {
-        "openomsi"
+        "rotasim"
     });
     if game.is_file() {
         game

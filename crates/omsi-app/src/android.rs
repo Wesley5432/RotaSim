@@ -29,7 +29,7 @@ fn android_main(app: AndroidApp) {
     crate::view_sync::install_sim_decoder();
     crate::startup::install_scene_settings();
     // an error is also written where a person finds it without a computer:
-    // openOMSI/crash.log (or Android/data/org.openomsi.game/files/crash.log)
+    // openOMSI/crash.log (or Android/data/io.github.wesley5432.rotasim/files/crash.log)
     let crash_files: Vec<PathBuf> = [Some(PathBuf::from(SHARED)), app.external_data_path()].into_iter().flatten().map(|d| d.join("crash.log")).collect();
     std::panic::set_hook(Box::new(move |info| {
         // (one the renderer catches - a graphics interface it cannot open, the next one is
@@ -317,7 +317,7 @@ pub(crate) fn hide_content_from_gallery() {
 }
 
 fn is_writable(dir: &Path) -> bool {
-    let probe = dir.join(".openomsi-write-test");
+    let probe = dir.join(".rotasim-write-test");
     let ok = std::fs::write(&probe, b"x").is_ok();
     let _ = std::fs::remove_file(&probe);
     ok
@@ -349,7 +349,7 @@ impl Shell {
             return;
         }
         self.prepared = true;
-        if let Err(e) = prepare(Args::parse_from(["openomsi"]), true) {
+        if let Err(e) = prepare(Args::parse_from(["rotasim"]), true) {
             log::error!("{e:#}");
         }
         if let Some(content) = crate::startup::content_dir() {
@@ -407,7 +407,7 @@ impl Shell {
             log::warn!("the last run closed in the middle of a drive: this one starts with safer graphics{}", if vulkan { " on OpenGL" } else { "" });
         }
         log::info!("starting the game: {}", line.join(" "));
-        let argv: Vec<String> = std::iter::once("openomsi".to_string()).chain(line).collect();
+        let argv: Vec<String> = std::iter::once("rotasim".to_string()).chain(line).collect();
         let args = match Args::try_parse_from(&argv) {
             Ok(a) => a,
             Err(e) => {

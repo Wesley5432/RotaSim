@@ -13,21 +13,21 @@ the game it starts, so a variable set for the launcher reaches the game too.
 
 ```bat
 set OMSI_PROFILE=1
-openomsi.exe
+rotasim.exe
 ```
 
-In PowerShell: `$env:OMSI_PROFILE = "1"; .\openomsi.exe`
+In PowerShell: `$env:OMSI_PROFILE = "1"; .\rotasim.exe`
 
 **macOS** (Terminal):
 
 ```bash
-OMSI_PROFILE=1 /Applications/openOMSI.app/Contents/MacOS/openomsi
+OMSI_PROFILE=1 /Applications/RotaSim.app/Contents/MacOS/rotasim
 ```
 
 **Linux** (in the openOMSI folder):
 
 ```bash
-OMSI_PROFILE=1 ./openomsi
+OMSI_PROFILE=1 ./rotasim
 ```
 
 **Android:** a phone has no environment to set. Put `NAME=value` lines, one per line, into
@@ -102,8 +102,8 @@ Values for looking at and comparing pictures. The defaults are what the game use
 | `OMSI_FULL_GPU` | flag | Keep the requested settings on a small or shared graphics chip, and 8x MSAA with Enhanced+. |
 | `OMSI_INTEL_FULL_GPU` | flag | Keep the requested settings on an Intel Vulkan adapter. |
 | `OMSI_BASIC_PIPELINES` | flag | Use the reduced (basic) render pipelines, as after a driver failed to build the full ones. |
-| `OMSI_NO_PIPELINE_CACHE` | flag | Compile every pipeline at each start, without the cache in `~/.openomsi/cache/pipelines-*.bin`. |
-| `OMSI_NO_TEXTURE_CACHE` | flag | Compress every texture at each start, without the cache in `~/.openomsi/cache/textures`. |
+| `OMSI_NO_PIPELINE_CACHE` | flag | Compile every pipeline at each start, without the cache in `~/.rotasim/cache/pipelines-*.bin`. |
+| `OMSI_NO_TEXTURE_CACHE` | flag | Compress every texture at each start, without the cache in `~/.rotasim/cache/textures`. |
 | `OMSI_KEEP_ALLOCATOR` | flag | Skip the restart that swaps in the faster allocator at start. |
 | `OMSI_NO_BC` | flag | Upload every texture as RGBA, also DXT files (no BC compression on the GPU). |
 | `OMSI_NO_TEXCOMPRESS` | flag | No runtime texture compression: DXT files stay compressed blocks, everything else is RGBA. |
@@ -150,8 +150,8 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_ROOT` | folder; default: found automatically | The OMSI 2 installation folder. Tests that need real content also use it as content root. |
 | `OMSI_CONTENT` | folder; default: beside the game | The content folder (mods, archives, screenshots). Android and iOS set it at runtime. |
 | `OMSI_CONTENT_ZIP` | paths, separated like `PATH` | Extra content archives, as `--content-zip`. |
-| `OMSI_AMBIENCE_DIR` | folder | Folder of the ambience recordings (with its `pack.json`), instead of `ambience` beside the program or in `~/.openomsi`. |
-| `OMSI_AVATARS_DIR` | folder | Folder of the passenger avatars (with its `pack.json`), instead of `avatars` beside the program or in `~/.openomsi`. |
+| `OMSI_AMBIENCE_DIR` | folder | Folder of the ambience recordings (with its `pack.json`), instead of `ambience` beside the program or in `~/.rotasim`. |
+| `OMSI_AVATARS_DIR` | folder | Folder of the passenger avatars (with its `pack.json`), instead of `avatars` beside the program or in `~/.rotasim`. |
 | `OMSI_TROLLEY_FILE` | file | An overhead wire description to use instead of the map's own `trolley.txt`. |
 | `OMSI_TOMORROW_API_KEY` | key; default: read from the key file | Private Tomorrow.io API key for live weather. Never put it in map files or logs. |
 | `OMSI_TOMORROW_KEY_FILE` | file; default `settings/tomorrow-api-key.txt` | Private text file holding your Tomorrow.io API key. |
@@ -200,7 +200,7 @@ do not set them yourself.
 | `OMSI_SAFE_GPU` | number; default `0` | After a lost graphics device the game restarts lighter on the card each time; this counts the restarts. Set by the restart and on Android. |
 | `OMSI_NO_GUARD` | flag | No start guard: a start that crashes or hangs is not healed by an update or by going back to the previous version. |
 | `OMSI_GUARD_DEADLINE` | seconds; default `120` | How long the launcher may take to its first frames before the start counts as hung. The guard then ends it and heals the installation. |
-| `OMSI_LAUNCHER` | path | The program a plain start opens as launcher, instead of `openomsi-launcher-app` beside the game. |
+| `OMSI_LAUNCHER` | path | The program a plain start opens as launcher, instead of `rotasim-launcher-app` beside the game. |
 | `OMSI_SCREEN_AT` | `x,y` (desktop pixels) | The screen the game window opens on. The launcher sets it to the screen it stands on. |
 | `OMSI_INSTANCE` | id | The id of a game instance the launcher started. Set for the child process. |
 | `OMSI_GUARD_STATE` | `<pid>:<state file>` | Set by the start guard for the process it watches. |

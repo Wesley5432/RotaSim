@@ -219,7 +219,7 @@ What the host's session uses beyond the OMSI 2 folder itself is offered to joini
 - A big add-on map takes the host a while to list after it starts. A joining game waits for it.
 - If the map is not installed and not offered, the HUD says which map is missing.
 
-The downloads travel encrypted and are stored sealed in `~/.openomsi/lan-store`. They are meant for playing the session, not for keeping. Copying them out of the game's folders gives unreadable files.
+The downloads travel encrypted and are stored sealed in `~/.rotasim/lan-store`. They are meant for playing the session, not for keeping. Copying them out of the game's folders gives unreadable files.
 This is obfuscation, not a lock: the decryption runs on your own computer.
 
 To see how much space multiplayer downloads take, or to clear them, open **Troubleshooting** → **Disk cache and multiplayer downloads**.

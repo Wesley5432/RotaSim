@@ -14,7 +14,7 @@ fn main() {
             "NvOptimusEnablement",
             "AmdPowerXpressRequestHighPerformance",
         ] {
-            println!("cargo:rustc-link-arg-bin=openomsi=/EXPORT:{sym},DATA");
+            println!("cargo:rustc-link-arg-bin=rotasim=/EXPORT:{sym},DATA");
         }
     }
 }
@@ -36,7 +36,7 @@ fn steam() {
     };
     println!("cargo:rustc-cfg=steam");
     if os == "linux" {
-        println!("cargo:rustc-link-arg-bin=openomsi=-Wl,-rpath,$ORIGIN");
+        println!("cargo:rustc-link-arg-bin=rotasim=-Wl,-rpath,$ORIGIN");
     }
     let src = std::path::Path::new("../../assets/steam_redist").join(lib);
     println!("cargo:rerun-if-changed={}", src.display());

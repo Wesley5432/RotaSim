@@ -15,7 +15,7 @@ openOMSI does not include OMSI 2's content. You copy your own OMSI 2 folder onto
 
 ## Install
 
-1. Download the APK. The newest stable one is always at `releases/latest/download/openOMSI-android.apk` on the project's GitHub page.
+1. Download the APK. The newest stable one is always at `releases/latest/download/RotaSim-android.apk` on the project's GitHub page.
 2. Open the APK. When Android asks, allow installing apps from this source.
 3. Start openOMSI. When Android asks, allow **access to all files**.
    If you missed it: **Android Settings → Apps → openOMSI → Permissions → Files and media → Allow management of all files**.
@@ -246,14 +246,14 @@ The launcher is the desktop launcher's page (`launcher/ui`, phone layout in `js/
 - `OMSI_MOBILE=1` gives the game the phone's screen cut-outs.
 - A phone-sized picture without a window on screen:
   ```bash
-  OMSI_HIDDEN_WINDOW=1 OMSI_BACKGROUND=1 OMSI_TOUCH=1 OMSI_INPUT="t=7 shot phone.png" openomsi --size 360x800 --exit-after 12
+  OMSI_HIDDEN_WINDOW=1 OMSI_BACKGROUND=1 OMSI_TOUCH=1 OMSI_INPUT="t=7 shot phone.png" rotasim --size 360x800 --exit-after 12
   ```
   Sizes worth checking: 360x800, 412x915, 820x1180 and 800x360.
 - Photo mode: `OMSI_INPUT="t=7 photo"`, then touch the buttons.
-- The bus preview's cost per picture (drawing, read-back, JPEG) is in the `ms` of the launcher service's `frame` answer: run `openomsi --launcher-service` and send one JSON request per line.
+- The bus preview's cost per picture (drawing, read-back, JPEG) is in the `ms` of the launcher service's `frame` answer: run `rotasim --launcher-service` and send one JSON request per line.
 
 ### Releases
 
-Every release (started by hand from main) builds the APK in GitHub Actions (the `android` job of `.github/workflows/release.yml`). It is attached as `openOMSI-<version>-android-arm64.apk` and as `openOMSI-android.apk`.
+Every release (started by hand from main) builds the APK in GitHub Actions (the `android` job of `.github/workflows/release.yml`). It is attached as `openOMSI-<version>-android-arm64.apk` and as `RotaSim-android.apk`.
 
 Set the repository secret `ANDROID_KEYSTORE_B64` (`base64 < android/debug.keystore`). Then every release is signed with the same key and installs over the previous one.

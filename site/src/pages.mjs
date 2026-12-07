@@ -116,12 +116,12 @@ export function downloadPage(beta, ctx) {
     <h2 id="install">Installing</h2>
     <div class="install-grid">
       <div id="os-windows"><h3>${OS_ICONS.Windows}Windows</h3>
-        <p>Run the setup. It installs openOMSI for your user and doesn't ask for admin rights. For the <i>Portable .zip</i>, unpack it into any folder outside <code>Program Files</code> and run <code>openomsi.exe</code>.</p>
+        <p>Run the setup. It installs openOMSI for your user and doesn't ask for admin rights. For the <i>Portable .zip</i>, unpack it into any folder outside <code>Program Files</code> and run <code>rotasim.exe</code>.</p>
         <p>If SmartScreen warns about an unknown app, click <i>More info</i>, then <i>Run anyway</i>. Most PCs need <b>x64</b>. <b>ARM64</b> is only for Snapdragon laptops.</p></div>
       <div id="os-macos"><h3>${OS_ICONS.macOS}macOS</h3>
-        <p>Open the <code>.dmg</code>, drag <code>openOMSI.app</code> into Applications and launch it. Pick <b>Apple silicon</b> for M1 and newer, <b>Intel</b> for older Macs.</p>
+        <p>Open the <code>.dmg</code>, drag <code>RotaSim.app</code> into Applications and launch it. Pick <b>Apple silicon</b> for M1 and newer, <b>Intel</b> for older Macs.</p>
         <p>If macOS blocks the app, right-click it and choose <i>Open</i> twice, or run this once:</p>
-        <figure class="code bare"><pre><code>xattr -dr com.apple.quarantine openOMSI.app</code></pre></figure></div>
+        <figure class="code bare"><pre><code>xattr -dr com.apple.quarantine RotaSim.app</code></pre></figure></div>
       <div id="os-linux"><h3>${OS_ICONS.Linux}Linux</h3>
         <p>Unpack the archive and run <code>./openomsi</code>. If it won't start, run <code>chmod +x openomsi</code> first. You need Vulkan or OpenGL drivers, plus <b>WebKitGTK 4.1</b> for the launcher:</p>
         <table class="plain"><tbody>

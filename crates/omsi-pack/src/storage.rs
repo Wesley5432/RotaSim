@@ -14,7 +14,7 @@ use std::{
 mod keychain;
 
 #[cfg(target_os = "macos")]
-const SERVICE: &str = "org.openomsi.protected-pack";
+const SERVICE: &str = "io.github.wesley5432.rotasim.protected-pack";
 
 pub trait KeyStore {
     /// Store the signed entitlement envelope as an opaque native-protected secret.

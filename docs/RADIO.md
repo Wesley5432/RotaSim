@@ -20,7 +20,7 @@ when the stream names it.
 
 ## Your stations
 
-`~/.openomsi/radio.cfg` (on Windows `C:\Users\<you>\.openomsi\radio.cfg`) is written with a few
+`~/.rotasim/radio.cfg` (on Windows `C:\Users\<you>\.openomsi\radio.cfg`) is written with a few
 stations the first time the game starts. One station a line; the first line is on the first
 button:
 
@@ -92,7 +92,7 @@ With all three at 0 the stream plays untouched.
 
 ## When nothing plays
 
-Look in `~/.openomsi/game.log`:
+Look in `~/.rotasim/game.log`:
 
 | Log line | Meaning |
 | --- | --- |

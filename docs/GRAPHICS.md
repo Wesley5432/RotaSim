@@ -286,7 +286,7 @@ picture is drawn without it.
 
 ### NVIDIA DLSS
 
-DLSS is offered only when NVIDIA's DLLs are beside `openomsi.exe`. They are not part of the
+DLSS is offered only when NVIDIA's DLLs are beside `rotasim.exe`. They are not part of the
 openOMSI download. On Windows with an RTX card:
 
 1. Open **Settings → Graphics**. Under **NVIDIA DLSS runtime (optional)**, read NVIDIA's licences
@@ -348,12 +348,12 @@ game asks for first. The others follow, so a machine without it still starts.
 | Mac, iPhone, iPad | always Metal |
 
 After a lost device on Vulkan, *Automatic* keeps to DirectX 12 on that machine until the next
-version, or until `~/.openomsi/vulkan-lost` is deleted.
+version, or until `~/.rotasim/vulkan-lost` is deleted.
 
 **ANGLE (DirectX 11)** (Windows) runs OpenGL ES through Google's ANGLE on the card's DirectX 11
 driver. It is for chips whose DirectX 12, Vulkan and OpenGL drivers are missing or broken (Intel
 HD Graphics 2000–4000, AMD Radeon HD 5000/6000). It is tried last, and only when `libEGL.dll` and
-`libGLESv2.dll` are beside `openomsi.exe`. The Windows x64 package ships them (there is no ARM64
+`libGLESv2.dll` are beside `rotasim.exe`. The Windows x64 package ships them (there is no ARM64
 build). With ANGLE the log names the adapter `ANGLE (…Direct3D11…)`.
 
 ## Memory and distances
@@ -403,7 +403,7 @@ its side).
 | `C` | show another mirror in it |
 
 Outside the editor the panels are only pictures; mouse and keys work as always. The layout is
-kept per bus in `~/.openomsi/mirror_hud.cfg`; mirror turns and fields of view per bus in
+kept per bus in `~/.rotasim/mirror_hud.cfg`; mirror turns and fields of view per bus in
 `mirrors.cfg`. **Settings → Camera → Mirror panels on the screen** gives a bus without a layout
 its first panels.
 

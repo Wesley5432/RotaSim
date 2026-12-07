@@ -41,7 +41,7 @@ On a server on the internet, open all three in the firewall.
 
 In the launcher: **Multiplayer → Join**, address `<server address>:27015` (locally
 `127.0.0.1:27015`). Or from the command line:
-`openomsi.exe --lan-join 127.0.0.1:27015 --bus Vehicles/... --map maps/Grundorf/global.cfg`.
+`rotasim.exe --lan-join 127.0.0.1:27015 --bus Vehicles/... --map maps/Grundorf/global.cfg`.
 
 Every player needs a game with the players' buses by content to send and receive them.
 
@@ -55,7 +55,7 @@ people, ground textures), pack it into the `content` folder beside this file and
 in `server.cfg`:
 
 ```sh
-openomsi.exe --root "<OMSI 2 folder>" --pack-map "<map name>" --pack-to content
+rotasim.exe --root "<OMSI 2 folder>" --pack-map "<map name>" --pack-to content
 ```
 
 On the same disk as OMSI the files go in as hard links, taking no space again.
@@ -69,7 +69,7 @@ Files the map names that do not exist on your machine are listed in
 `content\openomsi-map-pack-<map>.txt`: neither the server nor the players will have them.
 
 For a server on another machine, make a `.zip` and unpack it into that machine's content
-folder: `openomsi.exe --root "<OMSI 2 folder>" --pack-map "<map name>" --pack-to map.zip`.
+folder: `rotasim.exe --root "<OMSI 2 folder>" --pack-map "<map name>" --pack-to map.zip`.
 
 ## Players' buses
 

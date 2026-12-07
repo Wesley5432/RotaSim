@@ -82,7 +82,7 @@ pub enum Msg {
     Crashed(String),
 }
 
-/// A server in the Multiplayer page's list (`~/.openomsi/servers.json`), as the player
+/// A server in the Multiplayer page's list (`~/.rotasim/servers.json`), as the player
 /// added it: its address (`https://….trycloudflare.com`, `http://host:port`) and a name of
 /// their own (empty: the server's).
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -177,7 +177,7 @@ fn servers_path() -> std::path::PathBuf {
     core::data_dir().join("servers.json")
 }
 
-/// The duty as it is remembered between launches (`~/.openomsi/launcher-duty.json`).
+/// The duty as it is remembered between launches (`~/.rotasim/launcher-duty.json`).
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(default)]
 pub struct Choice {
@@ -1320,8 +1320,8 @@ pub fn root_problem(root: &str) -> String {
             "The folder {root} does not exist: choose the folder of the original OMSI 2 (with Omsi.exe, maps and Vehicles in it) under Setup."
         )
     } else if missing.iter().any(|m| m.contains("content folder"))
-        || p.join("openomsi.exe").exists()
-        || p.join("openomsi").is_file()
+        || p.join("rotasim.exe").exists()
+        || p.join("rotasim").is_file()
     {
         format!(
             "The folder {root} is RotaSim's own folder, not OMSI 2's: choose the folder of the original game (with Omsi.exe in it) under Setup."

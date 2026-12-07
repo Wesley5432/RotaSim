@@ -18,7 +18,7 @@ Every further result counts, a failure as much as a success.
 
 ### Before you start
 
-- The Windows x64 build under test (the `windows-x64` artifact of its Release run). Beside `openomsi.exe` it holds the four AMD files: `amd_fidelityfx_loader_dx12.dll`, `amd_fidelityfx_upscaler_dx12.dll`, `amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll`.
+- The Windows x64 build under test (the `windows-x64` artifact of its Release run). Beside `rotasim.exe` it holds the four AMD files: `amd_fidelityfx_loader_dx12.dll`, `amd_fidelityfx_upscaler_dx12.dll`, `amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll`.
 - For DLSS: the NVIDIA files `sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll` and `nvngx_dlss.dll`. They are not in the release ZIP. Install them in the launcher with **Settings → Graphics → Install NVIDIA DLSS** (after accepting NVIDIA's terms); see [NVIDIA DLL license scope](NVIDIA_DLL_LICENSE_SCOPE.md).
 - An up-to-date graphics driver. Note the card, the driver version and the Windows version.
 - One map and one bus for every run, at the same time of day, so the pictures compare.

@@ -7,7 +7,7 @@ stop. openOMSI can write them out, so a map author (or a sign generator) does no
 them by hand.
 
 ```sh
-openomsi --root "C:\Program Files (x86)\Steam\steamapps\common\OMSI 2" \
+rotasim --root "C:\Program Files (x86)\Steam\steamapps\common\OMSI 2" \
          --map maps/Spandau/global.cfg \
          --export-stop-labels out/spandau-stops.csv
 ```

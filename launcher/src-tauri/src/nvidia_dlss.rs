@@ -28,8 +28,8 @@ fn game_dir() -> Result<PathBuf, String> {
     let dir = exe
         .parent()
         .ok_or("Launcher has no installation directory")?;
-    if !dir.join("openomsi.exe").is_file() {
-        return Err("openomsi.exe must be in the same directory as the launcher".into());
+    if !dir.join("rotasim.exe").is_file() {
+        return Err("rotasim.exe must be in the same directory as the launcher".into());
     }
     Ok(dir.to_path_buf())
 }

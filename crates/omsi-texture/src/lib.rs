@@ -578,7 +578,7 @@ fn names_another_machine(name: &str) -> bool {
 }
 
 /// Folders of pictures the game makes itself and hands to the scripts by their full path
-/// (the paper timetable in `~/.openomsi/cache/schedules`, see `trust_generated_dir`).
+/// (the paper timetable in `~/.rotasim/cache/schedules`, see `trust_generated_dir`).
 static GENERATED_DIRS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// Let full paths into `dir` be opened: it holds pictures the game itself writes (the paper

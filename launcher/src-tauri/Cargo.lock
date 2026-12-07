@@ -3357,21 +3357,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
-name = "openomsi-launcher-app"
-version = "0.2.33"
-dependencies = [
- "anyhow",
- "omsi-cfg",
- "omsi-launcher-api",
- "omsi-launcher-core",
- "omsi-platform",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
-]
-
-[[package]]
 name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4059,6 +4044,21 @@ name = "robust"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
+
+[[package]]
+name = "rotasim-launcher-app"
+version = "0.2.33"
+dependencies = [
+ "anyhow",
+ "omsi-cfg",
+ "omsi-launcher-api",
+ "omsi-launcher-core",
+ "omsi-platform",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+]
 
 [[package]]
 name = "rustc-hash"

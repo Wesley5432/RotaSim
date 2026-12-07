@@ -69,8 +69,8 @@
   const asset = (rel, p) => {
     const v = rel.tag_name.replace(/^v/, "");
     const find = (n) => (rel.assets || []).find((a) => a.name === n);
-    const zip = find(`openOMSI-${v}-${p.key}.${p.ext || "zip"}`);
-    const setup = p.setup && find(`openOMSI-${v}-${p.key}${p.setup}`);
+    const zip = find(`RotaSim-${v}-${p.key}.${p.ext || "zip"}`);
+    const setup = p.setup && find(`RotaSim-${v}-${p.key}${p.setup}`);
     return { main: setup || zip, zip: setup && zip ? zip : null };
   };
 

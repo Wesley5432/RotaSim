@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.openomsi.game"
+    package="io.github.wesley5432.rotasim"
     android:versionCode="@VERSION_CODE@"
     android:versionName="@VERSION_NAME@"
     android:installLocation="auto">
@@ -33,7 +33,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
-        android:label="openOMSI"
+        android:label="RotaSim"
         android:icon="@mipmap/ic_launcher"
         android:hasCode="true"
         android:largeHeap="true"
@@ -45,7 +45,7 @@
 
         <activity
             android:name=".OmsiActivity"
-            android:label="openOMSI"
+            android:label="RotaSim"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"

@@ -22,7 +22,7 @@ settings:
     DEVELOPMENT_TEAM: "${OPENOMSI_TEAM_ID}"
     CODE_SIGN_STYLE: Automatic
     PRODUCT_NAME: openOMSI
-    PRODUCT_BUNDLE_IDENTIFIER: io.github.turbo-devv.openomsi
+    PRODUCT_BUNDLE_IDENTIFIER: io.github.wesley5432.rotasim
     SWIFT_OBJC_BRIDGING_HEADER: Shared/Bridge/openomsi.h
     # where cargo puts the game library (the repository's target folder unless the build says)
     OPENOMSI_RUST_TARGET: $(SRCROOT)/../target
@@ -32,7 +32,7 @@ settings:
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 targets:
-  openOMSI-iOS:
+  RotaSim-iOS:
     type: application
     platform: iOS
     sources:
@@ -56,7 +56,7 @@ targets:
       - name: Game library (Rust)
         script: '"$SRCROOT/../scripts/build-apple.sh" rust-for-xcode'
         basedOnDependencyAnalysis: false
-  openOMSI-macOS:
+  RotaSim-macOS:
     type: application
     platform: macOS
     sources:
@@ -66,7 +66,7 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: macOS/Info.plist
-        EXECUTABLE_NAME: openOMSI-Mac
+        EXECUTABLE_NAME: RotaSim-Mac
         CODE_SIGN_ENTITLEMENTS: macOS/openOMSI.entitlements
         ENABLE_HARDENED_RUNTIME: YES
         LIBRARY_SEARCH_PATHS: '"$(OPENOMSI_RUST_TARGET)/universal-apple-darwin/$(OPENOMSI_RUST_PROFILE)" "$(SRCROOT)/../assets/steam_redist"'
@@ -81,17 +81,17 @@ targets:
         script: '"$SRCROOT/../scripts/build-apple.sh" embed-game'
         basedOnDependencyAnalysis: false
 schemes:
-  openOMSI-iOS:
+  RotaSim-iOS:
     build:
       targets:
-        openOMSI-iOS: all
+        RotaSim-iOS: all
     run:
       config: Release
     archive:
       config: Release
-  openOMSI-macOS:
+  RotaSim-macOS:
     build:
       targets:
-        openOMSI-macOS: all
+        RotaSim-macOS: all
     archive:
       config: Release

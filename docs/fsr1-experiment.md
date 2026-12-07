@@ -75,9 +75,9 @@ To compare FSR 1 with the standard upscaler *at the same internal resolution*, s
 ### GPU time per pass, one run per setting
 
 1. Find the `command line:` line in `game.log`.
-2. Start `openomsi.exe` with that command line plus `--exit-after 120`, with `OMSI_PROFILE=1` and `OMSI_GPU_TIMERS=1`. In PowerShell:
+2. Start `rotasim.exe` with that command line plus `--exit-after 120`, with `OMSI_PROFILE=1` and `OMSI_GPU_TIMERS=1`. In PowerShell:
    ```powershell
-   $env:OMSI_PROFILE='1'; $env:OMSI_GPU_TIMERS='1'; .\openomsi.exe <that command line> --exit-after 120
+   $env:OMSI_PROFILE='1'; $env:OMSI_GPU_TIMERS='1'; .\rotasim.exe <that command line> --exit-after 120
    ```
 3. Repeat once with each setting.
 4. When the game ends by itself, the log has `profile gpu pass FSR1 EASU: … ms`, `FSR1 RCAS` (or `upscale` for the standard upscaler), and `profile: window 1161x653, scene drawn at 778x437`.

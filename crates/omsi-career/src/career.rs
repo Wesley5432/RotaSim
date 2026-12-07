@@ -613,7 +613,7 @@ fn ticket_percent(points: i32, requests: i32) -> f64 {
 }
 
 impl Career {
-    /// Write this session into `~/.openomsi/sessions/<time>-<process>.json`, where the
+    /// Write this session into `~/.rotasim/sessions/<time>-<process>.json`, where the
     /// launcher adds it up into the driver's hours, experience and level (the process id
     /// keeps two games that end in the same second apart).
     pub fn write_session(

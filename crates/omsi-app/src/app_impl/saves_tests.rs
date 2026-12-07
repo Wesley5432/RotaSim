@@ -7,7 +7,7 @@ use winit::keyboard::KeyCode;
 
 fn app() -> crate::App {
     crate::assemble_app(
-        <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]),
+        <crate::cli::Args as clap::Parser>::parse_from(["rotasim"]),
         crate::settings::Settings::default(),
     )
 }

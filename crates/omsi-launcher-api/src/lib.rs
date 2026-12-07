@@ -1509,7 +1509,7 @@ mod custom_weather_tests {
 // --- the model test (Troubleshooting) -------------------------------------------------
 
 /// The game program loads `path` - a vehicle, a scenery object, a spline, a human, a map, a
-/// mod's folder or zip - as it would for a drive (`openomsi --check`) and answers its
+/// mod's folder or zip - as it would for a drive (`rotasim --check`) and answers its
 /// loaders' warnings and errors and whatever it names that is not there as JSON. `deep`: a
 /// map's objects and splines are loaded whole (models, meshes, textures), not only read.
 fn content_check(path: String, deep: bool) -> Answer {

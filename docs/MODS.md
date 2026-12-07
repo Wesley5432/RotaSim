@@ -8,8 +8,8 @@ covered in [Modding overview](MODDING.md).
 
 openOMSI never writes to your OMSI 2 folder. Mods go into a **content folder** of its own:
 
-- beside the game (beside `openOMSI.app` on macOS);
-- or `~/.openomsi/content` when that place cannot be written to (for example under Program
+- beside the game (beside `RotaSim.app` on macOS);
+- or `~/.rotasim/content` when that place cannot be written to (for example under Program
   Files).
 
 The **Content folder** button on the Mods page opens it, and **Setup** shows where it is.

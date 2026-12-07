@@ -10,7 +10,7 @@
 //! on the launcher's Plugins page; a plugin can never give it to itself. It is bound to the
 //! plugin's code: a [`fingerprint`] (SHA-256) of its entry file and the code beside it, as
 //! the native helpers' consent is. "Always allow" is kept in `native-plugins.txt` in the
-//! game's user folder (`~/.openomsi`, never the plugins folder, which downloads write into):
+//! game's user folder (`~/.rotasim`, never the plugins folder, which downloads write into):
 //! a line `<plugin> <fingerprint>` per plugin. Changing the plugin's code changes the
 //! fingerprint, and the game asks again. A plugin with full access runs outside the sandbox:
 //! the full Lua standard library with C modules, no time or memory limit, and the

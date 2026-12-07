@@ -649,7 +649,7 @@ fn settings_search_toolbar_types_and_resets_when_page_changes() {
 fn settings_search_closes_phone_keyboard_and_keeps_desktop_text() {
     use clap::Parser;
     use winit::keyboard::KeyCode as K;
-    let mut app = crate::assemble_app(crate::cli::Args::parse_from(["openomsi"]), crate::settings::Settings::default());
+    let mut app = crate::assemble_app(crate::cli::Args::parse_from(["rotasim"]), crate::settings::Settings::default());
     app.menus.game_menu = Some(0);
     app.open_list(crate::game_lists::ListKind::Options(0));
     app.shell.ui.focus = Some(id_of("pause-settings-search"));

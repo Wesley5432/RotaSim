@@ -4,9 +4,9 @@ use super::*;
 #[test]
 fn disabled_session_accepts_cli_flag_and_returns_no_plugins() {
     use clap::Parser;
-    let normal = crate::cli::Args::try_parse_from(["openomsi"]).unwrap();
+    let normal = crate::cli::Args::try_parse_from(["rotasim"]).unwrap();
     assert!(!normal.no_plugins);
-    let disabled = crate::cli::Args::try_parse_from(["openomsi", "--no-plugins"]).unwrap();
+    let disabled = crate::cli::Args::try_parse_from(["rotasim", "--no-plugins"]).unwrap();
     assert!(disabled.no_plugins);
     assert!(load(disabled.no_plugins, &crate::settings::Settings::default()).is_empty());
 }
@@ -29,7 +29,7 @@ fn game_info_names_require_prefix_and_ignore_ascii_case() {
     assert_eq!(io.game_number("OPENOMSI_Heading"), Some(93.0));
     for name in [
         "heading",
-        "openomsi",
+        "rotasim",
         "openomsi_",
         "openomsi_unknown",
         "openomsí_heading",

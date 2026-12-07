@@ -55,7 +55,7 @@ fi
 
 # --- the activity (Java)
 "$JAVA_HOME/bin/javac" -source 8 -target 8 -nowarn -Xlint:-options -encoding UTF-8 \
-    -classpath "$ANDROID_JAR" -d "$build/classes" android/java/org/openomsi/game/OmsiActivity.java android/java/org/openomsi/game/LauncherBridge.java
+    -classpath "$ANDROID_JAR" -d "$build/classes" android/java/io/github/wesley5432/rotasim/OmsiActivity.java android/java/io/github/wesley5432/rotasim/LauncherBridge.java
 "$BUILD_TOOLS/d8" --release --min-api 26 --lib "$ANDROID_JAR" --output "$build/apk" \
     $(find "$build/classes" -name '*.class')
 
@@ -80,9 +80,9 @@ if [ ! -f "$key" ]; then
         -alias openomsi -keyalg RSA -keysize 2048 -validity 10000 \
         -dname "CN=openOMSI, O=openOMSI, C=DE" >/dev/null 2>&1
 fi
-apk="dist/android/openOMSI-$version.apk"
+apk="dist/android/RotaSim-$version.apk"
 "$BUILD_TOOLS/apksigner" sign --ks "$key" --ks-pass pass:android --key-pass pass:android \
-    --ks-key-alias openomsi --out "$apk" "$build/aligned.apk"
+    --ks-key-alias rotasim --out "$apk" "$build/aligned.apk"
 rm -f "$apk.idsig"
 printf '\nopenOMSI %s for Android: %s (%s)\n' "$version" "$PWD/$apk" "$(du -h "$apk" | cut -f1)"
 if [ "${1:-}" = install ]; then

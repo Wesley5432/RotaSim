@@ -124,7 +124,7 @@ their own Tomorrow.io API key.
 ### Setting it up
 
 1. Get a Tomorrow.io API key for your account.
-2. Save it as plain text in `~/.openomsi/tomorrow-api-key.txt` (on Windows
+2. Save it as plain text in `~/.rotasim/tomorrow-api-key.txt` (on Windows
    `%USERPROFILE%\.openomsi\tomorrow-api-key.txt`).
 3. Put the map author's `openomsi_weather.cfg` beside the map's `global.cfg`, or make one with the
    editor (see [For map authors](#for-map-authors)). OMSI 2 ignores the file; `global.cfg` is not
@@ -138,7 +138,7 @@ Or start with `--weather tomorrow`.
 - Only the active area's coordinates and your API key go to Tomorrow.io, never your position.
   Never put a key into a map config, a shared preset or a bug report.
 - Only the active area is fetched (Tomorrow.io's metric Realtime endpoint). Places at the same
-  coordinates share a cache across areas, maps and restarts, kept in `~/.openomsi/weather-cache`.
+  coordinates share a cache across areas, maps and restarts, kept in `~/.rotasim/weather-cache`.
 - At most one new request every 180 s, 20 an hour and 450 a day, counting failed ones. Check your
   [account's allowance](https://support.tomorrow.io/hc/en-us/articles/20273728362644-Free-API-Plan-Rate-Limits);
   other programs using the same key are not counted here.

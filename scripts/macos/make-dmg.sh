@@ -1,12 +1,12 @@
 #!/bin/sh
 set -eu
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
-app="${1:-dist/macos/openOMSI.app}"
+app="${1:-dist/macos/RotaSim.app}"
 out="${2:-out/openOMSI.dmg}"
 tmp=$(mktemp -d)
 trap 'hdiutil detach -force "${device:-$tmp/mnt}" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
 mkdir "$tmp/stage" "$tmp/mnt"
-ditto "$app" "$tmp/stage/openOMSI.app"
+ditto "$app" "$tmp/stage/RotaSim.app"
 ln -s /Applications "$tmp/stage/Applications"
 mkdir "$tmp/stage/.background"
 tiffutil -cathidpicheck assets/icons/app/dmg-background.png assets/icons/app/dmg-background@2x.png -out "$tmp/stage/.background/background.tiff" >/dev/null
@@ -35,7 +35,7 @@ on run argv
     set icon size of o to 128
     set text size of o to 13
     set background picture of o to file ".background:background.tiff" of d
-    set position of item "openOMSI.app" of d to {140, 180}
+    set position of item "RotaSim.app" of d to {140, 180}
     set position of item "Applications" of d to {400, 180}
     update d without registering applications
     delay 2

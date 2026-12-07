@@ -20,7 +20,7 @@ A version is `MAJOR.MINOR.PATCH`, for example `1.2.17`.
 - A pull request's test build shows `<version>-pr<number>`, for example `0.1.1313-pr1192`.
 
 You see the version in the launcher's side bar, in `game.log`, in crash reports and with
-`openomsi --version`.
+`rotasim --version`.
 
 ## Release channels
 
@@ -79,7 +79,7 @@ The release carries:
 | `openOMSI-<version>-windows-<arch>-setup.exe` | Windows installers (x64, ARM64), built with NSIS |
 | `openOMSI-<version>-windows-<arch>-innosetup.exe` | Optional Windows installers (x64, ARM64), built with Inno Setup |
 | `openOMSI-<version>-macos-<arch>.dmg` | macOS disk images (arm64, x64) |
-| `openOMSI-<version>-android-arm64.apk`, `openOMSI-android.apk` | Android |
+| `openOMSI-<version>-android-arm64.apk`, `RotaSim-android.apk` | Android |
 | `openOMSI-<version>-server-<os>-<arch>.zip` | Dedicated server: `linux-x64`, `linux-arm64`, `windows-x64`, `windows-arm64` |
 | `openOMSI-<version>-manifest.json`, `openOMSI-<version>-manifest.json.sig` | The signed manifest (see [Signed updates](#signed-updates)) |
 | `SHA256SUMS` | SHA-256 of every file above |
@@ -166,7 +166,7 @@ The second command prints the public key for `UPDATE_KEY`; the PEM file's text g
 secret `OPENOMSI_UPDATE_SIGNING_KEY` (Settings, Secrets and variables, Actions). Keep the
 private key out of the repository.
 
-Before any update replaces the program, the new one must pass `openomsi --self-test` (it
+Before any update replaces the program, the new one must pass `rotasim --self-test` (it
 starts, prints its version and exits). A release that cannot even load on a computer is
 refused there and never offered again.
 
@@ -180,7 +180,7 @@ publishing. The label `ci:all-platforms` builds all seven platforms from the nex
   updates the comment on every push. The files are kept for 14 days.
 - The version is `<version>-pr<number>`. The updater never offers a release to a test build,
   so it stays until you delete it.
-- The Android build is a separate app, *openOMSI PR #N* (`org.openomsi.game.pr`). It installs
+- The Android build is a separate app, *openOMSI PR #N* (`io.github.wesley5432.rotasim.pr`). It installs
   beside the release and shares its `openOMSI` folder.
 
 Build output never goes into the repository (`target/` and `dist/` are ignored).

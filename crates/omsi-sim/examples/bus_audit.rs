@@ -3,7 +3,7 @@
 //! Shift+U start-up gets the electrics and the engine going.
 //!
 //! usage: bus_audit <content folder> [name filter] [--quiet]
-//! (the OMSI 2 installation is taken from $OMSI_ROOT or ~/.openomsi-root)
+//! (the OMSI 2 installation is taken from $OMSI_ROOT or ~/.rotasim-root)
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
