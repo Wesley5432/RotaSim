@@ -305,3 +305,20 @@ fn a_wheelchair_user_waits_at_the_kerb_where_the_lift_door_stops() {
     let (second, _) = kerb_spot(pos, 0.0, gather, 1);
     assert!(second.y < at.y - 1.0);
 }
+
+/// RotaSim: a bus with no standing place at all (many mods): a free seat is the chair's
+/// place, rather than the rider never being called to the bus.
+#[test]
+fn in_a_bus_without_standing_places_the_chair_takes_a_free_seat() {
+    let (mut h, bus) = chair_bus("seats-only");
+    let mut places = bus.cabin.seats.clone();
+    for p in &mut places {
+        p.seated = true;
+    }
+    let off = vec![false; places.len()];
+    assert!(h.reserve_any_place(BusId::Player, &places, &off).is_some());
+    // standing places there, all taken: full, as before
+    let standing = bus.cabin.seats.clone();
+    h.seats.insert(BusId::Ai(3), vec![true; standing.len()]);
+    assert_eq!(h.reserve_any_place(BusId::Ai(3), &standing, &off), None);
+}

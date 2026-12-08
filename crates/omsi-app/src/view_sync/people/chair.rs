@@ -3,7 +3,8 @@
 //! `interior_cadeira1.o3d` and its wheels, put together as the bus shows them at rest, with
 //! the bus's own textures.
 //!
-//! A bus without one draws its riders seated as before.
+//! A bus without one (most mods) gets RotaSim's own (`made_chair`): a plain wheelchair of
+//! the usual size, so that its riders do not sit on thin air.
 
 use std::path::PathBuf;
 
@@ -77,6 +78,82 @@ pub(crate) fn chair_mesh(parts: &[(&MeshData, Mat4, u32)]) -> Option<MeshData> {
     Some(out)
 }
 
+/// Tyres, the seat's and backrest's fabric, the frame (RotaSim's own chair).
+const RUBBER: [f32; 4] = [0.04, 0.04, 0.045, 1.0];
+const FABRIC: [f32; 4] = [0.07, 0.08, 0.14, 1.0];
+const STEEL: [f32; 4] = [0.55, 0.56, 0.58, 1.0];
+
+/// A wheel (a short many-sided prism about the x axis) of `radius` and `width` at `centre`.
+fn add_wheel(m: &mut MeshData, centre: Vec3, radius: f32, width: f32, slot: u32) {
+    const SIDES: u32 = 16;
+    let first = m.indices.len() as u32;
+    let rim = |k: u32| {
+        let a = k as f32 / SIDES as f32 * std::f32::consts::TAU;
+        (a.cos(), a.sin())
+    };
+    // the tread
+    for k in 0..SIDES {
+        let ((c0, s0), (c1, s1)) = (rim(k), rim(k + 1));
+        let base = m.positions.len() as u32;
+        for (c, s, x) in [(c0, s0, -0.5), (c1, s1, -0.5), (c1, s1, 0.5), (c0, s0, 0.5)] {
+            m.positions.push(centre + Vec3::new(x * width, c * radius, s * radius));
+            m.normals.push(Vec3::new(0.0, c, s));
+            m.uvs.push(glam::Vec2::ZERO);
+        }
+        m.indices.extend([0, 2, 1, 0, 3, 2].map(|i| base + i));
+    }
+    // the two faces
+    for side in [-0.5f32, 0.5] {
+        let base = m.positions.len() as u32;
+        m.positions.push(centre + Vec3::X * side * width);
+        m.normals.push(Vec3::X * side.signum());
+        m.uvs.push(glam::Vec2::ZERO);
+        for k in 0..SIDES {
+            let (c, s) = rim(k);
+            m.positions.push(centre + Vec3::new(side * width, c * radius, s * radius));
+            m.normals.push(Vec3::X * side.signum());
+            m.uvs.push(glam::Vec2::ZERO);
+        }
+        for k in 0..SIDES {
+            let (a, b) = (base + 1 + k, base + 1 + (k + 1) % SIDES);
+            if side > 0.0 {
+                m.indices.extend([base, a, b]);
+            } else {
+                m.indices.extend([base, b, a]);
+            }
+        }
+    }
+    let count = m.indices.len() as u32 - first;
+    m.ranges.push((first, count, slot));
+}
+
+/// RotaSim's own wheelchair (standing on the origin, facing +y, its seat at the riders'
+/// `WHEELCHAIR_SEAT`): the drive wheels and castors (slot 0), seat and backrest (1), the
+/// frame, push handles and footrest (2).
+pub(crate) fn made_chair() -> MeshData {
+    use super::lift::add_box;
+    let seat = omsi_sim::people::wheelchair::WHEELCHAIR_SEAT;
+    let mut m = MeshData::default();
+    for x in [-0.31f32, 0.31] {
+        add_wheel(&mut m, Vec3::new(x, -0.08, 0.3), 0.3, 0.035, 0);
+        add_wheel(&mut m, Vec3::new(x * 0.7, 0.3, 0.075), 0.075, 0.03, 0);
+    }
+    add_box(&mut m, Vec3::new(-0.23, -0.2, seat - 0.05), Vec3::new(0.23, 0.22, seat - 0.01), 1);
+    add_box(&mut m, Vec3::new(-0.23, -0.26, seat), Vec3::new(0.23, -0.22, seat + 0.42), 1);
+    let t = 0.012;
+    for x in [-0.25f32, 0.25] {
+        // the side rail under the seat, the back post up to the push handle, the front leg
+        add_box(&mut m, Vec3::new(x - t, -0.26, seat - 0.07), Vec3::new(x + t, 0.3, seat - 0.05), 2);
+        add_box(&mut m, Vec3::new(x - t, -0.27, 0.15), Vec3::new(x + t, -0.25, seat + 0.48), 2);
+        add_box(&mut m, Vec3::new(x - t, -0.38, seat + 0.46), Vec3::new(x + t, -0.25, seat + 0.48), 2);
+        add_box(&mut m, Vec3::new(x * 0.7 - t, 0.29, 0.15), Vec3::new(x * 0.7 + t, 0.31, seat - 0.05), 2);
+        // the armrest
+        add_box(&mut m, Vec3::new(x - 0.02, -0.18, seat + 0.2), Vec3::new(x + 0.02, 0.15, seat + 0.23), 2);
+    }
+    add_box(&mut m, Vec3::new(-0.2, 0.3, 0.12), Vec3::new(0.2, 0.42, 0.14), 2);
+    m
+}
+
 /// The turn (about z, radians) that points a chair whose parts lie at `spots` (middle,
 /// size) to +y.
 pub(crate) fn facing_turn(spots: &[(Vec3, f32)]) -> f32 {
@@ -120,6 +197,11 @@ impl Chairs {
         self.source = None;
         let own = omsi_sim::people::own_lift::cached(path, &bus.ty.model);
         if own.chair.is_empty() {
+            let mats = [RUBBER, FABRIC, STEEL]
+                .map(|c| renderer.add_material(scene, None, omsi_render::AlphaMode::Opaque, c, false))
+                .to_vec();
+            log::info!("RotaSim: the bus has no wheelchair of its own: RotaSim's under its riders");
+            self.source = Some((renderer.add_mesh(scene, &made_chair()), mats));
             return;
         }
         let rest = bus.rest_pose();
@@ -222,5 +304,20 @@ mod tests {
         let lo = m.positions.iter().fold(Vec3::MAX, |a, p| a.min(*p));
         assert!(lo.z.abs() < 1e-5, "standing on the floor");
         assert!(chair_mesh(&[]).is_none());
+    }
+
+    #[test]
+    fn rotasims_own_chair_stands_on_the_floor_its_seat_at_the_riders_height() {
+        let m = made_chair();
+        assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len()));
+        assert_eq!(m.normals.len(), m.positions.len());
+        assert_eq!(m.uvs.len(), m.positions.len());
+        let covered: u32 = m.ranges.iter().map(|r| r.1).sum();
+        assert_eq!(covered as usize, m.indices.len());
+        assert!(m.ranges.iter().all(|r| r.2 < 3));
+        let lo = m.positions.iter().fold(Vec3::MAX, |a, p| a.min(*p));
+        let hi = m.positions.iter().fold(Vec3::MIN, |a, p| a.max(*p));
+        assert!(lo.z.abs() < 1e-4, "on the floor");
+        assert!((hi.x - lo.x) < 0.75 && (hi.y - lo.y) < 1.0 && hi.z < 1.05);
     }
 }

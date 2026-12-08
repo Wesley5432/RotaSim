@@ -105,6 +105,9 @@ pub struct Lift {
     pub door_shut: bool,
     /// The bus's own lift (`own_lift`) was moved by this one last frame.
     pub own_driven: bool,
+    /// RotaSim: the bus's own lift is moved by its own switches (not Alt+L): this one
+    /// follows it (`follow_own_lift`), and riders use it as it stands.
+    pub mirrored: bool,
     /// The bus's own lift is a ramp (`OwnLift::ramp`): out to the kerb and away, a wheelchair
     /// rolling straight between the kerb and the floor over it.
     pub ramp: bool,
@@ -128,6 +131,7 @@ impl Lift {
             rolling: false,
             door_shut: false,
             own_driven: false,
+            mirrored: false,
             ramp: false,
         })
     }
@@ -270,7 +274,10 @@ impl PeopleSim {
         let still = bn.speed.abs() < LIFT_STILL;
         let open = open_at(bn, lift.point);
         (lift.rolling, lift.door_shut) = (!still, !open);
-        lift.step(dt, still && open);
+        // (the bus's own lift moved by its own switches: where it is, not where it goes)
+        if !lift.mirrored {
+            lift.step(dt, still && open);
+        }
         if !still && !lift.stowed() && !lift.warned {
             lift.warned = true;
             self.wheelchair_note = Some(WheelchairNote::LiftOut);
@@ -284,6 +291,8 @@ impl PeopleSim {
     pub fn lift_command(&mut self) -> Option<LiftGoal> {
         let (on_it, leaving) = self.lift_riders();
         let lift = self.lift.as_mut()?;
+        // (Alt+L takes over from the bus's own switches)
+        lift.mirrored = false;
         lift.goal = lift.goal.next_for(lift.ramp, on_it, leaving);
         Some(lift.goal)
     }
@@ -323,12 +332,15 @@ impl PeopleSim {
                 lift.goal = LiftGoal::Ground;
             }
         }
-        let busy = !lift.stowed() || lift.goal != LiftGoal::Stowed;
+        let busy = (!lift.stowed() || lift.goal != LiftGoal::Stowed) && !lift.mirrored;
         if !busy && !lift.own_driven {
+            // RotaSim: idle here: the bus's own switches may move its lift - followed
+            let now = self.time;
+            follow_own_lift(lift, &own, bus, &mut self.own_lift_seen, now);
             return;
         }
-        for (name, part) in &own.drives {
-            bus.set_var(name, if busy { part.value(lift) } else { 0.0 });
+        for (k, (name, _)) in own.drives.iter().enumerate() {
+            bus.set_var(name, if busy { own.value_of(k, lift) } else { 0.0 });
         }
         lift.own_driven = busy;
     }
@@ -534,4 +546,109 @@ impl PeopleSim {
             }
         }
     }
+}
+
+/// RotaSim: what is known of a bus's own lift moved by its own switches: each driven
+/// variable's largest value seen (its end), the values last frame, and since when they stand.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OwnLiftSeen {
+    pub max: Vec<f32>,
+    pub last: Vec<f32>,
+    pub still_since: f64,
+}
+
+/// How long the bus's own lift's variables stand before it counts as where they say (s):
+/// a script may set the end at once and let the animation take its time.
+pub const OWN_SETTLE_S: f64 = 2.5;
+
+/// RotaSim: `lift` follows the bus's own lift, moved by the bus's own switches (its scripts),
+/// read from its variables at `now`: stowed, out at the floor or down at the kerb, as they
+/// stand; on the way while they change. Without it a mod whose lift the player lowered with
+/// the bus's own button left the wheelchair riders waiting by it for ever.
+pub fn follow_own_lift(
+    lift: &mut Lift,
+    own: &super::own_lift::OwnLift,
+    bus: &crate::VehicleInstance,
+    seen: &mut OwnLiftSeen,
+    now: f64,
+) {
+    let n = own.drives.len();
+    if n == 0 {
+        return;
+    }
+    if seen.max.len() != n {
+        *seen = OwnLiftSeen {
+            max: vec![0.0; n],
+            last: vec![0.0; n],
+            still_since: now,
+        };
+    }
+    let values: Vec<f32> = own
+        .drives
+        .iter()
+        .map(|(name, _)| bus.var(name).filter(|v| v.is_finite()).unwrap_or(0.0).abs())
+        .collect();
+    if values
+        .iter()
+        .zip(&seen.last)
+        .any(|(v, l)| (v - l).abs() > 1e-3)
+    {
+        seen.still_since = now;
+    }
+    seen.last.clone_from(&values);
+    for (m, v) in seen.max.iter_mut().zip(&values) {
+        *m = m.max(*v);
+    }
+    let frac = |k: usize| {
+        if seen.max[k] > 1e-3 {
+            values[k] / seen.max[k]
+        } else {
+            0.0
+        }
+    };
+    let part = |p: super::own_lift::LiftPart| {
+        (0..n)
+            .filter(|&k| own.drives[k].1 == p)
+            .map(frac)
+            .fold(None, |a: Option<f32>, f| Some(a.map_or(f, |a| a.max(f))))
+    };
+    use super::own_lift::LiftPart;
+    let (out, low) = match (
+        part(LiftPart::Out),
+        part(LiftPart::Low),
+        part(LiftPart::Whole),
+    ) {
+        (o, Some(l), w) => (o.or(w).unwrap_or(if l > 0.02 { 1.0 } else { 0.0 }), l),
+        // (a ramp, or a lift moved by one variable: its end is at the kerb)
+        (o, None, w) => {
+            let f = o.unwrap_or(0.0).max(w.unwrap_or(0.0));
+            (f, f)
+        }
+    };
+    let settled = now - seen.still_since >= OWN_SETTLE_S;
+    let snap = |f: f32| {
+        if f <= 0.02 {
+            0.0
+        } else if f >= 0.95 && settled {
+            1.0
+        } else {
+            f.min(0.99)
+        }
+    };
+    let (out, low) = (snap(out), snap(low));
+    if out <= 0.0 && low <= 0.0 {
+        if lift.mirrored {
+            (lift.out, lift.low, lift.goal, lift.mirrored) = (0.0, 0.0, LiftGoal::Stowed, false);
+        }
+        return;
+    }
+    lift.mirrored = true;
+    (lift.out, lift.low) = (out, low);
+    lift.goal = if low >= 1.0 {
+        LiftGoal::Ground
+    } else if out >= 1.0 {
+        LiftGoal::Level
+    } else {
+        lift.goal
+    };
 }

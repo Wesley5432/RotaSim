@@ -486,6 +486,8 @@ pub struct PeopleSim {
     /// in the settings), and the lift as it is (see `lift`).
     pub lift_on: bool,
     pub lift: Option<super::lift::Lift>,
+    /// RotaSim: the bus's own lift as its own switches move it (`lift::follow_own_lift`).
+    pub own_lift_seen: super::lift::OwnLiftSeen,
     /// The chance a boarding passenger takes a standing place although a seat is free
     /// (`standing_chance` in the settings).
     pub stand_chance: f32,

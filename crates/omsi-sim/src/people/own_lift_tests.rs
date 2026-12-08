@@ -149,6 +149,7 @@ fn a_lift_variable_follows_what_its_name_says() {
         rolling: false,
         door_shut: false,
         own_driven: false,
+        mirrored: false,
         ramp: false,
     };
     assert_eq!(LiftPart::Out.value(&lift), 1.0);
@@ -235,4 +236,25 @@ fn the_lift_goes_where_its_rider_needs_it() {
     // a ramp: out and away, whoever is on it
     assert_eq!(Stowed.next_for(true, false, true), Ground);
     assert_eq!(Ground.next_for(true, true, false), Stowed);
+}
+
+/// RotaSim: a rotation turned a degree per unit takes degrees (a quarter turn for the whole
+/// way); one with its own factor, and a translation, take 0 .. 1.
+#[test]
+fn a_lift_turned_by_degrees_is_driven_in_degrees() {
+    let rot = |factor: f32| omsi_model::Animation {
+        kind: Some(omsi_model::AnimKind::Rot),
+        variable: "elevador_ang".into(),
+        factor,
+        ..Default::default()
+    };
+    assert_eq!(super::own_lift::anim_scale(&rot(1.0)), 90.0);
+    assert_eq!(super::own_lift::anim_scale(&rot(-1.0)), 90.0);
+    assert_eq!(super::own_lift::anim_scale(&rot(90.0)), 1.0);
+    let trans = omsi_model::Animation {
+        kind: Some(omsi_model::AnimKind::Trans),
+        variable: "elevador_desce".into(),
+        ..Default::default()
+    };
+    assert_eq!(super::own_lift::anim_scale(&trans), 1.0);
 }

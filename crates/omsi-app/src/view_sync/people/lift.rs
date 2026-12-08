@@ -33,7 +33,7 @@ pub(crate) struct LiftDrawn {
 }
 
 /// A box from `lo` to `hi` into `m`, drawn with material slot `slot`.
-fn add_box(m: &mut MeshData, lo: Vec3, hi: Vec3, slot: u32) {
+pub(crate) fn add_box(m: &mut MeshData, lo: Vec3, hi: Vec3, slot: u32) {
     let first = m.indices.len() as u32;
     let faces: [(Vec3, [Vec3; 4]); 6] = [
         (Vec3::X, [Vec3::new(hi.x, lo.y, lo.z), Vec3::new(hi.x, hi.y, lo.z), Vec3::new(hi.x, hi.y, hi.z), Vec3::new(hi.x, lo.y, hi.z)]),
@@ -223,6 +223,7 @@ mod tests {
             rolling: false,
             door_shut: false,
             own_driven: false,
+        mirrored: false,
             ramp: false,
         };
         assert_eq!(rails_up(&l), 0.0);

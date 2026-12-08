@@ -204,7 +204,9 @@ impl PeopleSim {
         }
         // (the player's bus with its lift: by the lift's door)
         if let Some(d) = self.lift_door_of(bn) {
-            return self.reserve_by_a_door(bn.id, &bn.cabin.seats, off, &[d]);
+            if let Some(k) = self.reserve_by_a_door(bn.id, &bn.cabin.seats, off, &[d]) {
+                return Some(k);
+            }
         }
         let count = bn.cabin.entries.len();
         let player = bn.id == BusId::Player;
@@ -220,6 +222,38 @@ impl PeopleSim {
             .map(|(_, d)| d.clone())
             .collect();
         self.reserve_by_a_door(bn.id, &bn.cabin.seats, off, &doors)
+            .or_else(|| self.reserve_any_place(bn.id, &bn.cabin.seats, off))
+    }
+
+    /// RotaSim: a bus with no free standing place by a door a wheelchair may use (many mods'
+    /// articulated buses have none in the lift's section, some none at all): any free
+    /// standing place, else - in a bus with no standing place at all - any free seat: the
+    /// chair stands there. Without it the rider
+    /// was never called to the bus, and did not even wait for its lift.
+    pub(super) fn reserve_any_place(
+        &mut self,
+        bus: BusId,
+        places: &[Seat],
+        off: &[bool],
+    ) -> Option<usize> {
+        let taken = self.seats.get(&bus);
+        let free = |k: usize| {
+            !taken.is_some_and(|t| t.get(k).copied().unwrap_or(false))
+                && !off.get(k).copied().unwrap_or(false)
+        };
+        // (a seat only in a bus with no standing place at all: one whose standing places
+        // are all taken is full, as before)
+        let standing = places.iter().any(|p| !p.seated);
+        let k = (0..places.len())
+            .find(|&k| !places[k].seated && free(k))
+            .or_else(|| (0..places.len()).find(|&k| !standing && free(k)))?;
+        let n = places.len();
+        let seats = self.seats.entry(bus).or_insert_with(|| vec![false; n]);
+        if seats.len() < n {
+            seats.resize(n, false);
+        }
+        seats[k] = true;
+        Some(k)
     }
 
     /// How many wheelchair users have a place in bus `bus`: riding it, or on their way in.

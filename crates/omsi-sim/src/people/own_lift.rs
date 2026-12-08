@@ -86,6 +86,10 @@ pub enum LiftPart {
 pub struct OwnLift {
     /// The variables its lift's meshes are animated by, and what each follows.
     pub drives: Vec<(String, LiftPart)>,
+    /// RotaSim: what each of `drives` is multiplied by: the variable of a rotation turned
+    /// by 1 a degree (`factor` about 1) takes degrees, a quarter turn for the whole way
+    /// (written 0 .. 1 it moved the lift by one degree: it seemed not to move at all).
+    pub scale: Vec<f32>,
     /// The meshes of its wheelchair (indices into `model.meshes`), the chair itself first,
     /// without anybody sitting in it.
     pub chair: Vec<usize>,
@@ -108,6 +112,14 @@ fn lift_variable(v: &str) -> bool {
         && !has_any(&v, NOT_LIFT)
         && !has_any(&v, CHAIR_WORDS)
         && !v.starts_with("rotasim_")
+}
+
+/// What a lift animation's variable is multiplied by for the whole way (see `OwnLift::scale`).
+pub fn anim_scale(a: &omsi_model::Animation) -> f32 {
+    match a.kind {
+        Some(omsi_model::AnimKind::Rot) if a.factor.abs() <= 2.0 => 90.0,
+        _ => 1.0,
+    }
 }
 
 /// A mesh's file name, lower case, without its folder.
@@ -171,7 +183,7 @@ impl OwnLift {
             let before = own.drives.len();
             for a in &m.animations {
                 if by_file || lift_variable(&a.variable) {
-                    own.drive(&a.variable);
+                    own.drive_anim(a);
                 }
             }
             // moved by what it hangs on: a pivot (a dummy) the author animated in its place
@@ -193,7 +205,7 @@ impl OwnLift {
                         break;
                     }
                     for a in &up.animations {
-                        own.drive(&a.variable);
+                        own.drive_anim(a);
                     }
                     if own.drives.len() > before {
                         break;
@@ -214,6 +226,21 @@ impl OwnLift {
         own.chair = chair_meshes(model);
         own.spaces = chair_spaces(model);
         own
+    }
+
+    /// The variable of animation `a` driven with the lift, in its units (see `scale`).
+    fn drive_anim(&mut self, a: &omsi_model::Animation) {
+        let before = self.drives.len();
+        self.drive(&a.variable);
+        if self.drives.len() > before {
+            self.scale.push(anim_scale(a));
+        }
+    }
+
+    /// What variable `name` takes for the lift as it is now.
+    pub fn value_of(&self, k: usize, lift: &super::lift::Lift) -> f32 {
+        let (_, part) = &self.drives[k];
+        part.value(lift) * self.scale.get(k).copied().unwrap_or(1.0)
     }
 
     /// Variable `v` driven with the lift, unless it is no variable (a number), RotaSim's
@@ -316,6 +343,22 @@ pub fn cached(path: &PathBuf, model: &Model) -> Arc<OwnLift> {
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
     seen.get_or_insert_with(HashMap::new)
         .entry(path.clone())
-        .or_insert_with(|| Arc::new(OwnLift::of(model)))
+        .or_insert_with(|| {
+            let own = OwnLift::of(model);
+            if own.has_lift() || !own.chair.is_empty() {
+                log::info!(
+                    "own lift of {}: driven {:?} (scaled {:?}), ramp {}, chair meshes {}, spaces {}",
+                    path.display(),
+                    own.drives,
+                    own.scale,
+                    own.ramp,
+                    own.chair.len(),
+                    own.spaces
+                );
+            } else {
+                log::info!("own lift of {}: none (RotaSim's own is drawn)", path.display());
+            }
+            Arc::new(own)
+        })
         .clone()
 }
