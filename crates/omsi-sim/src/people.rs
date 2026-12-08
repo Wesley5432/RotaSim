@@ -117,6 +117,9 @@ pub mod chair_bay;
 #[cfg(test)]
 mod chair_bay_tests;
 pub mod lift;
+pub mod lift_mesh;
+#[cfg(test)]
+mod lift_mesh_tests;
 #[cfg(test)]
 mod lift_tests;
 pub mod own_lift;

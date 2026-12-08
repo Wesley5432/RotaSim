@@ -335,8 +335,22 @@ impl PeopleSim {
         // (RotaSim: a lift the model does not animate is moved by this one, always)
         if !own.moved.is_empty() {
             lift.mirrored = false;
-            let shift = super::own_lift::OwnLift::moved_shift(lift);
-            bus.lift_shift = Some((own.moved.clone(), shift));
+            bus.lift_shift = Some(match super::lift_mesh::split_of(&bus.ty.model.path) {
+                // (split as the bus was loaded: the platform out past the bus side, down to
+                // the road)
+                Some(s) => (
+                    s.moving.clone(),
+                    super::lift_mesh::shift(
+                        lift.side, lift.half, s.inner, s.bottom, lift.out, lift.low,
+                    ),
+                ),
+                None => (
+                    (0..bus.ty.meshes.len())
+                        .filter(|&k| own.moved.contains(&bus.ty.meshes[k].def_index))
+                        .collect(),
+                    super::own_lift::OwnLift::moved_shift(lift),
+                ),
+            });
             return;
         }
         bus.lift_shift = None;

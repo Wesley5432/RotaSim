@@ -16,7 +16,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The bus's own lift, animated by RotaSim**: a mod with a lift modelled but not animated
   (its meshes named as a lift, moved by no variable) gets no RotaSim platform any more: its own
   meshes are moved by RotaSim's lift, out of the door and down to the kerb, from where the
-  model has them.
+  model has them. A lift modelled as one mesh (`TS_Elevador.o3d` and most Brazilian mods'
+  lifts: the posts, handrails and control box with the platform) is split as the bus loads:
+  what rises above the floor, and what touches it, stands; the platform with its rails and
+  handles goes out until its inner edge is past the bus side, then down to the road.
 - **A wheelchair stands in the way**: nobody walks through a rider in a wheelchair any more,
   waiting at a door, on the lift or parked; and a bus whose wheelchair could not be used (its
   meshes not loaded, or no wheelchair's size) shows RotaSim's own under its riders instead of

@@ -157,9 +157,9 @@ impl VehicleInstance {
         // (RotaSim: the bus's own lift, unanimated by its model, moved by RotaSim's)
         if let Some((defs, shift)) = &self.lift_shift {
             let by = Mat4::from_translation(*shift);
-            for (i, m) in self.ty.meshes.iter().enumerate() {
-                if defs.contains(&m.def_index) {
-                    self.mesh_transforms[i] = by * self.mesh_transforms[i];
+            for &i in defs {
+                if let Some(t) = self.mesh_transforms.get_mut(i) {
+                    *t = by * *t;
                 }
             }
         }
