@@ -1,7 +1,6 @@
 # Changelog
 
 <!-- Renderer removal follow-up -->
-- A bus whose heater script starts its cabin far from the outside air (6 °C on a 26 °C night) starts with the outside air instead: passengers no longer complain about the cold right after the start.
 - Preserve the selected graphics API when the game saves settings.
 - Update the wgpu fork to revision 2c7697d2, including its GLES program-cache deadlock fix.
 
@@ -10,6 +9,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 [Releases](https://github.com/Wesley5432/RotaSim/releases) page.
 
 ## 0.1.1 (RotaSim, 2026-12-07)
+
+- A bus whose heater script starts its cabin far from the outside air (6 °C on a 26 °C night) starts with the outside air instead: passengers no longer complain about the cold right after the start.
 
 ### A live loading screen and a fuller Home page
 
