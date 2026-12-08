@@ -150,6 +150,7 @@ fn a_lift_variable_follows_what_its_name_says() {
         door_shut: false,
         own_driven: false,
         mirrored: false,
+        deck: None,
         ramp: false,
     };
     assert_eq!(LiftPart::Out.value(&lift), 1.0);
@@ -305,6 +306,7 @@ interior\\bancos.o3d
         door_shut: false,
         own_driven: false,
         mirrored: false,
+        deck: None,
         ramp: false,
     };
     let s = OwnLift::moved_shift(&lift);

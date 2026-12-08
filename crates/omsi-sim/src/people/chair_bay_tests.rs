@@ -61,12 +61,24 @@ fn a_bus_without_open_floor_near_the_lift_has_no_space() {
 
 #[test]
 fn the_chair_parks_by_the_wall_not_in_the_aisle() {
-    // a place in the aisle moves towards its nearer side, by 0.3 m at most
+    // a place in the aisle moves towards its nearer side, by 0.5 m at most
     let at = bay_spot(Vec3::new(0.2, -1.0, 0.4), 1.25);
-    assert!((at.x - 0.5).abs() < 1e-5, "{at:?}");
+    assert!((at.x - 0.7).abs() < 1e-5, "{at:?}");
+    let at = bay_spot(Vec3::new(-0.1, -1.0, 0.4), 1.25);
+    assert!((at.x + 0.6).abs() < 1e-5, "{at:?}");
     assert_eq!((at.y, at.z), (-1.0, 0.4));
     // one already by the wall stays
     assert_eq!(bay_spot(Vec3::new(-0.9, 0.0, 0.4), 1.25).x, -0.9);
     // facing the rear
     assert!((BAY_YAW - std::f64::consts::PI).abs() < 1e-9);
+}
+
+#[test]
+fn the_space_lies_across_the_bus_from_the_lift_door() {
+    // as the TS mods have it: the lift on the right, the space (grab bar, sign) on the left
+    // wall across from it; a place by the door just as near is in the way of those boarding
+    let places = [place(0.75, -0.9, false, 0), place(-0.75, -0.9, false, 0)];
+    assert_eq!(find_bay(&places, &door(-0.5, 0)), Some(1));
+    // with nothing across, the door's side does
+    assert_eq!(find_bay(&places[..1], &door(-0.5, 0)), Some(0));
 }

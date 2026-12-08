@@ -109,4 +109,11 @@ fn the_bus_keeps_the_posts_and_gets_the_platform_as_a_mesh_of_its_own() {
     let down = shift(1.0, 1.22, s.inner, s.bottom, 1.0, 1.0);
     assert!((down.z + 0.365).abs() < 1e-5);
     assert_eq!(shift(-1.0, 1.22, s.inner, s.bottom, 0.0, 0.0), Vec3::ZERO);
+    // a wheelchair stands on the platform's floor, not on its rail
+    let deck = s.deck.expect("a deck");
+    assert!(
+        (deck.x - 0.84).abs() < 1e-4 && (deck.y + 0.56).abs() < 1e-4,
+        "{deck:?}"
+    );
+    assert!((deck.z - 0.46).abs() < 1e-5);
 }

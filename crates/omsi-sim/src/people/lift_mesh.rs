@@ -28,6 +28,26 @@ pub struct LiftSplit {
     pub moving: Vec<usize>,
     pub inner: f32,
     pub bottom: f32,
+    /// The top of its platform where the model has it, the middle of its floor (bus frame):
+    /// where a wheelchair stands on it (see `deck_of`).
+    pub deck: Option<Vec3>,
+}
+
+/// How high over the moving part's lowest point (m) its floor may lie: the platform's deck
+/// and its lip, not its rails and handles.
+const DECK_DEPTH: f32 = 0.15;
+
+/// The top of the platform of moving lift part `points` (bus frame): the middle, in plan, of
+/// its lowest `DECK_DEPTH`, at the highest point of that.
+pub fn deck_of(points: &[Vec3]) -> Option<Vec3> {
+    let bottom = points.iter().map(|p| p.z).fold(f32::MAX, f32::min);
+    let (lo, hi) = points
+        .iter()
+        .filter(|p| p.z <= bottom + DECK_DEPTH)
+        .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| {
+            (lo.min(*p), hi.max(*p))
+        });
+    (lo.x <= hi.x).then(|| Vec3::new((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, hi.z))
 }
 
 /// Which triangles of `m` move (see the module): None when the mesh has nothing standing
@@ -146,6 +166,7 @@ where
 {
     let mut moving = Vec::new();
     let (mut inner, mut bottom) = (f32::MAX, f32::MAX);
+    let mut points: Vec<Vec3> = Vec::new();
     for k in 0..meshes.len() {
         if !moved.contains(&def_of(&meshes[k])) {
             continue;
@@ -171,13 +192,15 @@ where
                 .unwrap_or(Vec3::ZERO);
             inner = inner.min(p.x.abs());
             bottom = bottom.min(p.z);
+            points.push(p);
         }
         moving.push(at);
     }
-    (!moving.is_empty()).then_some(LiftSplit {
+    (!moving.is_empty()).then(|| LiftSplit {
         moving,
         inner,
         bottom,
+        deck: deck_of(&points),
     })
 }
 

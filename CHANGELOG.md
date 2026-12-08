@@ -20,13 +20,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   lifts: the posts, handrails and control box with the platform) is split as the bus loads:
   what rises above the floor, and what touches it, stands; the platform with its rails and
   handles goes out until its inner edge is past the bus side, then down to the road.
+  The rider in a wheelchair rolls onto that platform (the middle of its floor) and rides
+  up and down on it, no longer on the place of RotaSim's own platform beside it.
 - **A wheelchair stands in the way**: nobody walks through a rider in a wheelchair any more,
   waiting at a door, on the lift or parked; and a bus whose wheelchair could not be used (its
   meshes not loaded, or no wheelchair's size) shows RotaSim's own under its riders instead of
   none.
 - **The wheelchair space ("box do cadeirante")**: a bus with a lift is looked over for its
   wheelchair space, a standing place on open floor (no seat over it) by the lift's door. The
-  rider who comes up the lift parks there by the wall, facing the rear with the chair's back to
+  rider who comes up the lift parks there by the wall (rather across the bus from the lift
+  door, as Brazilian buses and the TS mods have it), facing the rear with the chair's back to
   a backrest, and is belted in (a strap across the chest and one across the lap; the belt is
   undone before getting off). A bus whose model has no lift of its own gets RotaSim's padded
   backrest on its post; one with no lift, or no such floor, has no space, and its riders stand

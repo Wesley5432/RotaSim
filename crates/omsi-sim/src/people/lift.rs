@@ -108,6 +108,10 @@ pub struct Lift {
     /// RotaSim: the bus's own lift is moved by its own switches (not Alt+L): this one
     /// follows it (`follow_own_lift`), and riders use it as it stands.
     pub mirrored: bool,
+    /// RotaSim: the top of the bus's own platform now, the middle of its floor (bus frame),
+    /// where its model has one RotaSim moves (`lift_mesh`): the rider rides on it, not on
+    /// RotaSim's own platform's place.
+    pub deck: Option<Vec3>,
     /// The bus's own lift is a ramp (`OwnLift::ramp`): out to the kerb and away, a wheelchair
     /// rolling straight between the kerb and the floor over it.
     pub ramp: bool,
@@ -132,6 +136,7 @@ impl Lift {
             door_shut: false,
             own_driven: false,
             mirrored: false,
+            deck: None,
             ramp: false,
         })
     }
@@ -181,6 +186,9 @@ impl Lift {
     /// The middle of the platform's top (bus frame): from under the floor out past the bus
     /// side at the floor's height, then down to the ground (the bus frame's z 0).
     pub fn platform_top(&self) -> Vec3 {
+        if let Some(d) = self.deck {
+            return d;
+        }
         let x_in = self.half - PLATFORM_OUT * 0.5 - 0.05;
         let x_out = self.half + PLATFORM_OUT * 0.5 + 0.02;
         let x = x_in + (x_out - x_in) * self.out;
@@ -191,6 +199,11 @@ impl Lift {
 
     /// Where a wheelchair waits on the kerb for the platform, in front of it (bus frame).
     pub fn kerb_spot(&self) -> Vec3 {
+        if let Some(d) = self.deck {
+            // (in front of the bus's own platform, where it comes down)
+            let out = self.half.max(d.x.abs() - 0.4) + PLATFORM_OUT + 0.6;
+            return Vec3::new(self.side * out, d.y, 0.0);
+        }
         let x = self.half + PLATFORM_OUT + 0.6;
         Vec3::new(self.side * x, self.at.y, 0.0)
     }
@@ -335,15 +348,18 @@ impl PeopleSim {
         // (RotaSim: a lift the model does not animate is moved by this one, always)
         if !own.moved.is_empty() {
             lift.mirrored = false;
+            // (the rider on the bus's own platform, as far out and down as it is now)
+            lift.deck = None;
             bus.lift_shift = Some(match super::lift_mesh::split_of(&bus.ty.model.path) {
                 // (split as the bus was loaded: the platform out past the bus side, down to
                 // the road)
-                Some(s) => (
-                    s.moving.clone(),
-                    super::lift_mesh::shift(
+                Some(s) => {
+                    let by = super::lift_mesh::shift(
                         lift.side, lift.half, s.inner, s.bottom, lift.out, lift.low,
-                    ),
-                ),
+                    );
+                    lift.deck = s.deck.map(|d| d + by);
+                    (s.moving.clone(), by)
+                }
                 None => (
                     (0..bus.ty.meshes.len())
                         .filter(|&k| own.moved.contains(&bus.ty.meshes[k].def_index))
