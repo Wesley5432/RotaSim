@@ -8,6 +8,9 @@ fn raised_by_ground(world: &dyn World, floor: f64, x: f64, y: f64) -> f64 {
     world.walk_height_near(x, y, floor).filter(|g| *g > floor).unwrap_or(floor)
 }
 
+/// RotaSim: how near (m) somebody walking comes to a wheelchair before it is in their way.
+const WHEELCHAIR_REACH: f64 = 0.8;
+
 impl PeopleSim {
     /// The world position and heading of a passenger.
     pub fn pax_world(&self, p: &Pax, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) -> Option<(DVec3, f64)> {
@@ -520,7 +523,9 @@ impl PeopleSim {
                 State::Strolling(_) => (None, 8, None, None, 0, 0),
                 _ => continue,
             };
-            if o_st == 0 || o_st == 3 {
+            // (RotaSim: a wheelchair stands in the way still too: nobody walks through it -
+            // the rider waiting at a door or on its lift, parked in the aisle)
+            if (o_st == 0 || o_st == 3) && !o.wheelchair {
                 continue;
             }
             if o_task == Some(Task::ToBus) && me.task == Task::WalkingToBus {
@@ -535,7 +540,9 @@ impl PeopleSim {
             }
             let d2 = d.truncate();
             let dist = d2.length();
-            if !(dist < 0.6) {
+            // (a chair takes more floor than a person standing)
+            let reach = if o.wheelchair { WHEELCHAIR_REACH } else { 0.6 };
+            if !(dist < reach) {
                 continue;
             }
             let dn = if dist > 0.0 { d2 / dist } else { DVec2::ZERO };

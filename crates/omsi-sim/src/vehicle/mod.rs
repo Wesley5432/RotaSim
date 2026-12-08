@@ -144,6 +144,10 @@ pub struct VehicleInstance {
     cab_wheel_rotation: u32,
     /// Current mesh-space transforms, parallel to `ty.meshes`.
     pub mesh_transforms: Vec<Mat4>,
+    /// RotaSim: the bus's own lift meshes its model does not animate (their indices in
+    /// `ty.model.meshes`) and the shift RotaSim's lift gives them now (bus frame), applied
+    /// on top of their animations (see `people::own_lift::OwnLift::moved`).
+    pub lift_shift: Option<(Vec<usize>, glam::Vec3)>,
     pub mesh_props: Vec<MeshProps>,
     pub physics: VehiclePhysics,
     /// `[texttexture]` states, parallel to `ty.model.text_textures`.

@@ -154,6 +154,15 @@ impl VehicleInstance {
             self.state.vars[id] = v;
         }
         crate::anim::apply_parents(&self.animators, &mut self.mesh_transforms);
+        // (RotaSim: the bus's own lift, unanimated by its model, moved by RotaSim's)
+        if let Some((defs, shift)) = &self.lift_shift {
+            let by = Mat4::from_translation(*shift);
+            for (i, m) in self.ty.meshes.iter().enumerate() {
+                if defs.contains(&m.def_index) {
+                    self.mesh_transforms[i] = by * self.mesh_transforms[i];
+                }
+            }
+        }
         self.seat_wheels();
         self.track_wipers(dt);
         if let Some(want) = omsi_cfg::flags::OMSI_DEBUG_ANIM.var() {

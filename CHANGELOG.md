@@ -13,6 +13,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Faster loading**: the bus you drive is read once, beside the map while it loads, and put down from that read; it was read again from its files at the end of the load, with the screen standing still (seconds for a heavy mod).
 - **Multiplayer: drive another player's bus.** *Vehicle options → Drive another player's bus...*: the same model in the same paint, their own repaint included, from the files already fetched to draw them.
 - **Multiplayer: the conductor (cobrador).** The conductor of a bus now sits in its conductor's seat (`G`: the free seat nearest the cash desk) and works its wheelchair lift or ramp (`Alt+L`), helping wheelchair passengers on and off.
+- **The bus's own lift, animated by RotaSim**: a mod with a lift modelled but not animated
+  (its meshes named as a lift, moved by no variable) gets no RotaSim platform any more: its own
+  meshes are moved by RotaSim's lift, out of the door and down to the kerb, from where the
+  model has them.
+- **A wheelchair stands in the way**: nobody walks through a rider in a wheelchair any more,
+  waiting at a door, on the lift or parked; and a bus whose wheelchair could not be used (its
+  meshes not loaded, or no wheelchair's size) shows RotaSim's own under its riders instead of
+  none.
 - **The wheelchair space ("box do cadeirante")**: a bus with a lift is looked over for its
   wheelchair space, a standing place on open floor (no seat over it) by the lift's door. The
   rider who comes up the lift parks there by the wall, facing the rear with the chair's back to

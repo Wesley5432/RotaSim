@@ -95,6 +95,11 @@ pub struct OwnLift {
     pub chair: Vec<usize>,
     /// Its lift is a ramp, folded out to the kerb and back (no platform going up and down).
     pub ramp: bool,
+    /// RotaSim: the meshes of a lift the model has but does not animate (named as a lift,
+    /// moved by no variable: nothing in `drives`), with the parts hung on them: RotaSim moves
+    /// them itself (`moved_shift`) as its lift goes, out of the door and down to the kerb,
+    /// from where the model has them (stowed in the doorway, at the floor).
+    pub moved: Vec<usize>,
     /// The wheelchair spaces it has modelled: its wheelchairs, those shown one instead of the
     /// other (by the same `[visible]` variable, the VIP IV's two layouts) counted once.
     pub spaces: usize,
@@ -222,6 +227,9 @@ impl OwnLift {
                 names.push(' ');
             }
         }
+        if own.drives.is_empty() {
+            own.moved = unanimated_lift(model);
+        }
         own.ramp = has_any(&names, RAMP_WORDS) && !has_any(&names, PLATFORM_WORDS);
         own.chair = chair_meshes(model);
         own.spaces = chair_spaces(model);
@@ -259,8 +267,52 @@ impl OwnLift {
 
     /// Whether the bus has a lift of its own (then RotaSim draws none).
     pub fn has_lift(&self) -> bool {
-        !self.drives.is_empty()
+        !self.drives.is_empty() || !self.moved.is_empty()
     }
+
+    /// The shift (bus frame) of the `moved` meshes for lift `lift`: across out of the door by
+    /// the platform's depth, then down by the floor's height to the kerb.
+    pub fn moved_shift(lift: &Lift) -> glam::Vec3 {
+        let out = lift.out.clamp(0.0, 1.0) * super::lift::PLATFORM_OUT;
+        let down = lift.low.clamp(0.0, 1.0) * lift.at.z.max(0.0);
+        glam::Vec3::new(lift.side * out, 0.0, -down)
+    }
+}
+
+/// The meshes of a lift `model` has but animates by nothing (see `OwnLift::moved`): named as
+/// a lift, hung on nothing, no button (`[mouseevent]`), lamp or wheelchair; then the meshes
+/// hung on them.
+fn unanimated_lift(model: &Model) -> Vec<usize> {
+    let mut moved: Vec<usize> = (0..model.meshes.len())
+        .filter(|&i| {
+            let m = &model.meshes[i];
+            let f = file_name(m);
+            has_any(&f, LIFT_WORDS)
+                && !has_any(&f, NOT_LIFT)
+                && !has_any(&f, CHAIR_WORDS)
+                && m.mouse_event.is_none()
+                && m.animations.is_empty()
+                // (one hung on something is moved with it: a ramp on a door leaf)
+                && m.anim_parent.is_none()
+        })
+        .collect();
+    let mut k = 0;
+    while k < moved.len() {
+        let id = model.meshes[moved[k]].mesh_ident.as_deref().map(str::trim);
+        if let Some(id) = id.filter(|s| !s.is_empty()) {
+            for (i, m) in model.meshes.iter().enumerate() {
+                let hung = m
+                    .anim_parent
+                    .as_deref()
+                    .is_some_and(|p| p.trim().eq_ignore_ascii_case(id));
+                if hung && !moved.contains(&i) {
+                    moved.push(i);
+                }
+            }
+        }
+        k += 1;
+    }
+    moved
 }
 
 /// The meshes of the first wheelchair in `model` (see [`chair_roots`]), then the parts hung
@@ -347,10 +399,11 @@ pub fn cached(path: &PathBuf, model: &Model) -> Arc<OwnLift> {
             let own = OwnLift::of(model);
             if own.has_lift() || !own.chair.is_empty() {
                 log::info!(
-                    "own lift of {}: driven {:?} (scaled {:?}), ramp {}, chair meshes {}, spaces {}",
+                    "own lift of {}: driven {:?} (scaled {:?}), moved by RotaSim {}, ramp {}, chair meshes {}, spaces {}",
                     path.display(),
                     own.drives,
                     own.scale,
+                    own.moved.len(),
                     own.ramp,
                     own.chair.len(),
                     own.spaces

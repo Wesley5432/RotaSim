@@ -332,6 +332,14 @@ impl PeopleSim {
                 lift.goal = LiftGoal::Ground;
             }
         }
+        // (RotaSim: a lift the model does not animate is moved by this one, always)
+        if !own.moved.is_empty() {
+            lift.mirrored = false;
+            let shift = super::own_lift::OwnLift::moved_shift(lift);
+            bus.lift_shift = Some((own.moved.clone(), shift));
+            return;
+        }
+        bus.lift_shift = None;
         let busy = (!lift.stowed() || lift.goal != LiftGoal::Stowed) && !lift.mirrored;
         if !busy && !lift.own_driven {
             // RotaSim: idle here: the bus's own switches may move its lift - followed

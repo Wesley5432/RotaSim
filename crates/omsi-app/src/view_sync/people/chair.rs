@@ -160,6 +160,19 @@ pub(crate) fn made_chair() -> MeshData {
     m
 }
 
+/// Whether `m` (standing on the origin) is the size of a wheelchair: 0.4 .. 1.0 m across,
+/// 0.5 .. 1.5 m long, 0.6 .. 1.6 m tall (with somebody modelled in it).
+fn chair_sized(m: &MeshData) -> bool {
+    let (lo, hi) = m
+        .positions
+        .iter()
+        .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+    let s = hi - lo;
+    (0.4..=1.0).contains(&s.x.min(s.y))
+        && (0.5..=1.5).contains(&s.x.max(s.y))
+        && (0.6..=1.6).contains(&s.z)
+}
+
 /// A strap from `a` to `b`, `width` wide and `thick` thick, its flat side facing +y or -y
 /// (across a rider's chest or lap).
 fn add_strap(m: &mut MeshData, a: Vec3, b: Vec3, width: f32, thick: f32, slot: u32) {
@@ -260,12 +273,15 @@ impl Chairs {
             .map(|c| renderer.add_material(scene, None, omsi_render::AlphaMode::Opaque, c, false))
             .to_vec();
         self.belt = Some((renderer.add_mesh(scene, &belt_mesh(!own.has_lift())), belt_mats));
-        if own.chair.is_empty() {
+        let made = |renderer: &Renderer, scene: &mut Scene| {
             let mats = [RUBBER, FABRIC, STEEL]
                 .map(|c| renderer.add_material(scene, None, omsi_render::AlphaMode::Opaque, c, false))
                 .to_vec();
+            Some((renderer.add_mesh(scene, &made_chair()), mats))
+        };
+        if own.chair.is_empty() {
             log::info!("RotaSim: the bus has no wheelchair of its own: RotaSim's under its riders");
-            self.source = Some((renderer.add_mesh(scene, &made_chair()), mats));
+            self.source = made(renderer, scene);
             return;
         }
         let rest = bus.rest_pose();
@@ -287,9 +303,17 @@ impl Chairs {
             }
         }
         let parts: Vec<(&MeshData, Mat4, u32)> = datas.iter().map(|(d, p, n)| (d, *p, *n)).collect();
-        if let Some(mesh) = chair_mesh(&parts) {
-            log::info!("RotaSim: the bus's own wheelchair ({} meshes) under its riders", parts.len());
-            self.source = Some((renderer.add_mesh(scene, &mesh), mats));
+        match chair_mesh(&parts).filter(chair_sized) {
+            Some(mesh) => {
+                log::info!("RotaSim: the bus's own wheelchair ({} meshes) under its riders", parts.len());
+                self.source = Some((renderer.add_mesh(scene, &mesh), mats));
+            }
+            // (its meshes not loaded, or what was taken for one no wheelchair - a seat, a
+            // whole row: RotaSim's own, rather than a rider on thin air)
+            None => {
+                log::info!("RotaSim: the bus's wheelchair could not be used: RotaSim's under its riders");
+                self.source = made(renderer, scene);
+            }
         }
     }
 
@@ -391,6 +415,28 @@ mod tests {
         let lo = m.positions.iter().fold(Vec3::MAX, |a, p| a.min(*p));
         assert!(lo.z.abs() < 1e-5, "standing on the floor");
         assert!(chair_mesh(&[]).is_none());
+    }
+
+    #[test]
+    fn only_a_wheelchair_sized_mesh_is_taken_for_the_buss_own_chair() {
+        assert!(chair_sized(&made_chair()));
+        // the VIP IV's chair: 1.1 long, 0.63 across, 1.03 tall
+        let vip = MeshData {
+            positions: vec![Vec3::ZERO, Vec3::new(0.63, 1.1, 1.03)],
+            ..Default::default()
+        };
+        assert!(chair_sized(&vip));
+        // a row of seats, a tiny knob
+        let row = MeshData {
+            positions: vec![Vec3::ZERO, Vec3::new(2.2, 0.6, 1.1)],
+            ..Default::default()
+        };
+        assert!(!chair_sized(&row));
+        let knob = MeshData {
+            positions: vec![Vec3::ZERO, Vec3::splat(0.05)],
+            ..Default::default()
+        };
+        assert!(!chair_sized(&knob));
     }
 
     #[test]

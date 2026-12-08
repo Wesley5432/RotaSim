@@ -258,3 +258,67 @@ fn a_lift_turned_by_degrees_is_driven_in_degrees() {
     };
     assert_eq!(super::own_lift::anim_scale(&trans), 1.0);
 }
+
+#[test]
+fn a_lift_the_model_does_not_animate_is_moved_by_rotasim() {
+    let m = model(
+        "
+[mesh]
+interior\\elevador_plataforma.o3d
+[mesh_ident]
+plat
+
+[mesh]
+interior\\elevador_guarda.o3d
+[animparent]
+plat
+
+[mesh]
+interior\\elevador_botao.o3d
+[mouseevent]
+ev_elevador
+
+[mesh]
+interior\\bancos.o3d
+",
+    );
+    let own = OwnLift::of(&m);
+    assert!(own.drives.is_empty());
+    assert_eq!(
+        own.moved,
+        vec![0, 1],
+        "the platform and its guard, not the button"
+    );
+    assert!(own.has_lift(), "RotaSim draws no platform of its own");
+    let mut lift = Lift {
+        out: 1.0,
+        low: 1.0,
+        side: 1.0,
+        at: Vec3::new(1.2, 0.0, 0.9),
+        cabin: 0,
+        point: 0,
+        half: 1.2,
+        door: 0,
+        goal: LiftGoal::Ground,
+        warned: false,
+        rolling: false,
+        door_shut: false,
+        own_driven: false,
+        mirrored: false,
+        ramp: false,
+    };
+    let s = OwnLift::moved_shift(&lift);
+    assert!(
+        s.x > 1.0 && (s.z + 0.9).abs() < 1e-5,
+        "out and down to the kerb: {s:?}"
+    );
+    lift.out = 0.0;
+    lift.low = 0.0;
+    assert_eq!(
+        OwnLift::moved_shift(&lift),
+        Vec3::ZERO,
+        "stowed where modelled"
+    );
+    // an animated lift is the model's own: nothing moved by RotaSim
+    assert!(OwnLift::of(&model(BUS)).moved.is_empty());
+}
