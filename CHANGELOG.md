@@ -33,8 +33,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Anti-aliasing: SMAA and RotaSim TAA, on any graphics card
 
-- **SMAA** (Settings → Graphics → *Anti-aliasing*: FXAA, SMAA or Off): SMAA 1x at its High
-  preset in FXAA's place - edges smoothed by their shape, diagonals and corners included,
+- **SMAA** (Settings → Graphics → *Anti-aliasing*: FXAA, SMAA or Off; Enhanced graphics):
+  SMAA 1x at its High preset in FXAA's place - edges smoothed by their shape, diagonals and corners included,
   without blurring text and textures, for two more small passes on any card; it changes
   at once.
 - **RotaSim TAA** (Settings → Graphics → *Upscaling*): a temporal anti-aliasing and upscaler of

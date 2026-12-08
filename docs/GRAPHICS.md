@@ -319,6 +319,8 @@ Graphics → *Anti-aliasing*; it changes at once):
   the reference's (Jorge Jimenez et al., MIT licence).
 - **Off** (`off`).
 
+SMAA is the Enhanced picture's (Enhanced and Enhanced+); the Vanilla graphics keep FXAA.
+
 MSAA (`msaa`) can be used with either; a temporal upscaler (DLSS, FSR 3, MetalFX, RotaSim TAA)
 smooths the edges itself, and then this setting does not apply.
 

@@ -368,3 +368,22 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod gpu_tests {
+    /// The SMAA passes are made on a plain device (what the driver says if not).
+    #[test]
+    #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+    fn smaa_is_made() {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let adapter =
+            pollster::block_on(instance.request_adapter(&Default::default())).expect("adapter");
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&Default::default())).expect("device");
+        let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let made = super::Smaa::new(&device, &queue);
+        let error = pollster::block_on(scope.pop());
+        assert!(error.is_none(), "{error:?}");
+        assert!(made.is_some(), "SMAA was not made (basic pipelines?)");
+    }
+}

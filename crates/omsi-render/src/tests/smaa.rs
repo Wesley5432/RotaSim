@@ -1,11 +1,12 @@
-use super::fsr::{camera, difference, rails_scene};
-use super::taa::supersampled;
+use super::fsr::{camera, rails_scene};
 use super::*;
 
 /// The rails drawn as the window is (the anti-aliasing pass is the window's own): with FXAA's
 /// pass on when `aa`, SMAA in its place when `smaa`.
 fn window_picture(aa: bool, smaa: bool, (w, h): (u32, u32)) -> Vec<u8> {
+    // (the anti-aliasing pass is the Enhanced picture's; the plain graphics keep their FXAA)
     let lighting = Lighting {
+        enhanced: true,
         shadows: false,
         fog_density: 0.0,
         ..Default::default()
@@ -21,6 +22,7 @@ fn window_picture(aa: bool, smaa: bool, (w, h): (u32, u32)) -> Vec<u8> {
             shadow_size: 1024,
             fxaa: aa,
             render_scale: 1.0,
+            no_enhanced: false,
             ..Default::default()
         },
     ))
@@ -70,27 +72,47 @@ fn window_picture(aa: bool, smaa: bool, (w, h): (u32, u32)) -> Vec<u8> {
     px
 }
 
-/// SMAA smooths the thin rails' stair steps: its picture is nearer a supersampled one than
-/// the picture without anti-aliasing is, and it changes only a share of the pixels (it blends
-/// across edges, the rest is left as it was).
+/// SMAA smooths the thin rails' stair steps and nothing else: it changes some pixels, all of
+/// them on an edge of the picture without anti-aliasing, and each changed pixel is a mix of
+/// its neighbours there (it blends across edges, it does not blur or sharpen).
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn smaa_smooths_the_edges() {
-    let size = (256, 160);
-    let plain = window_picture(false, false, size);
-    let smaa = window_picture(true, true, size);
-    let reference = supersampled(size, 4);
-    let (d_smaa, d_plain) = (
-        difference(&reference, &smaa),
-        difference(&reference, &plain),
-    );
-    let changed = smaa
-        .chunks(4)
-        .zip(plain.chunks(4))
-        .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 8))
-        .count();
+    let (w, h) = (256, 160);
+    let plain = window_picture(false, false, (w, h));
+    let smaa = window_picture(true, true, (w, h));
+    let at = |px: &[u8], x: i32, y: i32, c: usize| {
+        let (x, y) = (x.clamp(0, w as i32 - 1), y.clamp(0, h as i32 - 1));
+        px[((y as u32 * w + x as u32) * 4) as usize + c]
+    };
+    let (mut changed, mut off_edge, mut outside) = (0, 0, 0);
+    for y in 0..h as i32 {
+        for x in 0..w as i32 {
+            let moved = (0..3).any(|c| at(&smaa, x, y, c).abs_diff(at(&plain, x, y, c)) > 8);
+            if !moved {
+                continue;
+            }
+            changed += 1;
+            let mut contrast = 0u8;
+            for c in 0..3 {
+                let around: Vec<u8> = (-1..=1)
+                    .flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)))
+                    .map(|(dx, dy)| at(&plain, x + dx, y + dy, c))
+                    .collect();
+                let (lo, hi) = (*around.iter().min().unwrap(), *around.iter().max().unwrap());
+                contrast = contrast.max(hi - lo);
+                let v = at(&smaa, x, y, c);
+                if v + 6 < lo || v > hi.saturating_add(6) {
+                    outside += 1;
+                }
+            }
+            if contrast < 16 {
+                off_edge += 1;
+            }
+        }
+    }
     println!(
-        "smaa: {d_smaa:.3} from the supersampled picture, without {d_plain:.3}, {changed} pixels changed"
+        "smaa: {changed} pixels changed, {off_edge} off an edge, {outside} channels outside their neighbours"
     );
     assert!(
         smaa.chunks(4).filter(|p| p[0] > 120 && p[1] < 60).count() > 50,
@@ -98,11 +120,15 @@ fn smaa_smooths_the_edges() {
     );
     assert!(changed > 20, "SMAA left the picture as it was");
     assert!(
-        changed < (size.0 * size.1 / 4) as usize,
+        changed < (w * h / 4) as usize,
         "SMAA changed more than the edges ({changed} pixels)"
     );
     assert!(
-        d_smaa < d_plain,
-        "SMAA's edges ({d_smaa}) are not nearer the supersampled ones than without ({d_plain})"
+        off_edge * 20 <= changed,
+        "SMAA changed {off_edge} pixels off the edges"
+    );
+    assert!(
+        outside * 20 <= changed,
+        "{outside} channels are not a mix of their neighbours"
     );
 }
