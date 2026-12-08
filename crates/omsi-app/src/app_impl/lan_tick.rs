@@ -431,6 +431,48 @@ impl App {
                     ),
                 }
             }
+            // RotaSim: our conductor works the wheelchair lift, from inside our bus
+            Command::CrewLift => {
+                let may = self.net.lan.as_ref().is_some_and(|l| {
+                    let bus = self.player.as_ref().map(|p| &p.vehicle);
+                    self.net
+                        .crew
+                        .may_serve(from, omsi_lan::passenger::aboard_inside(l, from, bus))
+                });
+                if may {
+                    let text = crate::humans::work_lift(self);
+                    log::info!("LAN: our conductor (player {from}) works the lift: {text}");
+                    let said = format!("{} {text}", omsi_ui::tr("Conductor:"));
+                    self.service_msg = Some((said, 3.0));
+                    if let Some(l) = self.net.lan.as_mut() {
+                        l.command(from, &format!("crew-lift-said {text}"));
+                    }
+                } else {
+                    log::info!(
+                        "LAN: player {from} asked for our lift, not our conductor inside the bus: ignored"
+                    );
+                    if let Some(l) = self.net.lan.as_mut() {
+                        l.command(
+                            from,
+                            &format!(
+                                "crew-lift-said {}",
+                                omsi_ui::tr("Get into the bus to work its lift")
+                            ),
+                        );
+                    }
+                }
+            }
+            // what the bus we serve did with its lift
+            Command::CrewLiftSaid(text) => {
+                if self
+                    .net
+                    .conductors
+                    .get(&from)
+                    .is_some_and(|c| self.net.lan.as_ref().is_some_and(|l| l.my_id == *c))
+                {
+                    self.service_msg = Some((text, 3.0));
+                }
+            }
             // who serves another player's bus: its driver tells the session (#2859)
             Command::Crew(conductor) => match conductor {
                 Some(id) => {

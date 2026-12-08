@@ -376,6 +376,18 @@ impl PeopleSim {
         Some((bn.world(local), bn.heading_at(local)))
     }
 
+    /// RotaSim: the free seat of bus `bus` nearest the cabin point `local` (the conductor's
+    /// seat: the one by the cash desk), however far.
+    pub fn seat_nearest_local(&self, bus: BusId, local: Vec3) -> Option<usize> {
+        let bn = self.last_buses.iter().find(|b| b.id == bus)?;
+        let taken = self.seats.get(&bn.id);
+        nearest_free_seat(
+            bn.cabin.seats.iter().map(|s| (s.seated, s.floor)),
+            |k| taken.and_then(|t| t.get(k)).copied().unwrap_or(false),
+            local,
+        )
+    }
+
     /// The free seat of bus `bus` nearest the world point `at` (for a walker inside it).
     pub fn seat_nearest(&self, bus: BusId, at: DVec3, reach: f64) -> Option<usize> {
         let bn = self.last_buses.iter().find(|b| b.id == bus)?;
@@ -501,5 +513,37 @@ impl PeopleSim {
             }
         };
         p.anim.advance(&p.ty.omsi, &input);
+    }
+}
+
+/// RotaSim: of these seats (seated, floor), the free one nearest `local` (taken: by index).
+pub(crate) fn nearest_free_seat(
+    seats: impl Iterator<Item = (bool, Vec3)>,
+    taken: impl Fn(usize) -> bool,
+    local: Vec3,
+) -> Option<usize> {
+    seats
+        .enumerate()
+        .filter(|(k, (seated, _))| *seated && !taken(*k))
+        .map(|(k, (_, floor))| (k, (floor - local).length()))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|x| x.0)
+}
+
+#[cfg(test)]
+mod rotasim_seat_tests {
+    use super::*;
+
+    #[test]
+    fn the_conductors_seat_is_the_free_one_by_the_desk() {
+        let seats = [
+            (true, Vec3::new(0.0, 0.0, 0.0)),
+            (true, Vec3::new(1.0, -3.0, 0.0)),
+            (false, Vec3::new(1.0, -3.1, 0.0)),
+            (true, Vec3::new(1.0, -6.0, 0.0)),
+        ];
+        let desk = Vec3::new(1.2, -3.2, 0.9);
+        assert_eq!(nearest_free_seat(seats.into_iter(), |_| false, desk), Some(1));
+        assert_eq!(nearest_free_seat(seats.into_iter(), |k| k == 1, desk), Some(3));
     }
 }

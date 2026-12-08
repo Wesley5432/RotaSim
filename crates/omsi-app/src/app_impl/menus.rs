@@ -640,6 +640,7 @@ impl App {
                 self.switch_vehicle();
             }
             "switchto" => self.open_list(crate::game_lists::ListKind::SwitchTo),
+            "playersbus" => self.open_list(crate::game_lists::ListKind::PlayersBuses),
             "later" | "earlier" | "later10" | "earlier10" => {
                 self.close_game_menu();
                 if self

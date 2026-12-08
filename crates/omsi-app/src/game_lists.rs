@@ -59,6 +59,8 @@ pub(crate) enum ListKind {
     Streets,
     /// The vehicles placed in the world, to take the wheel of one of them (#2026).
     SwitchTo,
+    /// The other players' buses, to drive one like it in its paint (`players_bus`).
+    PlayersBuses,
     /// The termini of the bus's depot file, for its destination display.
     Destinations,
     /// The route numbers (lines) for the destination display: the depot file's and the
@@ -1162,6 +1164,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 out.push((tr("There is no other vehicle to drive"), "back".into()));
             }
         }
+        ListKind::PlayersBuses => out = crate::app_impl::players_bus::rows(app),
         ListKind::Streets => {
             out = street_rows(
                 app.menus
@@ -1468,6 +1471,7 @@ pub(crate) fn menu_extras(
         ListKind::Liveries => (MenuKind::List, head("Livery..."), None),
         ListKind::Streets => (MenuKind::List, head("Find a street..."), None),
         ListKind::SwitchTo => (MenuKind::List, head("Drive another vehicle..."), None),
+        ListKind::PlayersBuses => (MenuKind::List, head("Drive another player's bus..."), None),
         ListKind::Destinations => (MenuKind::List, head("Destination display..."), None),
         ListKind::RouteNumbers => (
             MenuKind::List,
@@ -1939,6 +1943,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             }
             None
         }
+        ListKind::PlayersBuses => crate::app_impl::players_bus::chosen(app, arg),
         ListKind::Liveries => {
             if let Some(scheme) = liveries::chosen(arg) {
                 app.repaint_driven(scheme);

@@ -16,6 +16,11 @@ pub enum Command {
     /// From any player, since every player drives a bus of their own; `crew` is the driver's,
     /// not the host's.
     Crew(Option<u32>),
+    /// RotaSim: the conductor of our bus works its wheelchair lift (`crew-lift`), as the
+    /// driver's Alt+L - our game alone says whether they may (`crew::Crew::may_serve`).
+    CrewLift,
+    /// RotaSim: what the bus whose lift we asked for did with it (`crew-lift-said <text>`).
+    CrewLiftSaid(String),
     /// A game asks the host what the session allows of voice chat.
     VoiceAsked,
     /// A player asks the host for the optional RP speed limit.
@@ -119,6 +124,12 @@ impl Command {
                     .filter(|id| *id != 0 && *id != from)
                     .map(|id| Command::Crew(Some(id))),
             };
+        }
+        if text == "crew-lift" {
+            return Some(Command::CrewLift);
+        }
+        if let Some(said) = text.strip_prefix("crew-lift-said ") {
+            return Some(Command::CrewLiftSaid(said.trim().to_string()));
         }
         if text == "speed-limit?" {
             return Some(Command::SpeedLimitAsked);
@@ -364,5 +375,16 @@ mod tests {
         );
         assert_eq!(Command::parse(4, "voice-muted 1"), None);
         assert_eq!(Command::parse(1, "dance"), None);
+    }
+
+    #[test]
+    fn rotasim_a_conductor_asks_for_the_lift_and_hears_what_it_did() {
+        assert_eq!(Command::parse(4, "crew-lift"), Some(Command::CrewLift));
+        assert_eq!(
+            Command::parse(2, "crew-lift-said Wheelchair lift: up to the floor"),
+            Some(Command::CrewLiftSaid(
+                "Wheelchair lift: up to the floor".into()
+            ))
+        );
     }
 }

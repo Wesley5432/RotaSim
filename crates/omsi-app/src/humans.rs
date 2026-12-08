@@ -308,6 +308,43 @@ pub(crate) fn set_wheelchair_lift(
 /// RotaSim: the driver works the wheelchair lift (the `wheelchair_lift` shortcut, Alt+L, or
 /// the touch button): what it does now, for the screen.
 pub(crate) fn lift_key(app: &mut crate::App) {
+    // (on foot, the conductor of another player's bus: its driver's game works its lift)
+    if let Some(owner) = conducted_bus(app) {
+        if let Some(l) = app.net.lan.as_mut() {
+            l.command(owner, "crew-lift");
+            app.service_msg = Some((
+                omsi_ui::tr("Wheelchair lift: asked of the bus you are the conductor of")
+                    .into_owned(),
+                3.0,
+            ));
+            return;
+        }
+    }
+    let text = work_lift(app);
+    app.service_msg = Some((text, 3.0));
+}
+
+/// RotaSim: the driver of the bus whose conductor we are, while we are on foot (in their bus,
+/// or beside it: their game says whether we may).
+pub(crate) fn conducted_bus(app: &crate::App) -> Option<u32> {
+    let me = app.net.lan.as_ref()?.my_id;
+    if app.session.on_foot.is_none() {
+        return None;
+    }
+    let mut owners: Vec<u32> = app
+        .net
+        .conductors
+        .iter()
+        .filter(|(_, c)| **c == me)
+        .map(|(o, _)| *o)
+        .collect();
+    owners.sort_unstable();
+    owners.first().copied()
+}
+
+/// RotaSim: work our bus's wheelchair lift - for our own key, or for our conductor
+/// (`crew-lift`). What it does now, for the screen.
+pub(crate) fn work_lift(app: &mut crate::App) -> String {
     use omsi_sim::people::lift::LiftGoal;
     use omsi_ui::i18n::{tr, tr_fill};
     let goal = app.session.humans.as_mut().and_then(|h| h.lift_command());
@@ -339,7 +376,7 @@ pub(crate) fn lift_key(app: &mut crate::App) {
             text = format!("{text} - {}", tr_fill("open door {n}", &[("{n}", &n)]));
         }
     }
-    app.service_msg = Some((text, 3.0));
+    text
 }
 
 impl crate::App {
@@ -369,4 +406,43 @@ impl crate::App {
         self.menus.loading.turn_tip(way);
         true
     }
+}
+
+impl crate::App {
+    /// RotaSim: in bus `bus`, the bus of the player whose conductor we are, the free seat
+    /// nearest its cash desk (the meshes its ticket switches are on): the conductor's seat.
+    pub(crate) fn conductor_seat(&self, bus: BusId) -> Option<usize> {
+        let owner = conducted_bus(self)?;
+        if bus != BusId::Ai(omsi_sim::people::remote_bus_id(owner)) {
+            return None;
+        }
+        let v = self.net.remotes.remotes.get(&owner)?.vehicle();
+        let desk = cash_desk(v)?;
+        let k = self
+            .session
+            .humans
+            .as_ref()?
+            .seat_nearest_local(bus, desk)?;
+        log::info!("LAN: the conductor's seat of player {owner}'s bus: seat {k}");
+        Some(k)
+    }
+}
+
+/// RotaSim: where a bus's cash desk is (vehicle frame): the middle of the meshes its ticket
+/// sale switches are clicked on.
+pub(crate) fn cash_desk(v: &omsi_sim::VehicleInstance) -> Option<glam::Vec3> {
+    let points: Vec<glam::Vec3> =
+        v.ty.meshes
+            .iter()
+            .enumerate()
+            .filter(|(_, vm)| {
+                v.ty.model.meshes[vm.def_index]
+                    .mouse_event
+                    .as_deref()
+                    .is_some_and(omsi_lan::crew::sale_trigger)
+            })
+            .filter_map(|(i, _)| v.ty.mesh_bounds.get(i).map(|b| b.0))
+            .filter(|p| p.is_finite() && *p != glam::Vec3::ZERO)
+            .collect();
+    (!points.is_empty()).then(|| points.iter().copied().sum::<glam::Vec3>() / points.len() as f32)
 }

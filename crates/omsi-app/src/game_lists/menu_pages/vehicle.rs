@@ -105,6 +105,14 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             ));
         }
     }
+    // (in a session: a bus like another player's, in their paint, #RotaSim)
+    if app.net.lan.is_some() {
+        fleet.push(opens(
+            "Drive another player's bus",
+            "Drive the same bus as another player of the session, in their paint",
+            "playersbus",
+        ));
+    }
     fleet.push(opens(
         "Place a vehicle",
         "Place a vehicle of your choice",

@@ -239,6 +239,23 @@ A session a player hosts does the same.
 - Other players fetch it when your bus first comes into view (*Downloading another player's bus: 40%*). Meanwhile they see a grey box of its size.
 - Nothing is written into anybody's `Vehicles` folder.
 
+### Drive another player's bus
+
+`Esc` → **Vehicle options...** → **Drive another player's bus...** lists every player whose bus your game already shows as itself (not as a grey box), with its model and paint.
+Pick one: the same bus, in the same paint (their own repaint included), takes the place of the bus you drive, or stands in front of you on foot.
+Their bus stays theirs; you get a copy of it. It comes from the files already fetched to draw them, so nothing more is downloaded.
+
+## The conductor (cobrador)
+
+The driver makes another player the conductor of their bus: **Player list...** → the player → **Make them the conductor of my bus**.
+The conductor rides inside that bus and:
+
+- sells the tickets at the bus's cash desk, with the bus's own switches;
+- sits in the conductor's seat: `G` inside that bus sits them on the free seat nearest the cash desk;
+- works the wheelchair lift or ramp: `Alt+L` on foot inside that bus works it as the driver's `Alt+L` does, with the bus stopped and the lift's door open. Both see what it does.
+
+The driver's game decides: only the conductor it named, and only from inside its bus.
+
 ## Connections and firewall
 
 The session code carries up to three addresses of the host: a VPN address first (Hamachi `25.x.x.x`, Radmin VPN `26.x.x.x`, ZeroTier, Tailscale `100.64.0.0/10`), then the LAN address.

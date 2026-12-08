@@ -1031,11 +1031,13 @@ impl App {
                     return;
                 }
             }
+            let desk_seat = self.conductor_seat(bus);
             let Some(h) = self.session.humans.as_ref() else {
                 return;
             };
-            // (any bus: the own, a timetable bus, another player's)
-            match h.seat_nearest(bus, pos, 2.5) {
+            // (any bus: the own, a timetable bus, another player's; in the bus we are the
+            // conductor of, the seat by its cash desk)
+            match desk_seat.or_else(|| h.seat_nearest(bus, pos, 2.5)) {
                 Some(k) => {
                     let f = self.session.on_foot.as_mut().unwrap();
                     f.seat = Some((bus, k));
