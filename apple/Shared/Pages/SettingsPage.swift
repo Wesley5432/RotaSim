@@ -574,6 +574,7 @@ enum Choices {
             case "metalfx": return (name, "Apple MetalFX (experimental)")
             case "fsr3": return (name, "AMD FSR 3 (experimental)")
             case "dlss": return (name, "NVIDIA DLSS (experimental)")
+            case "taa": return (name, "RotaSim TAA (any graphics card)")
             default: return nil
             }
         }

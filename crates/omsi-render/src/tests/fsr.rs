@@ -2,7 +2,7 @@ use super::*;
 
 /// A road with thin red rails on it seen from the cab: fine lines and hard edges, what an
 /// upscaler shows its difference on.
-fn rails_scene(renderer: &mut Renderer) -> Scene {
+pub(super) fn rails_scene(renderer: &mut Renderer) -> Scene {
     let mut scene = renderer.new_scene();
     let strip = |half: f32, z: f32, stations: usize| {
         let mut m = MeshData {
@@ -46,7 +46,7 @@ fn rails_scene(renderer: &mut Renderer) -> Scene {
     scene
 }
 
-fn renderer(render_scale: f32, fsr1: bool) -> Renderer {
+pub(super) fn renderer(render_scale: f32, fsr1: bool) -> Renderer {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     pollster::block_on(Renderer::new_with(
         &instance,
@@ -65,7 +65,7 @@ fn renderer(render_scale: f32, fsr1: bool) -> Renderer {
     .expect("test renderer")
 }
 
-fn camera() -> Camera {
+pub(super) fn camera() -> Camera {
     Camera {
         position: DVec3::new(0.0, 0.0, 2.5),
         yaw: 0.0,
@@ -78,7 +78,7 @@ fn camera() -> Camera {
 }
 
 /// How far apart two pictures are, on average per channel.
-fn difference(a: &[u8], b: &[u8]) -> f64 {
+pub(super) fn difference(a: &[u8], b: &[u8]) -> f64 {
     a.iter()
         .zip(b)
         .map(|(x, y)| (*x as f64 - *y as f64).abs())

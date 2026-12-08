@@ -47,6 +47,7 @@ mod rt_tex;
 mod scene;
 mod shaders;
 mod sky;
+mod smaa;
 mod srgb_encode;
 mod surface;
 mod targets;
@@ -117,6 +118,8 @@ struct PostPipelines {
     /// The tone map's table of colours for this frame's grade and exposure.
     tone_lut: wgpu::RenderPipeline,
     fxaa: wgpu::RenderPipeline,
+    /// SMAA's last pass, in FXAA's place (smaa.rs).
+    smaa_blend: wgpu::RenderPipeline,
     /// The picture as absolute radiance at half size, for the next frame's bounced light.
     history: wgpu::RenderPipeline,
 }
@@ -184,6 +187,9 @@ pub struct Renderer {
     /// apart from the lighting so the views that are not the player's own leave it out.
     enhance_3d: f32,
     enhance3d: crate::enhance3d::Slot,
+    /// SMAA in FXAA's place (`set_smaa`), and its edges and weights passes (smaa.rs).
+    smaa_on: bool,
+    smaa: crate::smaa::Slot,
     temporal_kept: Option<temporal::Runtime>,
     /// The upscaler failed while the card was out of memory: the options it was drawn with,
     /// tried once more when the texture budget has had its time (`retry_upscaler`), its

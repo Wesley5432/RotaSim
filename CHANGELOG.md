@@ -31,6 +31,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   millisecond at 1080p, with fewer steps on integrated Intel and AMD chips and on phones. Off
   by default; the Max, Ultra and Photorealistic presets turn it on (0.5, 0.75, 1).
 
+### Anti-aliasing: SMAA and RotaSim TAA, on any graphics card
+
+- **SMAA** (Settings → Graphics → *Anti-aliasing*: FXAA, SMAA or Off): SMAA 1x at its High
+  preset in FXAA's place - edges smoothed by their shape, diagonals and corners included,
+  without blurring text and textures, for two more small passes on any card; it changes
+  at once.
+- **RotaSim TAA** (Settings → Graphics → *Upscaling*): a temporal anti-aliasing and upscaler of
+  RotaSim's own for every card that has no DLSS, FSR 3 or MetalFX (Intel, older AMD and
+  NVIDIA cards, Linux) - jittered frames gathered along the motion vectors, with a
+  Catmull-Rom history and a colour clip against ghosting. *Native* smooths the edges; the
+  lower qualities upscale.
+
 ### Wheelchair passengers and the bus's own lift
 
 - **A bus's own lift**: an OMSI 2 bus whose model has one (meshes named `elevador`, `rampa`,

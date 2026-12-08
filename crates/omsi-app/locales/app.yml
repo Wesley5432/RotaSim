@@ -9489,3 +9489,7 @@ _version: 2
   en: "3D enhancement"
 "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model":
   en: "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model"
+"RotaSim TAA (any graphics card)":
+  en: "RotaSim TAA (any graphics card)"
+"How the edges are smoothed: SMAA is sharper than FXAA for a little more work, both on any graphics card. An upscaler (DLSS, FSR, TAA) smooths them itself":
+  en: "How the edges are smoothed: SMAA is sharper than FXAA for a little more work, both on any graphics card. An upscaler (DLSS, FSR, TAA) smooths them itself"

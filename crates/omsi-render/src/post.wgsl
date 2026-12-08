@@ -690,3 +690,42 @@ fn fs_fxaa(in: VsOut) -> @location(0) vec4<f32> {
     }
     return vec4<f32>(from_srgb(textureSampleLevel(t_src, s_lin, fuv, 0.0).rgb), 1.0);
 }
+
+// --- SMAA 1x: the neighbourhood blending (smaa.rs; the edges and their weights are
+// smaa.wgsl's). Each pixel is mixed with the neighbour across its edge by the weights the
+// area texture gave it, in light (the tone-mapped picture is sRGB-encoded). This pass's
+// t_adapt is the weights, t_base the screen mask.
+
+@fragment
+fn fs_smaa_blend(in: VsOut) -> @location(0) vec4<f32> {
+    let size = vec2<i32>(textureDimensions(t_adapt));
+    let texel = 1.0 / vec2<f32>(size);
+    let uv = in.uv;
+    let pc = clamp(vec2<i32>(in.clip.xy), vec2<i32>(0), size - 1);
+    let here = textureLoad(t_adapt, pc, 0);
+    // (x: the right neighbour's left edge, y: the one below's top edge, z and w this
+    // pixel's own right and bottom weights - SMAA.hlsl SMAANeighborhoodBlendingPS)
+    let a = vec4<f32>(
+        textureLoad(t_adapt, min(pc + vec2<i32>(1, 0), size - 1), 0).a,
+        textureLoad(t_adapt, min(pc + vec2<i32>(0, 1), size - 1), 0).g,
+        here.z,
+        here.x,
+    );
+    let rgbm = textureSampleLevel(t_src, s_lin, uv, 0.0);
+    if (dot(a, vec4<f32>(1.0)) < 1e-5
+        || is_screen_mask(textureSampleLevel(t_base, s_lin, uv, 0.0))) {
+        return vec4<f32>(from_srgb(sharpened(uv, rgbm.rgb)), 1.0);
+    }
+    let h = max(a.x, a.z) > max(a.y, a.w);
+    var off = vec4<f32>(0.0, a.y, 0.0, a.w);
+    var wt = a.yw;
+    if (h) {
+        off = vec4<f32>(a.x, 0.0, a.z, 0.0);
+        wt = a.xz;
+    }
+    wt = wt / dot(wt, vec2<f32>(1.0));
+    let c = off * vec4<f32>(texel, -texel) + uv.xyxy;
+    let c1 = from_srgb(textureSampleLevel(t_src, s_lin, c.xy, 0.0).rgb);
+    let c2 = from_srgb(textureSampleLevel(t_src, s_lin, c.zw, 0.0).rgb);
+    return vec4<f32>(wt.x * c1 + wt.y * c2, 1.0);
+}

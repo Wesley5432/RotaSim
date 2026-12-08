@@ -313,7 +313,7 @@ pub(crate) fn backend_order() -> Vec<GraphicsApi> {
     let chosen = match reshade_api { Some(api) if chosen == "auto" && omsi_cfg::flags::OMSI_BACKEND.var().is_none() => api.to_owned(), _ => chosen };
     let wanted = if settings.vr_requested() {
         "dx12".to_owned()
-    } else if let Some(t) = settings.temporal_upscaling().filter(|_| omsi_cfg::flags::OMSI_BACKEND.var().is_none()) {
+    } else if let Some(t) = settings.temporal_upscaling().filter(|t| omsi_cfg::flags::OMSI_BACKEND.var().is_none() && t.upscaler != omsi_render::TemporalUpscaler::Taa) {
         omsi_cfg::upscaler_files::first_api(&chosen, t.upscaler.as_str(), &omsi_cfg::upscaler_files::program_dir()).to_owned()
     } else {
         chosen

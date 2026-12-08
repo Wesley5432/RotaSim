@@ -4714,3 +4714,5 @@
 "Light graphics for old computers and integrated graphics": "Лагана графика за старије рачунаре и интегрисану графику"
 "3D enhancement": "3D побољшање"
 "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Побољшана графика: последњи пролаз вођен дубином сцене - контактне сенке, светло кроз лишће, мекша кожа, локални контраст. У духу неуронског рендерера, на било којој графичкој картици; проста аритметика, не AI модел"
+"RotaSim TAA (any graphics card)": "RotaSim TAA (било која графичка картица)"
+"How the edges are smoothed: SMAA is sharper than FXAA for a little more work, both on any graphics card. An upscaler (DLSS, FSR, TAA) smooths them itself": "Како се ивице заглађују: SMAA је оштрији од FXAA уз мало више посла, оба на било којој графичкој картици. Апскејлер (DLSS, FSR, TAA) их сам заглађује"

@@ -126,8 +126,11 @@ pub fn metalfx_present() -> bool {
     cfg!(all(target_os = "macos", target_arch = "aarch64")) && Path::new(METALFX).is_dir()
 }
 
+/// (RotaSim's own TAA needs no file and runs on any card: always last.)
 pub fn available(dir: &Path) -> Vec<&'static str> {
-    offered(dir, cfg!(windows), rtx_present(), metalfx_present())
+    let mut found = offered(dir, cfg!(windows), rtx_present(), metalfx_present());
+    found.push("taa");
+    found
 }
 
 fn offered(dir: &Path, windows: bool, rtx: bool, metalfx: bool) -> Vec<&'static str> {
@@ -140,7 +143,11 @@ fn offered(dir: &Path, windows: bool, rtx: bool, metalfx: bool) -> Vec<&'static 
 /// The upscalers that need no file beside the game: what a launcher that has not found the
 /// game yet can still offer.
 pub fn of_the_system() -> Vec<&'static str> {
-    metalfx_present().then_some("metalfx").into_iter().collect()
+    metalfx_present()
+        .then_some("metalfx")
+        .into_iter()
+        .chain(["taa"])
+        .collect()
 }
 
 /// An upscaler's name as a menu shows it.
@@ -148,6 +155,7 @@ pub fn label(upscaler: &str) -> &'static str {
     match upscaler {
         "dlss" => "NVIDIA DLSS (experimental)",
         "metalfx" => "Apple MetalFX (experimental)",
+        "taa" => "RotaSim TAA (any graphics card)",
         _ => "AMD FSR 3 (experimental)",
     }
 }

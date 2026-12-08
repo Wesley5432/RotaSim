@@ -3568,3 +3568,5 @@
 "Light graphics for old computers and integrated graphics": "Eski bilgisayarlar ve tümleşik grafik için hafif grafikler"
 "3D enhancement": "3B iyileştirme"
 "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Gelişmiş grafikler: sahnenin derinliğiyle yönlendirilen son geçiş - temas gölgeleri, yapraklardan geçen ışık, daha yumuşak cilt, yerel kontrast. Nöral işleyici anlayışıyla, her ekran kartında; basit aritmetik, yapay zekâ modeli değil"
+"RotaSim TAA (any graphics card)": "RotaSim TAA (her ekran kartı)"
+"How the edges are smoothed: SMAA is sharper than FXAA for a little more work, both on any graphics card. An upscaler (DLSS, FSR, TAA) smooths them itself": "Kenarların nasıl yumuşatıldığı: SMAA biraz daha fazla iş karşılığında FXAA'dan daha keskindir, ikisi de her ekran kartında. Bir ölçekleyici (DLSS, FSR, TAA) onları kendisi yumuşatır"

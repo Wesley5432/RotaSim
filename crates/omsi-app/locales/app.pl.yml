@@ -3820,3 +3820,5 @@
 "Light graphics for old computers and integrated graphics": "Lekka grafika dla starych komputerów i zintegrowanej grafiki"
 "3D enhancement": "Ulepszenie 3D"
 "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Ulepszona grafika: ostatnie przejście prowadzone głębią sceny – cienie kontaktowe, światło przez liście, delikatniejsza skóra, lokalny kontrast. W duchu renderera neuronowego, na każdej karcie graficznej; prosta arytmetyka, nie model AI"
+"RotaSim TAA (any graphics card)": "RotaSim TAA (dowolna karta graficzna)"
+"How the edges are smoothed: SMAA is sharper than FXAA for a little more work, both on any graphics card. An upscaler (DLSS, FSR, TAA) smooths them itself": "Jak wygładzane są krawędzie: SMAA jest ostrzejsze niż FXAA kosztem nieco większej pracy, oba na każdej karcie graficznej. Upscaler (DLSS, FSR, TAA) wygładza je sam"

@@ -16,7 +16,7 @@ use crate::*;
 pub(crate) const TEMPORAL_MOTION_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 /// The window-sized result: a storage texture, and those can't be sRGB. It only ever holds the
 /// sRGB-encoded numbers of the 8 bit picture the upscaler was given.
-const TEMPORAL_OUTPUT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+pub(crate) const TEMPORAL_OUTPUT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Where glass, its reflections and the rain on it lie (see `vs_mask`). Not R8: Streamline's
 /// Vulkan layer cannot read VK_FORMAT_R8_UNORM back (`getFormat`), and logged four errors a frame.
 pub(crate) const TEMPORAL_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
@@ -86,6 +86,7 @@ pub(crate) enum Runtime {
     Dlss(streamline::Runtime),
     Fsr3(fidelityfx::Upscaler),
     MetalFx(metalfx::Upscaler),
+    Taa(super::taa::Upscaler),
 }
 
 pub(crate) struct TemporalState {
@@ -249,6 +250,7 @@ impl Renderer {
             Runtime::Dlss(r) => r.wait(),
             Runtime::Fsr3(r) => r.wait(),
             Runtime::MetalFx(r) => r.wait(),
+            Runtime::Taa(r) => r.wait(),
         }
         Some(d.runtime)
     }
@@ -310,7 +312,8 @@ impl Renderer {
         let loaded = match (asked.upscaler, self.temporal_kept.take()) {
             (TemporalUpscaler::Dlss, Some(r @ Runtime::Dlss(_)))
             | (TemporalUpscaler::Fsr3, Some(r @ Runtime::Fsr3(_)))
-            | (TemporalUpscaler::MetalFx, Some(r @ Runtime::MetalFx(_))) => Ok(r),
+            | (TemporalUpscaler::MetalFx, Some(r @ Runtime::MetalFx(_)))
+            | (TemporalUpscaler::Taa, Some(r @ Runtime::Taa(_))) => Ok(r),
             (TemporalUpscaler::Dlss, _) => {
                 streamline::Runtime::load(&self.device).map(Runtime::Dlss)
             }
@@ -319,6 +322,9 @@ impl Renderer {
             }
             (TemporalUpscaler::MetalFx, _) => {
                 metalfx::Upscaler::load(&self.device).map(Runtime::MetalFx)
+            }
+            (TemporalUpscaler::Taa, _) => {
+                super::taa::Upscaler::load(&self.device).map(Runtime::Taa)
             }
         };
         match loaded {
@@ -755,6 +761,7 @@ impl Renderer {
             Runtime::Dlss(r) => r.evaluate(&self.queue, quality, &inputs, &constants),
             Runtime::Fsr3(r) => r.upscale(&self.queue, &inputs, &constants),
             Runtime::MetalFx(r) => r.upscale(&self.queue, &inputs, &constants),
+            Runtime::Taa(r) => r.upscale(&self.queue, &inputs, &constants),
         };
         let upscaled = clock.elapsed();
         let ok = match result {
@@ -789,6 +796,7 @@ impl Renderer {
             Runtime::Dlss(_) => self.options.dlss_sharpness.clamp(0.0, 1.0),
             Runtime::MetalFx(_) => METALFX_SHARPEN,
             Runtime::Fsr3(_) => 0.0,
+            Runtime::Taa(_) => super::taa::TAA_SHARPEN,
         };
         self.queue.write_buffer(
             &d.blit_buf,

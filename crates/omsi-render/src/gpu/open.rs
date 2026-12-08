@@ -1112,6 +1112,8 @@ impl Renderer {
             nightmap_glow: 0.0,
             enhance_3d: 0.0,
             enhance3d: Default::default(),
+            smaa_on: false,
+            smaa: Default::default(),
             temporal_kept: None,
             upscaler_retry: None,
             upscaler_retried: false,

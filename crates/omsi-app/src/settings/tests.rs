@@ -877,6 +877,11 @@ fn post_aa_is_read_and_written() {
     assert!(!off.render_options().fxaa);
     assert!(Settings::from_text("post_aa=FXAA").render_options().fxaa);
     assert_eq!(Settings::from_text(&off.to_text()), off);
+    // SMAA keeps the anti-aliasing pass on, in FXAA's place
+    let smaa = Settings::from_text("post_aa=SMAA\n");
+    assert_eq!(smaa.post_aa, "smaa");
+    assert!(smaa.render_options().fxaa);
+    assert_eq!(Settings::from_text(&smaa.to_text()), smaa);
 }
 
 #[test]

@@ -1049,6 +1049,8 @@ fn shaders_validate_and_match_the_uniforms() {
         ("fog lamps", fog_lamps_shader_source()),
         ("volumetric fog", crate::vol_fog::shader_source()),
         ("3d enhancement", crate::enhance3d::shader_source()),
+        ("taa", crate::temporal::taa_shader_source()),
+        ("smaa", crate::smaa::shader_source()),
         ("snow", snow_shader_source()),
         ("rain", rain_shader_source()),
         (
@@ -1100,6 +1102,7 @@ fn shaders_validate_and_match_the_uniforms() {
             "VolFogParams",
             std::mem::size_of::<crate::vol_fog::VolFogUniform>(),
         ),
+        ("Taa", std::mem::size_of::<crate::temporal::TaaUniform>()),
         (
             "Enh",
             std::mem::size_of::<crate::enhance3d::Enhance3dUniform>(),

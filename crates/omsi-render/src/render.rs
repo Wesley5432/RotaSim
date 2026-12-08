@@ -541,7 +541,8 @@ impl Renderer {
         built: Renderer,
         upscaler: Option<temporal::Runtime>,
     ) {
-        let (nightmap_glow, enhance_3d) = (self.nightmap_glow, self.enhance_3d);
+        let (nightmap_glow, enhance_3d, smaa_on) =
+            (self.nightmap_glow, self.enhance_3d, self.smaa_on);
         let (mesh_pages, frame_generation) = (self.mesh_pages, self.frame_generation.take());
         let (upscaler_retry, upscaler_retried) = (self.upscaler_retry, self.upscaler_retried);
         let rejected = self.errors.rejected.get();
@@ -551,6 +552,7 @@ impl Renderer {
             frame_generation,
             nightmap_glow,
             enhance_3d,
+            smaa_on,
             upscaler_retry,
             upscaler_retried,
             ..built

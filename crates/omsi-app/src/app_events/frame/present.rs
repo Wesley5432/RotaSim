@@ -438,6 +438,7 @@ impl App {
         // and any pictures taken this frame were drawn with the frame's `main_view` flag off.
         r.set_nightmap_glow(self.settings.nightmap_glow);
         r.set_enhance_3d(self.settings.enhance_3d);
+        r.set_smaa(self.settings.post_aa == "smaa");
         if photo {
             // (the developed photo covers the window: the screens draw it)
         } else if !mirrored && self.settings.triple.enabled && !self.settings.vr_requested() {

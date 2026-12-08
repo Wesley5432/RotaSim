@@ -106,6 +106,8 @@ impl Renderer {
             && self.options.fxaa
             && self.options.msaa <= 1
             && !f.env.no_fxaa;
+        // (SMAA in FXAA's place when the settings ask for it, see smaa.rs)
+        let smaa = fxaa && self.smaa_ready() && self.prepare_smaa((width, height));
         if let Some(h) = self.targets.hdr_targets.get(&(width, height)) {
             let puddles = h.puddles.as_ref().filter(|_| puddles_on);
             let levels = h.down.len();
@@ -222,6 +224,11 @@ impl Renderer {
             pass.draw(0..3, 0..1);
             if fxaa {
                 drop(pass);
+                let smaa_bg = if smaa {
+                    self.encode_smaa(encoder, timers)
+                } else {
+                    None
+                };
                 pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("fxaa"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -238,8 +245,12 @@ impl Renderer {
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
-                pass.set_pipeline(&self.tone.post.fxaa);
-                pass.set_bind_group(0, &h.fxaa_bg, &[]);
+                pass.set_pipeline(if smaa_bg.is_some() {
+                    &self.tone.post.smaa_blend
+                } else {
+                    &self.tone.post.fxaa
+                });
+                pass.set_bind_group(0, smaa_bg.unwrap_or(&h.fxaa_bg), &[]);
                 pass.draw(0..3, 0..1);
             }
             if !overlays.is_empty() && !f.scaled {

@@ -16,6 +16,9 @@ mod dlssg;
 #[cfg(windows)]
 mod fidelityfx;
 mod frame;
+mod taa;
+#[cfg(test)]
+pub(crate) use taa::{TaaUniform, shader_source as taa_shader_source};
 #[cfg(windows)]
 mod framegen;
 #[cfg(target_os = "macos")]
@@ -210,6 +213,8 @@ pub enum TemporalUpscaler {
     Dlss,
     Fsr3,
     MetalFx,
+    /// RotaSim's own (taa.wgsl): any card on Vulkan, DirectX 12 or Metal.
+    Taa,
 }
 
 impl TemporalUpscaler {
@@ -218,6 +223,7 @@ impl TemporalUpscaler {
             "dlss" => Some(TemporalUpscaler::Dlss),
             "fsr3" => Some(TemporalUpscaler::Fsr3),
             "metalfx" => Some(TemporalUpscaler::MetalFx),
+            "taa" => Some(TemporalUpscaler::Taa),
             _ => None,
         }
     }
@@ -227,6 +233,7 @@ impl TemporalUpscaler {
             TemporalUpscaler::Dlss => "dlss",
             TemporalUpscaler::Fsr3 => "fsr3",
             TemporalUpscaler::MetalFx => "metalfx",
+            TemporalUpscaler::Taa => "taa",
         }
     }
 
@@ -236,6 +243,7 @@ impl TemporalUpscaler {
             TemporalUpscaler::Dlss => "DLSS",
             TemporalUpscaler::Fsr3 => "FSR 3",
             TemporalUpscaler::MetalFx => "MetalFX",
+            TemporalUpscaler::Taa => "TAA",
         }
     }
 
@@ -244,7 +252,9 @@ impl TemporalUpscaler {
     pub(crate) fn glass_mask_entry(self) -> &'static str {
         match self {
             TemporalUpscaler::Dlss => "fs_glass_mask",
-            TemporalUpscaler::Fsr3 | TemporalUpscaler::MetalFx => "fs_glass_mask_fsr",
+            TemporalUpscaler::Fsr3 | TemporalUpscaler::MetalFx | TemporalUpscaler::Taa => {
+                "fs_glass_mask_fsr"
+            }
         }
     }
 

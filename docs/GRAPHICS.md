@@ -36,7 +36,7 @@ Enhanced uses high-range lighting with energy-conserving diffuse light and GGX r
   lamps lighting its own haze and clouds;
 - contact-hardening sun shadows, aerial perspective and height fog;
 - automatic exposure like a camera, a glow only real highlights produce, and a photographic tone
-  curve with FXAA (`post_aa`).
+  curve with FXAA or SMAA (`post_aa`, see [Anti-aliasing](#anti-aliasing)).
 
 The bus's own screens (IBIS, ticket and HTML terminals, LCDs) dim at night as a real dashboard's
 do. Gauges and LED destination matrices are left as they are. A mod can mark a material as its
@@ -288,12 +288,39 @@ Upscaling** (`upscaler`):
 | **NVIDIA DLSS** (`dlss`) | Windows, NVIDIA RTX, DirectX 12 or Vulkan | next start |
 | **AMD FSR 3** (`fsr3`) | Windows, any card, DirectX 12 or Vulkan | next start |
 | **Apple MetalFX** (`metalfx`) | Mac with Apple silicon, macOS 13+ | next start |
+| **RotaSim TAA** (`taa`) | any card (not OpenGL) | next start |
 
-The temporal upscalers (DLSS, FSR 3, MetalFX) use the last frames and take the place of the
+The temporal upscalers (DLSS, FSR 3, MetalFX, RotaSim TAA) use the last frames and take the place of the
 anti-aliasing and the render scale. Set them with **Upscaling quality** (`upscale_quality`):
 *Native* (only smooths edges), *Quality*, *Balanced*, *Performance*, *Ultra performance*. They are
 not used with a headset or a triple screen. Where one cannot start, `game.log` says why and the
 picture is drawn without it.
+
+### RotaSim TAA
+
+RotaSim's own temporal anti-aliasing and upscaler, built in and running on any graphics card
+(Vulkan, DirectX 12 or Metal): each frame is drawn a fraction of a pixel aside and gathered with
+the last ones along the motion vectors. A reconstruction filter at the jittered position, a
+5-tap Catmull-Rom history and a colour-box clip in YCoCg keep it sharp and free of ghosts;
+moving things and the bus's glass take more of the new frame. At *Native* it is anti-aliasing
+only; below, it brings the smaller frames up to the window's size. Its cost is one
+full-screen pass at the window's size.
+
+## Anti-aliasing
+
+Without a temporal upscaler, the edges are smoothed after the tone curve (`post_aa`, Settings →
+Graphics → *Anti-aliasing*; it changes at once):
+
+- **FXAA** (`fxaa`, the default): one pass that blurs along the edges it finds, the cheapest.
+- **SMAA** (`smaa`): SMAA 1x at its High preset - the edges found by their contrast, their shape
+  (a straight line, a diagonal, a corner) read from SMAA's area texture, and each pixel blended
+  with its neighbour across the edge only. Sharper than FXAA (text and textures are left as they
+  are) for two more small passes, on any card. Its area and search textures are
+  the reference's (Jorge Jimenez et al., MIT licence).
+- **Off** (`off`).
+
+MSAA (`msaa`) can be used with either; a temporal upscaler (DLSS, FSR 3, MetalFX, RotaSim TAA)
+smooths the edges itself, and then this setting does not apply.
 
 ### NVIDIA DLSS
 

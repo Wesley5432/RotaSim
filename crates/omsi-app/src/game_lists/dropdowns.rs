@@ -732,6 +732,8 @@ pub(super) fn sync_live(app: &mut App) {
         r.options.dlss_sharpness = live.dlss_sharpness;
         // (and the traced global illumination, while the ray tracing runs)
         r.options.rt_gi = live.rt_gi;
+        // (and the anti-aliasing pass, FXAA or SMAA - the latter `set_smaa` each frame)
+        r.options.fxaa = live.fxaa;
     }
     let s = &app.settings;
     if let Some(w) = app.world.as_ref() {
