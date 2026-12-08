@@ -3507,7 +3507,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Арбадағы жолаушы келесі аялдамада {door} есігі арқылы түседі: пандус үшін оны ашық ұстаңыз"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Арбадағы жолаушы келесі аялдамада түседі: пандус үшін есікті ашық ұстаңыз"
 "Wheelchair lift": "Арбаға арналған көтергіш"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "Сіз жүргізетін автобустың ортасына ең жақын есікте көтергіші бар: Alt+L оны ашып, жиекке дейін түсіреді, еденге дейін көтереді және қайта жинайды, автобус тоқтап, сол есік ашық болғанда. Арбадағы жолаушылар оны күтіп, онымен кіріп-шығады"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "Сіз жүргізетін автобустың ортаға ең жақын есігінде көтергіш бар (немесе өз көтергіші не пандусы): Alt+L оны арбадағы жолаушыға қажет жерге жібереді - отыру үшін жиекке, түсу үшін еденге, автобус тұрғанда және сол есік ашық болғанда"
 "The wheelchair lift is off in the passenger settings": "Арбаға арналған көтергіш жолаушы баптауларында өшірулі"
 "This bus has no door for a wheelchair lift": "Бұл автобуста көтергішке арналған есік жоқ"
 "There are no passengers in this game": "Бұл ойында жолаушылар жоқ"

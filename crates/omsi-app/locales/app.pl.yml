@@ -3774,7 +3774,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Pasażer na wózku wysiada na następnym przystanku drzwiami {door}: trzymaj je otwarte dla rampy"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Pasażer na wózku wysiada na następnym przystanku: trzymaj drzwi otwarte dla rampy"
 "Wheelchair lift": "Winda dla wózków"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "Autobus, którym jedziesz, ma windę przy drzwiach najbliższych środka: Alt+L rozkłada ją i opuszcza do krawężnika, podnosi do podłogi i składa z powrotem, gdy autobus stoi, a te drzwi są otwarte. Pasażerowie na wózkach czekają na nią i nią wsiadają i wysiadają"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "Autobus, którym jedziesz, ma windę przy drzwiach najbliżej środka (albo własną windę lub rampę): Alt+L kieruje ją tam, gdzie potrzebuje jej pasażer na wózku, do krawężnika przy wsiadaniu i do podłogi przy wysiadaniu, gdy autobus stoi, a te drzwi są otwarte"
 "The wheelchair lift is off in the passenger settings": "Winda dla wózków jest wyłączona w ustawieniach pasażerów"
 "This bus has no door for a wheelchair lift": "Ten autobus nie ma drzwi dla windy dla wózków"
 "There are no passengers in this game": "W tej grze nie ma pasażerów"

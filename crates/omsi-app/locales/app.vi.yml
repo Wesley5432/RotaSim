@@ -3217,7 +3217,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Hành khách xe lăn xuống ở trạm tới qua cửa {door}: giữ cửa mở cho dốc"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Hành khách xe lăn xuống ở trạm tới: giữ cửa mở cho dốc"
 "Wheelchair lift": "Thang nâng xe lăn"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "Xe buýt bạn lái có thang nâng ở cửa gần giữa nhất: Alt+L mở ra và hạ xuống sát lề đường, nâng lên ngang sàn và gấp lại, khi xe dừng và cửa đó mở. Hành khách xe lăn chờ nó và lên xuống bằng nó"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "Xe buýt bạn lái có thang nâng ở cửa gần giữa xe nhất (hoặc thang nâng hay dốc riêng của xe): Alt+L đưa nó tới nơi hành khách xe lăn cần, xuống vỉa hè để lên xe và lên sàn để xuống xe, khi xe dừng và cửa đó mở"
 "The wheelchair lift is off in the passenger settings": "Thang nâng xe lăn đang tắt trong cài đặt hành khách"
 "This bus has no door for a wheelchair lift": "Xe buýt này không có cửa cho thang nâng xe lăn"
 "There are no passengers in this game": "Không có hành khách trong lượt chơi này"

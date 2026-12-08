@@ -3217,7 +3217,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Penumpang kursi roda turun di halte berikutnya lewat pintu {door}: biarkan terbuka untuk ramp"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Penumpang kursi roda turun di halte berikutnya: biarkan pintu terbuka untuk ramp"
 "Wheelchair lift": "Lift kursi roda"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "Bus yang Anda kemudikan punya lift di pintu yang paling dekat ke tengah: Alt+L membukanya dan menurunkannya ke trotoar, menaikkannya ke lantai dan melipatnya kembali, dengan bus berhenti dan pintu itu terbuka. Penumpang kursi roda menunggunya dan naik turun dengannya"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "Bus yang Anda kemudikan punya lift di pintu yang paling dekat ke tengah (atau lift atau ramp miliknya sendiri): Alt+L mengirimnya ke tempat yang dibutuhkan penumpang kursi roda, ke trotoar untuk naik dan ke lantai untuk turun, dengan bus berhenti dan pintu itu terbuka"
 "The wheelchair lift is off in the passenger settings": "Lift kursi roda dimatikan di pengaturan penumpang"
 "This bus has no door for a wheelchair lift": "Bus ini tidak punya pintu untuk lift kursi roda"
 "There are no passengers in this game": "Tidak ada penumpang dalam permainan ini"

@@ -3510,7 +3510,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Kerekesszékes utas a következő megállóban leszáll a(z) {door}. ajtónál: tartsa nyitva a rámpához"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Kerekesszékes utas a következő megállóban leszáll: tartsa nyitva az ajtót a rámpához"
 "Wheelchair lift": "Kerekesszék-emelő"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "Az ön által vezetett buszon emelő van a középhez legközelebbi ajtónál: az Alt+L kihajtja és leengedi a járdaszegélyig, felemeli a padlóig, majd visszahajtja, álló buszon és nyitott ajtónál. A kerekesszékes utasok várnak rá, és azzal szállnak fel és le"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "A vezetett busznak a középhez legközelebbi ajtónál emelője van (vagy saját emelője vagy rámpája): az Alt+L oda küldi, ahol a kerekesszékes utasnak kell, a járdához a felszálláshoz és a padlóhoz a leszálláshoz, álló busszal és nyitott ajtóval"
 "The wheelchair lift is off in the passenger settings": "A kerekesszék-emelő ki van kapcsolva az utasbeállításokban"
 "This bus has no door for a wheelchair lift": "Ennek a busznak nincs ajtaja kerekesszék-emelőhöz"
 "There are no passengers in this game": "Ebben a játékban nincsenek utasok"

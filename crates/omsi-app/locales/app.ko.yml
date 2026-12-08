@@ -3268,7 +3268,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "휠체어 승객이 다음 정류장에서 {door}번 문으로 내립니다: 경사판을 위해 열어 두세요"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "휠체어 승객이 다음 정류장에서 내립니다: 경사판을 위해 문을 열어 두세요"
 "Wheelchair lift": "휠체어 리프트"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "운전 중인 버스는 가운데에서 가장 가까운 문에 리프트가 있습니다: Alt+L로 펼쳐서 연석까지 내리고, 바닥까지 올리고, 다시 접습니다. 버스가 정차하고 그 문이 열려 있어야 합니다. 휠체어 승객은 리프트를 기다렸다가 리프트로 타고 내립니다"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "운전하는 버스에는 가운데에 가장 가까운 문에 리프트가 있습니다(또는 버스 자체의 리프트나 경사판). Alt+L은 휠체어 승객에게 필요한 곳으로 보냅니다. 탈 때는 보도로, 내릴 때는 바닥 높이로, 버스가 정차하고 그 문이 열려 있을 때 움직입니다"
 "The wheelchair lift is off in the passenger settings": "휠체어 리프트가 승객 설정에서 꺼져 있습니다"
 "This bus has no door for a wheelchair lift": "이 버스에는 휠체어 리프트용 문이 없습니다"
 "There are no passengers in this game": "이 게임에는 승객이 없습니다"

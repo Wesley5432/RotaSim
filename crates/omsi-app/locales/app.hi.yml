@@ -3509,7 +3509,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "व्हीलचेयर यात्री अगले स्टॉप पर दरवाज़ा {door} से उतरते हैं: रैंप के लिए उसे खुला रखें"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "व्हीलचेयर यात्री अगले स्टॉप पर उतरते हैं: रैंप के लिए दरवाज़ा खुला रखें"
 "Wheelchair lift": "व्हीलचेयर लिफ़्ट"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "आप जो बस चला रहे हैं उसके बीच के सबसे पास वाले दरवाज़े पर लिफ़्ट है: Alt+L उसे बाहर निकालकर फ़ुटपाथ तक नीचे करता है, फ़र्श तक ऊपर उठाता है और वापस अंदर करता है, जब बस रुकी हो और वह दरवाज़ा खुला हो। व्हीलचेयर यात्री उसका इंतज़ार करते हैं और उसी से चढ़ते-उतरते हैं"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "आप जो बस चलाते हैं उसके बीच के सबसे पास वाले दरवाज़े पर लिफ्ट है (या उसकी अपनी लिफ्ट या रैंप): Alt+L उसे वहाँ भेजता है जहाँ व्हीलचेयर यात्री को ज़रूरत हो, चढ़ने के लिए फुटपाथ तक और उतरने के लिए फर्श तक, बस रुकी हो और वह दरवाज़ा खुला हो"
 "The wheelchair lift is off in the passenger settings": "यात्री सेटिंग्स में व्हीलचेयर लिफ़्ट बंद है"
 "This bus has no door for a wheelchair lift": "इस बस में व्हीलचेयर लिफ़्ट के लिए दरवाज़ा नहीं है"
 "There are no passengers in this game": "इस गेम में कोई यात्री नहीं है"

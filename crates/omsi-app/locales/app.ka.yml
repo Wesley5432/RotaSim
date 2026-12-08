@@ -4668,7 +4668,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "ეტლით მგზავრი შემდეგ გაჩერებაზე {door} კარით ჩადის: დატოვეთ ღია პანდუსისთვის"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "ეტლით მგზავრი შემდეგ გაჩერებაზე ჩადის: დატოვეთ კარი ღია პანდუსისთვის"
 "Wheelchair lift": "ეტლის ლიფტი"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "ავტობუსს, რომელსაც მართავთ, შუასთან ყველაზე ახლოს მდებარე კართან ლიფტი აქვს: Alt+L გაშლის მას და ჩამოუშვებს ტროტუარის კიდემდე, აწევს იატაკამდე და ისევ დაკეცავს, როცა ავტობუსი გაჩერებულია და ის კარი ღიაა. ეტლით მგზავრები მას ელოდებიან და მისით ადიან და ჩადიან"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "თქვენს ავტობუსს შუასთან ყველაზე ახლოს მდებარე კართან აქვს ამწე (ან საკუთარი ამწე ან პანდუსი): Alt+L მას იქ აგზავნის, სადაც ეტლით მგზავრს სჭირდება - ტროტუარამდე ასასვლელად და იატაკამდე ჩასასვლელად, როცა ავტობუსი დგას და ის კარი ღიაა"
 "The wheelchair lift is off in the passenger settings": "ეტლის ლიფტი გამორთულია მგზავრების პარამეტრებში"
 "This bus has no door for a wheelchair lift": "ამ ავტობუსს ეტლის ლიფტისთვის კარი არ აქვს"
 "There are no passengers in this game": "ამ თამაშში მგზავრები არ არიან"

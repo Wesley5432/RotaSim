@@ -3522,7 +3522,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Tekerlekli sandalyeli yolcu sonraki durakta {door} numaralı kapıdan iniyor: rampa için açık tutun"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Tekerlekli sandalyeli yolcu sonraki durakta iniyor: rampa için kapıyı açık tutun"
 "Wheelchair lift": "Tekerlekli sandalye asansörü"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "Sürdüğünüz otobüsün ortaya en yakın kapısında bir asansör var: Alt+L onu açar ve kaldırıma kadar indirir, zemine kadar kaldırır ve geri katlar; otobüs durmuşken ve o kapı açıkken. Tekerlekli sandalyeli yolcular onu bekler ve onunla biner ve iner"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "Sürdüğünüz otobüsün ortaya en yakın kapısında bir asansör var (ya da kendi asansörü veya rampası): Alt+L onu tekerlekli sandalyeli yolcunun ihtiyaç duyduğu yere gönderir, binmek için kaldırıma ve inmek için tabana, otobüs dururken ve o kapı açıkken"
 "The wheelchair lift is off in the passenger settings": "Tekerlekli sandalye asansörü yolcu ayarlarında kapalı"
 "This bus has no door for a wheelchair lift": "Bu otobüste tekerlekli sandalye asansörü için kapı yok"
 "There are no passengers in this game": "Bu oyunda yolcu yok"

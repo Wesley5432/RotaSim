@@ -3562,7 +3562,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "車椅子の乗客が次の停留所でドア {door} から降ります：スロープのために開けたままにしてください"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "車椅子の乗客が次の停留所で降ります：スロープのためにドアを開けたままにしてください"
 "Wheelchair lift": "車椅子リフト"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "運転中のバスには中央に最も近いドアにリフトがあります：Alt+L で展開して縁石まで下ろし、床まで上げ、収納します。バスが停車し、そのドアが開いているときに使えます。車椅子の乗客はそれを待ち、それで乗り降りします"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "運転するバスには中央に最も近いドアにリフトがあります（またはバス自身のリフトやスロープ）。Alt+Lで車いすの乗客が必要な位置へ動かします。乗るときは歩道へ、降りるときは床の高さへ。バスが停車しそのドアが開いているときに動きます"
 "The wheelchair lift is off in the passenger settings": "車椅子リフトは乗客設定でオフになっています"
 "This bus has no door for a wheelchair lift": "このバスには車椅子リフト用のドアがありません"
 "There are no passengers in this game": "このゲームには乗客がいません"

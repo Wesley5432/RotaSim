@@ -4363,7 +4363,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "El passatger en cadira de rodes baixa a la propera parada per la porta {door}: mantingueu-la oberta per a la rampa"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "El passatger en cadira de rodes baixa a la propera parada: mantingueu la porta oberta per a la rampa"
 "Wheelchair lift": "Elevador per a cadires de rodes"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "L'autobús que conduïu té un elevador a la porta més propera al centre: Alt+L el desplega i el baixa fins a la vorera, el puja fins al terra i el plega, amb l'autobús aturat i aquesta porta oberta. Els passatgers en cadira de rodes l'esperen i hi pugen i baixen"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "L'autobús que condueixes té un elevador a la porta més propera al centre (o el seu propi elevador o rampa): Alt+L l'envia on el passatger en cadira de rodes el necessita, a la vorera per pujar i al terra per baixar, amb l'autobús aturat i aquesta porta oberta"
 "The wheelchair lift is off in the passenger settings": "L'elevador per a cadires de rodes està desactivat a la configuració de passatgers"
 "This bus has no door for a wheelchair lift": "Aquest autobús no té cap porta per a un elevador"
 "There are no passengers in this game": "No hi ha passatgers en aquesta partida"

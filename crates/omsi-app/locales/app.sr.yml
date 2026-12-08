@@ -4668,7 +4668,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Putnik u kolicima izlazi na sledećoj stanici kroz vrata {door}: držite ih otvorena za rampu"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Putnik u kolicima izlazi na sledećoj stanici: držite vrata otvorena za rampu"
 "Wheelchair lift": "Lift za invalidska kolica"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "Autobus koji vozite ima lift kod vrata najbližih sredini: Alt+L ga rasklapa i spušta do ivičnjaka, podiže do poda i sklapa nazad, dok autobus stoji a ta vrata su otvorena. Putnici u kolicima ga čekaju i njime ulaze i izlaze"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "Аутобус који возите има лифт на вратима најближим средини (или сопствени лифт или рампу): Alt+L га шаље тамо где је путнику у колицима потребан, до ивичњака за улазак и до пода за излазак, док аутобус стоји и та врата су отворена"
 "The wheelchair lift is off in the passenger settings": "Lift za invalidska kolica je isključen u podešavanjima putnika"
 "This bus has no door for a wheelchair lift": "Ovaj autobus nema vrata za lift za kolica"
 "There are no passengers in this game": "U ovoj igri nema putnika"

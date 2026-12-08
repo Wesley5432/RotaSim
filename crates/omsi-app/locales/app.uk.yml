@@ -3615,7 +3615,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Пасажир на візку виходить на наступній зупинці через двері {door}: тримайте їх відчиненими для рампи"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Пасажир на візку виходить на наступній зупинці: тримайте двері відчиненими для рампи"
 "Wheelchair lift": "Підйомник для візків"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "Автобус, яким ви керуєте, має підйомник біля дверей, найближчих до середини: Alt+L розкладає його й опускає до бордюру, піднімає до підлоги і складає назад, коли автобус стоїть, а ці двері відчинені. Пасажири на візках чекають на нього і в'їжджають та виїжджають ним"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "Ваш автобус має підйомник біля дверей, найближчих до середини (або власний підйомник чи пандус): Alt+L спрямовує його туди, де він потрібен пасажиру на візку, - до бордюру для посадки й до підлоги для виходу, коли автобус стоїть, а ці двері відчинені"
 "The wheelchair lift is off in the passenger settings": "Підйомник для візків вимкнено в налаштуваннях пасажирів"
 "This bus has no door for a wheelchair lift": "Цей автобус не має дверей для підйомника"
 "There are no passengers in this game": "У цій грі немає пасажирів"

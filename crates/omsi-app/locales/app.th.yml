@@ -3217,7 +3217,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "ผู้โดยสารวีลแชร์จะลงที่ป้ายถัดไปทางประตู {door}: เปิดค้างไว้สำหรับทางลาด"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "ผู้โดยสารวีลแชร์จะลงที่ป้ายถัดไป: เปิดประตูค้างไว้สำหรับทางลาด"
 "Wheelchair lift": "ลิฟต์วีลแชร์"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "รถที่คุณขับมีลิฟต์ที่ประตูที่ใกล้กลางรถที่สุด: Alt+L กางออกและลดลงถึงขอบทางเท้า ยกขึ้นถึงพื้นรถ แล้วเก็บกลับ ขณะรถจอดและประตูนั้นเปิดอยู่ ผู้โดยสารวีลแชร์จะรอและใช้ลิฟต์ขึ้นลง"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "รถบัสที่คุณขับมีลิฟต์ที่ประตูใกล้กลางรถที่สุด (หรือลิฟต์หรือทางลาดของรถเอง): Alt+L จะส่งลิฟต์ไปยังจุดที่ผู้โดยสารวีลแชร์ต้องการ ลงถึงขอบทางเท้าเพื่อขึ้น และระดับพื้นรถเพื่อลง เมื่อรถจอดและประตูนั้นเปิดอยู่"
 "The wheelchair lift is off in the passenger settings": "ลิฟต์วีลแชร์ปิดอยู่ในการตั้งค่าผู้โดยสาร"
 "This bus has no door for a wheelchair lift": "รถคันนี้ไม่มีประตูสำหรับลิฟต์วีลแชร์"
 "There are no passengers in this game": "ไม่มีผู้โดยสารในเกมนี้"

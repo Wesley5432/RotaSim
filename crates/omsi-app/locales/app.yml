@@ -9397,8 +9397,8 @@ _version: 2
   en: "Wheelchair passenger gets off at the next stop: keep the door open for the ramp"
 "Wheelchair lift":
   en: "Wheelchair lift"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off":
-  en: "The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open":
+  en: "The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open"
 "The wheelchair lift is off in the passenger settings":
   en: "The wheelchair lift is off in the passenger settings"
 "This bus has no door for a wheelchair lift":

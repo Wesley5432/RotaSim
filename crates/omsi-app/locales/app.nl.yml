@@ -3881,7 +3881,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Passagier in een rolstoel stapt bij de volgende halte uit bij deur {door}: laat hem open voor de oprijplaat"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Passagier in een rolstoel stapt bij de volgende halte uit: laat de deur open voor de oprijplaat"
 "Wheelchair lift": "Rolstoellift"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "De bus die je rijdt heeft een lift bij de deur die het dichtst bij het midden is: Alt+L klapt hem uit en laat hem zakken tot de stoep, brengt hem omhoog tot de vloer en klapt hem weer in, met de bus stil en die deur open. Passagiers in een rolstoel wachten erop en gaan ermee in en uit"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "De bus die u rijdt heeft een lift bij de deur het dichtst bij het midden (of een eigen lift of oprijplaat): Alt+L stuurt hem waar de passagier in de rolstoel hem nodig heeft, naar de stoeprand om in te stappen en naar de vloer om uit te stappen, met de bus stil en die deur open"
 "The wheelchair lift is off in the passenger settings": "De rolstoellift staat uit in de passagiersinstellingen"
 "This bus has no door for a wheelchair lift": "Deze bus heeft geen deur voor een rolstoellift"
 "There are no passengers in this game": "Er zijn geen passagiers in dit spel"

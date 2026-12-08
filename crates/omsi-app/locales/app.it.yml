@@ -3527,7 +3527,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Il passeggero in sedia a rotelle scende alla prossima fermata dalla porta {door}: tienila aperta per la rampa"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Il passeggero in sedia a rotelle scende alla prossima fermata: tieni la porta aperta per la rampa"
 "Wheelchair lift": "Pedana elevatrice"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "L'autobus che guidi ha una pedana elevatrice alla porta più vicina al centro: Alt+L la apre e la abbassa fino al marciapiede, la alza fino al pavimento e la richiude, con l'autobus fermo e quella porta aperta. I passeggeri in sedia a rotelle la aspettano e la usano per salire e scendere"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "L'autobus che guidi ha un sollevatore alla porta più vicina al centro (o il suo sollevatore o rampa): Alt+L lo porta dove serve al passeggero in sedia a rotelle, al marciapiede per salire e al pavimento per scendere, con l'autobus fermo e quella porta aperta"
 "The wheelchair lift is off in the passenger settings": "La pedana elevatrice è disattivata nelle impostazioni dei passeggeri"
 "This bus has no door for a wheelchair lift": "Questo autobus non ha una porta per una pedana elevatrice"
 "There are no passengers in this game": "In questa partita non ci sono passeggeri"

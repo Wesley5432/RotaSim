@@ -3524,7 +3524,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Cestující na vozíku vystupuje na příští zastávce dveřmi {door}: nechte je otevřené pro rampu"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Cestující na vozíku vystupuje na příští zastávce: nechte dveře otevřené pro rampu"
 "Wheelchair lift": "Plošina pro vozíky"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "Autobus, který řídíte, má plošinu u dveří nejblíže středu: Alt+L ji vyklopí a spustí k obrubníku, zvedne k podlaze a zase sklopí, když autobus stojí a ty dveře jsou otevřené. Cestující na vozíku na ni čekají a nastupují a vystupují po ní"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "Autobus, který řídíte, má plošinu u dveří nejblíže středu (nebo vlastní plošinu či rampu): Alt+L ji pošle tam, kde ji cestující na vozíku potřebuje, k obrubníku pro nástup a k podlaze pro výstup, s autobusem stojícím a těmi dveřmi otevřenými"
 "The wheelchair lift is off in the passenger settings": "Plošina pro vozíky je vypnutá v nastavení cestujících"
 "This bus has no door for a wheelchair lift": "Tento autobus nemá dveře pro plošinu"
 "There are no passengers in this game": "V této hře nejsou žádní cestující"

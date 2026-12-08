@@ -4670,7 +4670,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Passageiro em cadeira de rodas sai na próxima paragem pela porta {door}: mantenha-a aberta para a rampa"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Passageiro em cadeira de rodas sai na próxima paragem: mantenha a porta aberta para a rampa"
 "Wheelchair lift": "Elevador para cadeira de rodas"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "O autocarro que conduz tem um elevador na porta mais perto do meio: Alt+L abre-o e desce-o até ao passeio, sobe-o até ao piso e recolhe-o, com o autocarro parado e essa porta aberta. Os passageiros em cadeira de rodas esperam por ele e entram e saem nele"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "O autocarro que conduz tem um elevador na porta mais próxima do meio (ou o seu próprio elevador ou rampa): Alt+L leva-o onde o passageiro em cadeira de rodas precisa, ao passeio para entrar e ao piso para sair, com o autocarro parado e essa porta aberta"
 "The wheelchair lift is off in the passenger settings": "O elevador para cadeira de rodas está desligado nas opções de passageiros"
 "This bus has no door for a wheelchair lift": "Este autocarro não tem porta para um elevador de cadeira de rodas"
 "There are no passengers in this game": "Não há passageiros neste jogo"

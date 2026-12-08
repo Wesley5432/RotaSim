@@ -4115,7 +4115,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Rullstolsresenär stiger av vid nästa hållplats vid dörr {door}: håll den öppen för rampen"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Rullstolsresenär stiger av vid nästa hållplats: håll dörren öppen för rampen"
 "Wheelchair lift": "Rullstolslyft"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "Bussen du kör har en lyft vid dörren närmast mitten: Alt+L fäller ut den och sänker den till trottoarkanten, höjer den till golvet och fäller in den igen, med bussen stillastående och den dörren öppen. Rullstolsresenärer väntar på den och åker på och av med den"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "Bussen du kör har en lift vid dörren närmast mitten (eller en egen lift eller ramp): Alt+L skickar den dit passageraren i rullstol behöver den, till trottoarkanten för att stiga på och till golvet för att stiga av, med bussen stillastående och den dörren öppen"
 "The wheelchair lift is off in the passenger settings": "Rullstolslyften är avstängd i resenärsinställningarna"
 "This bus has no door for a wheelchair lift": "Den här bussen har ingen dörr för en rullstolslyft"
 "There are no passengers in this game": "Det finns inga resenärer i det här spelet"

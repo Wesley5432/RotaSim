@@ -3900,7 +3900,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "轮椅乘客将在下一站从 {door} 号门下车：请为坡板保持车门打开"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "轮椅乘客将在下一站下车：请为坡板保持车门打开"
 "Wheelchair lift": "轮椅升降机"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "你驾驶的巴士在最靠近中部的车门处有升降机：Alt+L 将其展开并降到路缘，升到车厢地板，再收回，需巴士停稳且该车门打开。轮椅乘客会等待它并借助它上下车"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "你驾驶的公交车在最靠近中间的车门有升降台（或车辆自己的升降台或斜板）：Alt+L 会把它送到轮椅乘客需要的位置，上车时到路缘、下车时到车厢地板，须在公交车停稳且该车门打开时"
 "The wheelchair lift is off in the passenger settings": "轮椅升降机已在乘客设置中关闭"
 "This bus has no door for a wheelchair lift": "这辆巴士没有可装轮椅升降机的车门"
 "There are no passengers in this game": "本局游戏中没有乘客"

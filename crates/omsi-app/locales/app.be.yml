@@ -3508,7 +3508,7 @@
 "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp": "Пасажыр на вазку выходзіць на наступным прыпынку праз дзверы {door}: трымайце іх адчыненымі для рампы"
 "Wheelchair passenger gets off at the next stop: keep the door open for the ramp": "Пасажыр на вазку выходзіць на наступным прыпынку: трымайце дзверы адчыненымі для рампы"
 "Wheelchair lift": "Пад'ёмнік для вазкоў"
-"The bus you drive has a lift at the door nearest the middle: Alt+L folds it out and down to the kerb, up to the floor and back in, with the bus stopped and that door open. Wheelchair passengers wait for it and ride it on and off": "Аўтобус, якім вы кіруеце, мае пад'ёмнік ля дзвярэй, бліжэйшых да сярэдзіны: Alt+L раскладае яго і апускае да бардзюра, падымае да падлогі і складае назад, калі аўтобус стаіць, а гэтыя дзверы адчыненыя. Пасажыры на вазках чакаюць яго і ўязджаюць і выязджаюць на ім"
+"The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open": "У вашага аўтобуса ёсць пад'ёмнік ля дзвярэй бліжэй да сярэдзіны (або яго ўласны пад'ёмнік ці пандус): Alt+L накіроўвае яго туды, дзе ён патрэбны пасажыру на вазку - да бардзюра, каб увайсці, і да падлогі, каб выйсці, калі аўтобус стаіць, а дзверы адчыненыя"
 "The wheelchair lift is off in the passenger settings": "Пад'ёмнік для вазкоў выключаны ў наладах пасажыраў"
 "This bus has no door for a wheelchair lift": "У гэтага аўтобуса няма дзвярэй для пад'ёмніка"
 "There are no passengers in this game": "У гэтай гульні няма пасажыраў"
