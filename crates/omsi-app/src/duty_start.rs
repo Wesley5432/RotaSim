@@ -181,7 +181,32 @@ pub(crate) fn set_starting_cabin_temperature(
         } else {
             vehicle.set_cabin_temperature(22.0);
         }
+    } else if !args.is_resuming() {
+        settle_parked_cabin(vehicle);
     }
+}
+
+/// A bus that has stood parked has the outside air in its cabin. Some mods' heater scripts
+/// start the cabin at a fixed cold value whatever the weather (6 °C on a 26 °C night): the
+/// passengers then complained about the cold for minutes. Such a start is put to the
+/// outside air; a start near it is the script's and stays.
+pub(crate) fn settle_parked_cabin(vehicle: &mut omsi_sim::VehicleInstance) {
+    let outside = vehicle.host.temperature;
+    let Some(cabin) = vehicle.var("Cabinair_Temp").filter(|t| t.is_finite()) else {
+        return;
+    };
+    if let Some(t) = parked_cabin_start(outside, cabin) {
+        log::info!("cabin start {cabin:.1} °C with {outside:.1} °C outside: set to {t:.1} °C");
+        vehicle.set_cabin_temperature(t);
+    }
+}
+
+/// The temperature a cabin starting at `cabin` should start at instead, `None` if it is fine.
+fn parked_cabin_start(outside: f32, cabin: f32) -> Option<f32> {
+    if !outside.is_finite() || cabin <= -237.0 {
+        return None;
+    }
+    ((cabin - outside).abs() > 8.0).then_some(outside)
 }
 
 fn use_comfortable_cabin(args: &Args) -> bool {
@@ -191,6 +216,15 @@ fn use_comfortable_cabin(args: &Args) -> bool {
 #[cfg(test)]
 mod cabin_temperature_tests {
     use super::*;
+
+    #[test]
+    fn a_cold_scripted_start_takes_the_outside_air() {
+        assert_eq!(parked_cabin_start(26.0, 6.0), Some(26.0));
+        assert_eq!(parked_cabin_start(26.0, 24.0), None);
+        assert_eq!(parked_cabin_start(-5.0, -3.0), None);
+        assert_eq!(parked_cabin_start(5.0, 30.0), Some(5.0));
+        assert_eq!(parked_cabin_start(f32::NAN, 6.0), None);
+    }
 
     #[test]
     fn cabin_start_follows_switch_on_every_trip_and_preserves_saved_state() {

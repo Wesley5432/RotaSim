@@ -577,6 +577,8 @@ pub(crate) fn spawn_player_prepared(
         .swap(false, std::sync::atomic::Ordering::Relaxed)
     {
         p.vehicle.set_cabin_temperature(22.0);
+    } else if !args.is_resuming() {
+        crate::duty_start::settle_parked_cabin(&mut p.vehicle);
     }
     Ok(Some(p))
 }
