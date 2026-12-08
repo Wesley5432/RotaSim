@@ -211,3 +211,47 @@ fn a_wheelchair_user_gets_off_down_the_lift() {
         "on the kerb by the lift"
     );
 }
+
+#[test]
+fn a_rider_in_the_wheelchair_space_parks_facing_the_rear_belted_in() {
+    // a standing place on open floor 1.5 m behind the lift's (middle) door: the space
+    let cabin = "[entry]\n0\n\n[exit]\n1\n\n[exit]\n2\n\n[passpos]\n0.6\n-1.5\n0.5\n0\n0\n\n";
+    let (mut h, mut bus) = bus_with_cabin_entries("lift-bay", cabin);
+    bus.exit_open = vec![true; bus.cabin.exits.len()];
+    h.lift_on = true;
+    h.make_wheelchair(0);
+    h.lift_frame(0.0, std::slice::from_ref(&bus));
+    let bay = h.bay_of(&bus).expect("the bus has a wheelchair space");
+    assert!(!bus.cabin.seats[bay].seated);
+    assert_eq!(
+        h.reserve_chair_place(&bus, &[], None),
+        Some(bay),
+        "the rider's place is the space"
+    );
+    let world = crate::world_data::WorldData::default();
+    let buses = vec![bus.clone()];
+    let bix = ix(&bus);
+    {
+        let p = h.pax_mut(0).unwrap();
+        p.inside = Some(BusId::Player);
+        p.seat = Some(bay);
+    }
+    h.set_task(0, Task::SittingInBus, &buses, &bix, &world);
+    let p = h.pax(0).unwrap();
+    assert!(p.belted, "belted in");
+    assert!(
+        (p.yaw - std::f64::consts::PI).abs() < 1e-9,
+        "facing the rear"
+    );
+    assert_eq!(p.seat_h, WHEELCHAIR_SEAT);
+    // asking to get off: the belt undone first
+    h.set_task(0, Task::InBusToExit, &buses, &bix, &world);
+    assert!(!h.pax(0).unwrap().belted);
+}
+
+#[test]
+fn a_bus_without_a_lift_has_no_wheelchair_space() {
+    let cabin = "[entry]\n0\n\n[exit]\n1\n\n[exit]\n2\n\n[passpos]\n0.6\n-1.5\n0.5\n0\n0\n\n";
+    let (h, bus) = bus_with_cabin_entries("lift-none", cabin);
+    assert_eq!(h.bay_of(&bus), None);
+}

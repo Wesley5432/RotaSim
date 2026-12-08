@@ -12,6 +12,8 @@
 //! - board by the entry nearest that place, once the bus stands still with that door open for
 //!   `RAMP_SECONDS` (the ramp folded out); a timetable bus waits for them as for anybody walking
 //!   up to its doors, and a door shut meanwhile starts the ramp again;
+//! - in the player's bus with a lift, take its wheelchair space when it has one (`chair_bay`:
+//!   open floor by the lift's door), parked facing the rear against the backrest, belted in;
 //! - ride free (no ticket, as the disabled do in Brazil and on most fares) - a ticket plugin is
 //!   still asked about them;
 //! - ask for the pram and wheelchair space as well as for the stop (the player's bus gets the
@@ -202,7 +204,11 @@ impl PeopleSim {
         if self.chair_riders(bn.id) >= spaces {
             return None;
         }
-        // (the player's bus with its lift: by the lift's door)
+        // (the player's bus with its lift: its wheelchair space, else by the lift's door)
+        if let Some(k) = self.bay_of(bn).filter(|&k| self.place_free(bn.id, off, k)) {
+            self.take_place(bn.id, bn.cabin.seats.len(), k);
+            return Some(k);
+        }
         if let Some(d) = self.lift_door_of(bn) {
             if let Some(k) = self.reserve_by_a_door(bn.id, &bn.cabin.seats, off, &[d]) {
                 return Some(k);
@@ -247,13 +253,44 @@ impl PeopleSim {
         let k = (0..places.len())
             .find(|&k| !places[k].seated && free(k))
             .or_else(|| (0..places.len()).find(|&k| !standing && free(k)))?;
-        let n = places.len();
+        self.take_place(bus, places.len(), k);
+        Some(k)
+    }
+
+    /// Whether place `k` of bus `bus` is free (not taken, not out of use by `off`).
+    fn place_free(&self, bus: BusId, off: &[bool], k: usize) -> bool {
+        !self
+            .seats
+            .get(&bus)
+            .is_some_and(|t| t.get(k).copied().unwrap_or(false))
+            && !off.get(k).copied().unwrap_or(false)
+    }
+
+    /// Place `k` of bus `bus` (of `n` places) taken.
+    fn take_place(&mut self, bus: BusId, n: usize, k: usize) {
         let seats = self.seats.entry(bus).or_insert_with(|| vec![false; n]);
-        if seats.len() < n {
-            seats.resize(n, false);
+        if seats.len() < n.max(k + 1) {
+            seats.resize(n.max(k + 1), false);
         }
         seats[k] = true;
-        Some(k)
+    }
+
+    /// RotaSim: the wheelchair space of bus `bn` (a place of its cabin), if it has one: the
+    /// player's bus with a lift, and open floor by the lift's door (`chair_bay`).
+    pub fn bay_of(&self, bn: &BusNow) -> Option<usize> {
+        let door = self.lift_door_of(bn)?;
+        super::chair_bay::find_bay(&bn.cabin.seats, &door)
+    }
+
+    /// Parked in the wheelchair space at place `place` (bus frame): by the wall, facing the
+    /// rear, belted in.
+    pub(super) fn chair_park(&mut self, i: usize, place: Vec3) {
+        let half = self.lift.map_or(1.25, |l| l.half);
+        self.chair_on(i, super::chair_bay::bay_spot(place, half).as_dvec3());
+        if let Some(p) = self.pax_mut(i) {
+            p.yaw = super::chair_bay::BAY_YAW;
+            p.belted = true;
+        }
     }
 
     /// How many wheelchair users have a place in bus `bus`: riding it, or on their way in.
@@ -313,6 +350,8 @@ impl PeopleSim {
         let lift = self.uses_lift(i, bn).then_some(self.lift).flatten();
         let Some(p) = self.pax_mut(i) else { return };
         p.ramp_since = None;
+        // (the belt undone before the chair rolls out)
+        p.belted = false;
         let door = p.door;
         if bn.id == BusId::Player {
             self.wheelchair_request = true;
@@ -330,6 +369,11 @@ impl PeopleSim {
 }
 
 impl Person {
+    /// RotaSim: parked in the bus's wheelchair space, belted in (see `chair_bay`).
+    pub fn belted(&self) -> bool {
+        self.wheelchair && matches!(&self.state, State::Pax(x) if x.belted)
+    }
+
     /// How far a wheelchair user is drawn lower than the simulation has them (m, below zero):
     /// where it has their feet on the floor (rolling, or out of a bus), the model is anchored
     /// as a person seated at the chair's height. None for everybody else, and for one already

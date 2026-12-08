@@ -13,6 +13,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Faster loading**: the bus you drive is read once, beside the map while it loads, and put down from that read; it was read again from its files at the end of the load, with the screen standing still (seconds for a heavy mod).
 - **Multiplayer: drive another player's bus.** *Vehicle options → Drive another player's bus...*: the same model in the same paint, their own repaint included, from the files already fetched to draw them.
 - **Multiplayer: the conductor (cobrador).** The conductor of a bus now sits in its conductor's seat (`G`: the free seat nearest the cash desk) and works its wheelchair lift or ramp (`Alt+L`), helping wheelchair passengers on and off.
+- **The wheelchair space ("box do cadeirante")**: a bus with a lift is looked over for its
+  wheelchair space, a standing place on open floor (no seat over it) by the lift's door. The
+  rider who comes up the lift parks there by the wall, facing the rear with the chair's back to
+  a backrest, and is belted in (a strap across the chest and one across the lap; the belt is
+  undone before getting off). A bus whose model has no lift of its own gets RotaSim's padded
+  backrest on its post; one with no lift, or no such floor, has no space, and its riders stand
+  at a standing place as before.
 - **Wheelchair lift fixes for every mod**: a bus's own lift worked by its own switches (the Caio Apache VIP IV's `cp_dummy_sw01/02` flap and ramp) is followed, so the rider waiting at the kerb gets on once it is down; a lift turned in degrees is driven in degrees (it seemed not to move); a bus with no standing place by the lift door gives the chair another free place; and a bus without a modelled wheelchair shows RotaSim's own under its riders.
 - A bus whose heater script starts its cabin far from the outside air (6 °C on a 26 °C night) starts with the outside air instead: passengers no longer complain about the cold right after the start.
 

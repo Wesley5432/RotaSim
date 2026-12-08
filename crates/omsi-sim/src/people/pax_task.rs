@@ -312,6 +312,8 @@ impl PeopleSim {
                     .as_ref()
                     .filter(|s| !s.seated && self.people[i].wheelchair)
                     .map(|s| s.pos);
+                // (RotaSim: a wheelchair rider in the bus's wheelchair space parks there)
+                let bay = chair.is_some() && self.pax(i).unwrap().seat == self.bay_of(bn);
                 let p = self.pax_mut(i).unwrap();
                 p.st = 0;
                 if let Some(s) = seat {
@@ -328,8 +330,10 @@ impl PeopleSim {
                 p.room = OUTSIDE_ROOM;
                 p.reach = false;
                 p.look_driver = false;
-                if let Some(place) = chair {
-                    self.chair_ride(i, place);
+                match chair {
+                    Some(place) if bay => self.chair_park(i, place),
+                    Some(place) => self.chair_ride(i, place),
+                    None => {}
                 }
             }
             Task::Nothing => {}

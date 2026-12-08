@@ -24,6 +24,12 @@ pub(crate) struct Chairs {
     pool: Vec<usize>,
     used: usize,
     shown: usize,
+    /// RotaSim: the belt of a rider in the wheelchair space (with the space's backrest on a
+    /// bus whose model has no lift of its own), and its instances.
+    belt: Option<(omsi_render::MeshId, Vec<MaterialId>)>,
+    belts: Vec<usize>,
+    belts_used: usize,
+    belts_shown: usize,
 }
 
 /// The parts of a chair (each its mesh, its pose in the bus, its number of materials) as
@@ -154,6 +160,57 @@ pub(crate) fn made_chair() -> MeshData {
     m
 }
 
+/// A strap from `a` to `b`, `width` wide and `thick` thick, its flat side facing +y or -y
+/// (across a rider's chest or lap).
+fn add_strap(m: &mut MeshData, a: Vec3, b: Vec3, width: f32, thick: f32, slot: u32) {
+    let len = a.distance(b);
+    if len < 1e-4 {
+        return;
+    }
+    let mut s = MeshData::default();
+    super::lift::add_box(
+        &mut s,
+        Vec3::new(-width * 0.5, -thick * 0.5, 0.0),
+        Vec3::new(width * 0.5, thick * 0.5, len),
+        slot,
+    );
+    let dir = (b - a) / len;
+    let across = dir.cross(Vec3::Y).normalize_or(Vec3::X);
+    let face = across.cross(dir);
+    let to = Mat4::from_cols(across.extend(0.0), face.extend(0.0), dir.extend(0.0), a.extend(1.0));
+    let base = m.positions.len() as u32;
+    let first = m.indices.len() as u32;
+    m.positions.extend(s.positions.iter().map(|&p| to.transform_point3(p)));
+    m.normals.extend(s.normals.iter().map(|&n| to.transform_vector3(n)));
+    m.uvs.extend_from_slice(&s.uvs);
+    m.indices.extend(s.indices.iter().map(|&i| base + i));
+    m.ranges.push((first, s.indices.len() as u32, slot));
+}
+
+/// The belt of a rider in the wheelchair space (the chair's frame: standing on the origin,
+/// facing +y): across the chest from the right hip to the left shoulder, and across the lap
+/// (slot 0). With `backrest`, the space's padded backrest behind the chair (slot 1) on its
+/// post (slot 2): RotaSim's own space, in a bus that models none.
+pub(crate) fn belt_mesh(backrest: bool) -> MeshData {
+    let seat = omsi_sim::people::wheelchair::WHEELCHAIR_SEAT;
+    let mut m = MeshData::default();
+    add_strap(&mut m, Vec3::new(0.24, 0.16, seat + 0.1), Vec3::new(-0.2, 0.14, seat + 0.62), 0.05, 0.012, 0);
+    add_strap(&mut m, Vec3::new(0.25, 0.2, seat + 0.14), Vec3::new(-0.25, 0.2, seat + 0.14), 0.05, 0.012, 0);
+    if backrest {
+        use super::lift::add_box;
+        // (the board behind the push handles, padded, at the back's height; its post down
+        // to the floor)
+        add_box(&mut m, Vec3::new(-0.26, -0.52, seat + 0.1), Vec3::new(0.26, -0.44, seat + 0.78), 1);
+        add_box(&mut m, Vec3::new(-0.03, -0.56, 0.0), Vec3::new(0.03, -0.52, seat + 0.7), 2);
+        add_box(&mut m, Vec3::new(-0.15, -0.6, 0.0), Vec3::new(0.15, -0.5, 0.01), 2);
+    }
+    m
+}
+
+/// The belt's webbing, the backrest's padding, its post.
+const WEBBING: [f32; 4] = [0.03, 0.03, 0.035, 1.0];
+const PADDING: [f32; 4] = [0.32, 0.33, 0.36, 1.0];
+
 /// The turn (about z, radians) that points a chair whose parts lie at `spots` (middle,
 /// size) to +y.
 pub(crate) fn facing_turn(spots: &[(Vec3, f32)]) -> f32 {
@@ -192,10 +249,17 @@ impl Chairs {
         self.made_for = Some(path.clone());
         // (the riders of the bus before go out of the picture: their chair was that bus's)
         self.used = 0;
+        self.belts_used = 0;
         self.hide_rest(renderer, scene);
         self.pool.clear();
+        self.belts.clear();
         self.source = None;
         let own = omsi_sim::people::own_lift::cached(path, &bus.ty.model);
+        // (a bus with a lift of its own has its own wheelchair space: only the belt)
+        let belt_mats = [WEBBING, PADDING, STEEL]
+            .map(|c| renderer.add_material(scene, None, omsi_render::AlphaMode::Opaque, c, false))
+            .to_vec();
+        self.belt = Some((renderer.add_mesh(scene, &belt_mesh(!own.has_lift())), belt_mats));
         if own.chair.is_empty() {
             let mats = [RUBBER, FABRIC, STEEL]
                 .map(|c| renderer.add_material(scene, None, omsi_render::AlphaMode::Opaque, c, false))
@@ -232,6 +296,7 @@ impl Chairs {
     /// Before the riders are placed.
     pub(crate) fn begin(&mut self) {
         self.used = 0;
+        self.belts_used = 0;
     }
 
     /// A chair under a rider standing at `at`, turned by `xf`, lit `lit` by the saloon.
@@ -251,6 +316,24 @@ impl Chairs {
         renderer.set_interior(scene, inst, lit);
     }
 
+    /// The belt (and RotaSim's backrest) of a rider parked in the wheelchair space, with the
+    /// chair placed just before (`place`).
+    pub(crate) fn place_belt(&mut self, renderer: &Renderer, scene: &mut Scene, at: DVec3, xf: Mat4, lit: f32) {
+        let Some((mesh, mats)) = self.belt.as_ref() else {
+            return;
+        };
+        if self.belts_used == self.belts.len() {
+            self.belts.push(renderer.add_instance(scene, *mesh, at, xf, mats.clone()));
+        }
+        let inst = self.belts[self.belts_used];
+        self.belts_used += 1;
+        if self.belts_used > self.belts_shown {
+            renderer.set_params(scene, inst, &[], true, &[]);
+        }
+        renderer.set_transform(scene, inst, at, xf);
+        renderer.set_interior(scene, inst, lit);
+    }
+
     /// After the riders: the chairs nobody sits in out of the picture.
     pub(crate) fn end(&mut self, renderer: &Renderer, scene: &mut Scene) {
         self.hide_rest(renderer, scene);
@@ -261,6 +344,10 @@ impl Chairs {
             renderer.set_params(scene, inst, &[], false, &[]);
         }
         self.shown = self.used;
+        for &inst in self.belts.iter().take(self.belts_shown).skip(self.belts_used) {
+            renderer.set_params(scene, inst, &[], false, &[]);
+        }
+        self.belts_shown = self.belts_used;
     }
 }
 
@@ -304,6 +391,26 @@ mod tests {
         let lo = m.positions.iter().fold(Vec3::MAX, |a, p| a.min(*p));
         assert!(lo.z.abs() < 1e-5, "standing on the floor");
         assert!(chair_mesh(&[]).is_none());
+    }
+
+    #[test]
+    fn the_belt_crosses_the_rider_and_the_backrest_stands_behind_the_chair() {
+        for backrest in [false, true] {
+            let m = belt_mesh(backrest);
+            assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len()));
+            assert_eq!(m.normals.len(), m.positions.len());
+            let covered: u32 = m.ranges.iter().map(|r| r.1).sum();
+            assert_eq!(covered as usize, m.indices.len());
+            assert_eq!(m.ranges.iter().any(|r| r.2 == 1), backrest);
+        }
+        let seat = omsi_sim::people::wheelchair::WHEELCHAIR_SEAT;
+        let belt = belt_mesh(false);
+        let hi = belt.positions.iter().fold(Vec3::MIN, |a, p| a.max(*p));
+        assert!(hi.z > seat + 0.55 && hi.z < seat + 0.7, "up to the shoulder");
+        // the backrest behind the chair's push handles (-0.38), the rider facing +y
+        let board = belt_mesh(true);
+        let back = board.positions.iter().map(|p| p.y).fold(f32::MAX, f32::min);
+        assert!(back < -0.44);
     }
 
     #[test]

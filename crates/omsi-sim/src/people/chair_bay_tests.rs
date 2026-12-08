@@ -1,0 +1,72 @@
+//! RotaSim: the wheelchair space of a bus with a lift (`chair_bay`).
+
+use super::chair_bay::*;
+use super::*;
+use glam::Vec3;
+
+fn place(x: f32, y: f32, seated: bool, group: usize) -> Seat {
+    Seat {
+        pos: Vec3::new(x, y, 0.5),
+        floor: Vec3::new(x, y, 0.0),
+        rot: 0.0,
+        seated,
+        height: if seated { 0.45 } else { 0.0 },
+        omsi_seat: 0,
+        switch_var: None,
+        taken_var: None,
+        group,
+    }
+}
+
+fn door(y: f32, group: usize) -> Door {
+    Door {
+        inside: Vec3::new(1.1, y, 0.4),
+        point: Some(0),
+        outside: Vec3::new(1.8, y, 0.0),
+        side: 1.0,
+        queue_dir: 1.0,
+        sells: false,
+        button: false,
+        wait: Vec3::new(0.8, y, 0.4),
+        group,
+        part: (0, 0),
+    }
+}
+
+#[test]
+fn the_space_is_the_open_floor_by_the_lift_door() {
+    let places = [
+        // a standing place right by the door, but a seat's front just over its floor
+        place(0.8, 0.2, false, 0),
+        place(0.8, 0.6, true, 0),
+        // the open floor a step further back: the space
+        place(0.7, -1.6, false, 0),
+        // open too, but further
+        place(-0.7, -3.5, false, 0),
+    ];
+    assert_eq!(find_bay(&places, &door(0.0, 0)), Some(2));
+}
+
+#[test]
+fn a_bus_without_open_floor_near_the_lift_has_no_space() {
+    // standing places only between seats, or too far, or in another section
+    let places = [
+        place(0.0, 0.0, false, 0),
+        place(0.3, 0.3, true, 0),
+        place(0.0, -9.0, false, 0),
+        place(0.8, -1.0, false, 1),
+    ];
+    assert_eq!(find_bay(&places, &door(0.0, 0)), None);
+}
+
+#[test]
+fn the_chair_parks_by_the_wall_not_in_the_aisle() {
+    // a place in the aisle moves towards its nearer side, by 0.3 m at most
+    let at = bay_spot(Vec3::new(0.2, -1.0, 0.4), 1.25);
+    assert!((at.x - 0.5).abs() < 1e-5, "{at:?}");
+    assert_eq!((at.y, at.z), (-1.0, 0.4));
+    // one already by the wall stays
+    assert_eq!(bay_spot(Vec3::new(-0.9, 0.0, 0.4), 1.25).x, -0.9);
+    // facing the rear
+    assert!((BAY_YAW - std::f64::consts::PI).abs() < 1e-9);
+}

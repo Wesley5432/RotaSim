@@ -214,6 +214,9 @@ pub struct Pax {
     pub chair_told: u8,
     /// RotaSim: on the platform of the lift (see `lift`), drawn and carried with it.
     pub on_lift: bool,
+    /// RotaSim: parked in the bus's wheelchair space facing the rear, belted in (see
+    /// `chair_bay`).
+    pub belted: bool,
 }
 
 impl Pax {
@@ -290,6 +293,7 @@ impl Pax {
             ramp_since: None,
             chair_told: 0,
             on_lift: false,
+            belted: false,
         }
     }
 

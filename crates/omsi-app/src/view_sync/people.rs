@@ -1115,6 +1115,10 @@ impl PeopleView {
                 let lift = omsi_sim::people::wheelchair::WHEELCHAIR_SEAT - p.ty.def.seat_height;
                 let floor = at - tilt.transform_vector3(Vec3::Z * lift).as_dvec3();
                 self.chairs.place(renderer, scene, floor, xf, st.lit * 0.5);
+                // (RotaSim: parked in the wheelchair space, belted in)
+                if p.belted {
+                    self.chairs.place_belt(renderer, scene, floor, xf, st.lit * 0.5);
+                }
             }
             if p.hidden.is_some()
                 && omsi_cfg::flags::OMSI_DEBUG_FOOT.is_set()

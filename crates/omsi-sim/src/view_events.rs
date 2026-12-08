@@ -304,6 +304,8 @@ pub struct PersonFrame {
     pub puppet: bool,
     /// RotaSim: in a wheelchair (drawn in the bus's own, if it has one modelled).
     pub wheelchair: bool,
+    /// RotaSim: parked in the bus's wheelchair space, belted in (drawn with the belt).
+    pub belted: bool,
     /// An avatar: Some(hidden) - the first-person view leaves its own body out.
     pub hidden: Option<bool>,
     /// What the enhanced pose reads of the state.
@@ -406,6 +408,7 @@ impl crate::people::PeopleSim {
                     interior: p.interior,
                     puppet: p.puppet.is_some(),
                     wheelchair: p.wheelchair,
+                    belted: p.belted(),
                     hidden: self.avatar_hidden.get(&p.id).copied(),
                     facts: p.pose_facts(),
                     state: p.state.name(),
