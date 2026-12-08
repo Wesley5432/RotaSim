@@ -59,6 +59,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   (`rampe_winkel`, `elevador_pos`). A **ramp** works as one: one press of the lift key folds it
   out to the kerb, the next folds it away, and a passenger in a wheelchair rolls straight in
   or out over it.
+- **The lift key goes where the rider needs it**: out at the floor first for a passenger in a
+  wheelchair getting off, then down to the kerb with them (the lift used to be stowed with
+  them still on it), then away; out and down first for one getting on.
 - Passengers in a wheelchair wait at the kerb where the door with the lift stops, five metres
   behind the stop's sign.
 

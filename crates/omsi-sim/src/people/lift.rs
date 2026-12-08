@@ -2,8 +2,9 @@
 //! `wheelchair_lift` shortcut, Alt+L by default, or the touch button).
 //!
 //! The platform lies stowed under the floor by the door on the kerb side nearest the middle
-//! of the bus (`lift_door`). One press puts it out and down to the kerb, the next raises it
-//! to the floor, the next stows it again. It moves only while the bus stands still with that
+//! of the bus (`lift_door`). A press sends it where its rider needs it (`LiftGoal::next_for`):
+//! out and down to the kerb for one getting on, then up with them, then away; out at the
+//! floor for one getting off, then down with them, then away. It moves only while the bus stands still with that
 //! door open, `OUT_SECONDS` to come out or go in and `DOWN_SECONDS` to go down or up.
 //!
 //! With the lift on (`lift_on`, the settings' `pax_wheelchair_lift`), a wheelchair passenger
@@ -49,6 +50,23 @@ impl LiftGoal {
             _ if ramp => LiftGoal::Stowed,
             LiftGoal::Ground => LiftGoal::Level,
             LiftGoal::Level => LiftGoal::Stowed,
+        }
+    }
+
+    /// The next press of the lift key, by who is at the lift: a ramp out and away; a
+    /// platform out and down to the kerb, or up to the floor first for a rider leaving the bus;
+    /// with a rider on it, on to the other end (the floor from the kerb, the kerb from the
+    /// floor); with nobody on it, away.
+    pub fn next_for(self, ramp: bool, on_it: bool, leaving: bool) -> LiftGoal {
+        if ramp {
+            return self.next(true);
+        }
+        match self {
+            LiftGoal::Stowed if leaving => LiftGoal::Level,
+            LiftGoal::Stowed => LiftGoal::Ground,
+            LiftGoal::Ground if on_it => LiftGoal::Level,
+            LiftGoal::Level if on_it => LiftGoal::Ground,
+            LiftGoal::Ground | LiftGoal::Level => LiftGoal::Stowed,
         }
     }
 
@@ -264,9 +282,25 @@ impl PeopleSim {
     /// The driver pressed the lift key: its next goal (out and down, up, away). None: the
     /// player's bus has no lift (the option off, or no door for one).
     pub fn lift_command(&mut self) -> Option<LiftGoal> {
+        let (on_it, leaving) = self.lift_riders();
         let lift = self.lift.as_mut()?;
-        lift.goal = lift.goal.next(lift.ramp);
+        lift.goal = lift.goal.next_for(lift.ramp, on_it, leaving);
         Some(lift.goal)
+    }
+
+    /// Who is at the lift of the player's bus: somebody on its platform; a wheelchair rider in
+    /// the bus on the way out (and nobody on the kerb waiting to get on).
+    fn lift_riders(&self) -> (bool, bool) {
+        let (mut on_it, mut leaving, mut boarding) = (false, false, false);
+        for i in 0..self.people.len() {
+            let Some(p) = self.pax(i) else { continue };
+            on_it |= p.on_lift;
+            if self.people[i].wheelchair {
+                leaving |= p.task == Task::InBusToExit && p.inside == Some(BusId::Player);
+                boarding |= p.task == Task::WalkingToBus && p.bus == Some(BusId::Player);
+            }
+        }
+        (on_it, leaving && !boarding)
     }
 
     /// The lift of the player's bus, as it is now.

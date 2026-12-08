@@ -218,3 +218,21 @@ fn a_ramp_goes_out_and_away() {
     assert_eq!(LiftGoal::Ground.next(false), LiftGoal::Level);
     assert_eq!(LiftGoal::Level.next(false), LiftGoal::Stowed);
 }
+
+/// A platform lift goes where its rider needs it: to the kerb first for one getting on, to the
+/// floor first for one getting off, on to the other end with somebody on it, away once empty.
+#[test]
+fn the_lift_goes_where_its_rider_needs_it() {
+    use LiftGoal::*;
+    // getting on: out and down, up with the rider, away
+    assert_eq!(Stowed.next_for(false, false, false), Ground);
+    assert_eq!(Ground.next_for(false, true, false), Level);
+    assert_eq!(Level.next_for(false, false, false), Stowed);
+    // getting off: up at the floor, down with the rider, away
+    assert_eq!(Stowed.next_for(false, false, true), Level);
+    assert_eq!(Level.next_for(false, true, true), Ground);
+    assert_eq!(Ground.next_for(false, false, false), Stowed);
+    // a ramp: out and away, whoever is on it
+    assert_eq!(Stowed.next_for(true, false, true), Ground);
+    assert_eq!(Ground.next_for(true, true, false), Stowed);
+}

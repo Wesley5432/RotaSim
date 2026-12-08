@@ -58,10 +58,10 @@ fn the_lift_goes_out_down_up_and_away_as_the_driver_presses() {
         h.lift_now().unwrap().platform_top().z.abs() < 1e-4,
         "at the kerb"
     );
-    assert_eq!(h.lift_command(), Some(LiftGoal::Level));
+    // nobody on it: up and away in one (by the floor on the way)
+    assert_eq!(h.lift_command(), Some(LiftGoal::Stowed));
     run(&mut h, &bus, DOWN_SECONDS, &mut |_| {});
     assert!(h.lift_now().unwrap().level());
-    assert_eq!(h.lift_command(), Some(LiftGoal::Stowed));
     run(&mut h, &bus, OUT_SECONDS, &mut |_| {});
     assert!(h.lift_now().unwrap().stowed());
 }
