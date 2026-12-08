@@ -117,3 +117,32 @@ fn the_bus_keeps_the_posts_and_gets_the_platform_as_a_mesh_of_its_own() {
     );
     assert!((deck.z - 0.46).abs() < 1e-5);
 }
+
+/// An animated lift's platform is where its animations have it now, of the layout shown;
+/// an invisible pivot is none of it.
+#[test]
+fn the_deck_of_an_animated_lift_follows_its_animation() {
+    use glam::Mat4;
+    let plate = vec![
+        Vec3::new(0.8, -0.5, 0.6),
+        Vec3::new(1.4, -0.5, 0.6),
+        Vec3::new(0.8, 0.5, 0.6),
+        Vec3::new(1.4, 0.5, 0.6),
+        // its rail
+        Vec3::new(1.4, 0.5, 1.5),
+    ];
+    let other = vec![Vec3::new(0.0, 3.0, 0.0), Vec3::new(0.5, 3.0, 0.0)];
+    let points = LiftPoints {
+        meshes: vec![(2, plate), (5, other)],
+    };
+    let mut t = vec![Mat4::IDENTITY; 6];
+    let only = |k: usize| k == 2;
+    let rest = deck_now(&points, &t, only).unwrap();
+    assert!((rest - Vec3::new(1.1, 0.0, 0.6)).length() < 1e-5, "{rest}");
+    // out by 0.3 and down to the road
+    t[2] = Mat4::from_translation(Vec3::new(0.3, 0.0, -0.6));
+    let down = deck_now(&points, &t, only).unwrap();
+    assert!((down - Vec3::new(1.4, 0.0, 0.0)).length() < 1e-5, "{down}");
+    assert!(deck_now(&points, &t, |_| false).is_none(), "nothing shown");
+    assert!(invisible(&["invisivel.png"]) && !invisible(&["elevador1.png", "invisivel.png"]));
+}

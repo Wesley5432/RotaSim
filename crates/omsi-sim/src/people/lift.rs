@@ -117,6 +117,10 @@ pub struct Lift {
     pub ramp: bool,
 }
 
+/// RotaSim: the farthest (m, in plan) the top of a bus's own animated platform may be from
+/// its door's inside to be taken for it.
+const DECK_REACH: f32 = 3.0;
+
 impl Lift {
     /// A lift, stowed, at door `d` of a bus whose cabin is `cabin` (its address), the door
     /// numbered `door` front to back.
@@ -370,6 +374,15 @@ impl PeopleSim {
             return;
         }
         bus.lift_shift = None;
+        // (RotaSim: the platform its model animates: the rider rides where it is now, in
+        // front of it on the kerb; one far off the door is no platform)
+        let at = lift.at;
+        lift.deck = super::lift_mesh::points_of(&bus.ty.model.path)
+            .and_then(|pts| {
+                let shown = |k: usize| bus.mesh_props.get(k).is_none_or(|p| p.visible);
+                super::lift_mesh::deck_now(&pts, &bus.mesh_transforms, shown)
+            })
+            .filter(|d| d.truncate().distance(at.truncate()) < DECK_REACH);
         let busy = (!lift.stowed() || lift.goal != LiftGoal::Stowed) && !lift.mirrored;
         if !busy && !lift.own_driven {
             // RotaSim: idle here: the bus's own switches may move its lift - followed

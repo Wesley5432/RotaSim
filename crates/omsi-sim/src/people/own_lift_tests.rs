@@ -324,3 +324,27 @@ interior\\bancos.o3d
     // an animated lift is the model's own: nothing moved by RotaSim
     assert!(OwnLift::of(&model(BUS)).moved.is_empty());
 }
+
+/// Every mesh the lift's switches move is the lift's, a second one on a switch already
+/// driven too (the Caio's `Rampa2sobe` on `Rampa2`'s); a platform that goes up and down
+/// (`sobe`) is no ramp, whatever its files are called.
+#[test]
+fn every_mesh_the_lift_moves_is_its_platform() {
+    let m = model(BUS);
+    let own = OwnLift::of(&m);
+    let files: Vec<&str> = own
+        .lifted
+        .iter()
+        .map(|&i| m.meshes[i].file.as_str())
+        .collect();
+    assert_eq!(
+        files,
+        [
+            "interior\\interior_Rampa2.o3d",
+            "interior\\interior_Rampa2sobe.o3d",
+            "interior\\interior_Rampa2P2.o3d"
+        ],
+        "not its button, not the wheelchair"
+    );
+    assert!(!own.ramp, "Rampa2sobe goes up and down");
+}

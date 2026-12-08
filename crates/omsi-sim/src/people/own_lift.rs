@@ -33,7 +33,16 @@ const LIFT_WORDS: &[&str] = &[
 /// The lift words that make it a ramp (folded out to the kerb) rather than a platform.
 const RAMP_WORDS: &[&str] = &["rampa", "rampe", "ramp"];
 /// The words of a platform that goes up and down (a lift proper).
-const PLATFORM_WORDS: &[&str] = &["elevador", "lift", "plataforma", "platform", "hubli"];
+/// (`sobe`, `desce`: the Caio's `Rampa2sobe` goes up and down: a platform called a ramp)
+const PLATFORM_WORDS: &[&str] = &[
+    "elevador",
+    "lift",
+    "plataforma",
+    "platform",
+    "hubli",
+    "sobe",
+    "desce",
+];
 /// The meshes a lift may hang on that are no part of it (a door leaf, the body).
 const NOT_LIFT_PARENT: &[&str] = &[
     "door",
@@ -100,6 +109,10 @@ pub struct OwnLift {
     /// them itself (`moved_shift`) as its lift goes, out of the door and down to the kerb,
     /// from where the model has them (stowed in the doorway, at the floor).
     pub moved: Vec<usize>,
+    /// RotaSim: the meshes (indices into `model.meshes`) its own animations move with the
+    /// lift (`drives`): where its platform is now is worked out from them (`lift_mesh::
+    /// deck_now`), the rider carried on it.
+    pub lifted: Vec<usize>,
     /// The wheelchair spaces it has modelled: its wheelchairs, those shown one instead of the
     /// other (by the same `[visible]` variable, the VIP IV's two layouts) counted once.
     pub spaces: usize,
@@ -173,7 +186,7 @@ impl OwnLift {
         let mut own = OwnLift::default();
         // (what the lift's meshes and variables are called: a ramp, a platform)
         let mut names = String::new();
-        for m in &model.meshes {
+        for (mi, m) in model.meshes.iter().enumerate() {
             let f = file_name(m);
             if has_any(&f, NOT_LIFT) || has_any(&f, CHAIR_WORDS) {
                 continue;
@@ -185,14 +198,15 @@ impl OwnLift {
             if !by_file && !by_var {
                 continue;
             }
-            let before = own.drives.len();
             for a in &m.animations {
                 if by_file || lift_variable(&a.variable) {
                     own.drive_anim(a);
                 }
             }
+            // (moved by a variable already driven counts too: two meshes on one switch)
+            let mut moves = m.animations.iter().any(|a| own.driven(&a.variable));
             // moved by what it hangs on: a pivot (a dummy) the author animated in its place
-            if own.drives.len() == before && by_file {
+            if !moves && by_file {
                 let mut parent = m.anim_parent.clone();
                 for _ in 0..PARENT_DEPTH {
                     let Some(id) = parent.as_deref().map(str::trim) else {
@@ -212,13 +226,17 @@ impl OwnLift {
                     for a in &up.animations {
                         own.drive_anim(a);
                     }
-                    if own.drives.len() > before {
+                    if up.animations.iter().any(|a| own.driven(&a.variable)) {
+                        moves = true;
                         break;
                     }
                     parent = up.anim_parent.clone();
                 }
             }
-            if own.drives.len() > before {
+            if moves && !own.lifted.contains(&mi) {
+                own.lifted.push(mi);
+            }
+            if moves {
                 names.push_str(&f);
                 for a in &m.animations {
                     names.push(' ');
@@ -243,6 +261,12 @@ impl OwnLift {
         if self.drives.len() > before {
             self.scale.push(anim_scale(a));
         }
+    }
+
+    /// Whether variable `v` is one of `drives`.
+    fn driven(&self, v: &str) -> bool {
+        let v = v.trim();
+        self.drives.iter().any(|(d, _)| d.eq_ignore_ascii_case(v))
     }
 
     /// What variable `name` takes for the lift as it is now.

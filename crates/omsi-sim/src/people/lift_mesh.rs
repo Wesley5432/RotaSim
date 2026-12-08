@@ -251,3 +251,102 @@ pub fn shift(side: f32, half: f32, inner: f32, bottom: f32, out: f32, low: f32) 
         -bottom.max(0.0) * low.clamp(0.0, 1.0),
     )
 }
+
+/// RotaSim: the most points of one mesh of an animated lift kept (`sample`).
+const SAMPLE: usize = 256;
+
+/// The points of a bus's own lift its model animates (`OwnLift::lifted`), as its meshes
+/// have them before their animations: the meshes (indices into `VehicleType::meshes`) and
+/// each one's points. Where its platform is now is worked out from them (`deck_now`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LiftPoints {
+    pub meshes: Vec<(usize, Vec<Vec3>)>,
+}
+
+/// Up to `SAMPLE` of the points of mesh `m`, spread over all of them.
+pub fn sample(m: &MeshData) -> Vec<Vec3> {
+    let step = m.positions.len().div_ceil(SAMPLE).max(1);
+    m.positions.iter().step_by(step).copied().collect()
+}
+
+/// Whether a mesh is drawn with nothing but an invisible texture (`invisivel.png`): the
+/// author's pivot for an animation, no part of the platform.
+pub fn invisible(textures: &[&str]) -> bool {
+    !textures.is_empty()
+        && textures.iter().all(|t| {
+            let t = t.to_lowercase();
+            t.contains("invis") || t.contains("unsicht") || t.contains("dummy")
+        })
+}
+
+/// The top of the platform of the animated lift `points` now (bus frame), its meshes placed
+/// by `transforms` (`VehicleInstance::mesh_transforms`) and shown where `shown` says (a bus
+/// with two layouts shows one lift of two).
+pub fn deck_now(
+    points: &LiftPoints,
+    transforms: &[glam::Mat4],
+    shown: impl Fn(usize) -> bool,
+) -> Option<Vec3> {
+    let mut now = Vec::new();
+    for (k, pts) in &points.meshes {
+        let Some(t) = transforms.get(*k).filter(|_| shown(*k)) else {
+            continue;
+        };
+        now.extend(pts.iter().map(|p| t.transform_point3(*p)));
+    }
+    deck_of(&now).filter(|d| d.is_finite())
+}
+
+fn animated() -> &'static Mutex<HashMap<PathBuf, Arc<LiftPoints>>> {
+    static POINTS: std::sync::OnceLock<Mutex<HashMap<PathBuf, Arc<LiftPoints>>>> =
+        std::sync::OnceLock::new();
+    POINTS.get_or_init(Default::default)
+}
+
+/// The points of the animated lift of the model at `path` as its bus was loaded.
+pub fn remember_points(path: &Path, points: LiftPoints) {
+    let mut r = animated().lock().unwrap_or_else(|e| e.into_inner());
+    if points.meshes.is_empty() {
+        r.remove(path);
+    } else {
+        r.insert(path.to_path_buf(), Arc::new(points));
+    }
+}
+
+/// The points [`remember_points`]ed for the model at `path`.
+pub fn points_of(path: &Path) -> Option<Arc<LiftPoints>> {
+    animated()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(path)
+        .cloned()
+}
+
+/// As a bus with model `model` loads, its meshes `meshes` (see `split_lift`, `texts` their
+/// textures): a lift the model has and does not animate split into what stands still and
+/// the platform RotaSim's lift moves; of one it animates, the points its platform is
+/// found from as it moves (`deck_now`).
+pub fn prepare<M: Clone>(
+    model: &omsi_model::Model,
+    meshes: &mut Vec<M>,
+    def_of: impl Fn(&M) -> usize,
+    data_of: impl Fn(&mut M) -> &mut MeshData,
+    texts: impl Fn(&M) -> Vec<String>,
+) {
+    let own = super::own_lift::OwnLift::of(model);
+    let split = if own.moved.is_empty() {
+        None
+    } else {
+        split_lift(meshes, &own.moved, &def_of, &data_of)
+    };
+    remember(&model.path, split);
+    let mut points = LiftPoints::default();
+    for k in 0..meshes.len() {
+        let tex = texts(&meshes[k]);
+        let tex: Vec<&str> = tex.iter().map(String::as_str).collect();
+        if own.lifted.contains(&def_of(&meshes[k])) && !invisible(&tex) {
+            points.meshes.push((k, sample(data_of(&mut meshes[k]))));
+        }
+    }
+    remember_points(&model.path, points);
+}

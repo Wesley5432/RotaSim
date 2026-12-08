@@ -22,6 +22,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   handles goes out until its inner edge is past the bus side, then down to the road.
   The rider in a wheelchair rolls onto that platform (the middle of its floor) and rides
   up and down on it, no longer on the place of RotaSim's own platform beside it.
+- A bus whose own lift its model animates (the Caio Apache VIP IV's `Rampa2`, `Rampa2sobe`):
+  the wheelchair rider waits in front of that platform and rides on it where its animation
+  has it each moment, of the layout the bus shows, rather than on RotaSim's platform's place.
+  Every mesh the lift's switches move counts, and a platform that goes up and down (`sobe`,
+  `desce`) is taken for a lift, not a ramp, whatever its files are called.
 - **A wheelchair stands in the way**: nobody walks through a rider in a wheelchair any more,
   waiting at a door, on the lift or parked; and a bus whose wheelchair could not be used (its
   meshes not loaded, or no wheelchair's size) shows RotaSim's own under its riders instead of

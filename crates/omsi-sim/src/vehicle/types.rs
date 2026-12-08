@@ -535,21 +535,15 @@ impl VehicleType {
                 }
             }
         }
-        // RotaSim: a lift the model has and does not animate, split into what stands still
-        // and the platform RotaSim's lift moves (`people::lift_mesh`)
+        // RotaSim: the bus's own lift (`people::lift_mesh`)
         if keep_meshes {
-            let own = crate::people::own_lift::OwnLift::of(&model);
-            let split = if own.moved.is_empty() {
-                None
-            } else {
-                crate::people::lift_mesh::split_lift(
-                    &mut meshes,
-                    &own.moved,
-                    |m: &VehicleMesh| m.def_index,
-                    |m: &mut VehicleMesh| &mut m.data,
-                )
-            };
-            crate::people::lift_mesh::remember(&model.path, split);
+            crate::people::lift_mesh::prepare(
+                &model,
+                &mut meshes,
+                |m: &VehicleMesh| m.def_index,
+                |m: &mut VehicleMesh| &mut m.data,
+                |m: &VehicleMesh| m.materials.iter().map(|t| t.texture.clone()).collect(),
+            );
         }
         // `[light_emitter_interior]`: lamps made from the light-mapped meshes' textures
         if model
