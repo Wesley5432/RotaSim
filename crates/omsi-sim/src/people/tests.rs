@@ -108,6 +108,7 @@ fn seats_counted_by_the_scripts_numbers() {
         switch_var: None,
         taken_var: None,
         group: 0,
+        wheelchair: false,
     };
     // the driver's place is seat 0, a second section's numbers follow the first's
     let seats = [seat(1), seat(2), seat(4), seat(6)];

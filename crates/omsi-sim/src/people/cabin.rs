@@ -75,6 +75,8 @@ pub struct Seat {
     pub taken_var: Option<String>,
     /// The sections it lies in that people walk between (see `Cabin::groups`).
     pub group: usize,
+    /// RotaSim: a wheelchair space, as the cabin file's headings say (`PassPos::wheelchair`).
+    pub wheelchair: bool,
 }
 
 /// What passengers need to know about one vehicle type's cabin.
@@ -604,6 +606,7 @@ impl Cabin {
                     switch_var: p.switch_var.clone(),
                     taken_var: p.taken_var.clone(),
                     group: *group,
+                    wheelchair: p.wheelchair,
                 }
             })
             .collect();

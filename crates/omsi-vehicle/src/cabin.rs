@@ -24,6 +24,56 @@ pub struct PassPos {
     /// openOMSI's: a script variable the engine sets to 1 while somebody is on the place and
     /// to 0 while nobody is, named on the line after that.
     pub taken_var: Option<String>,
+    /// RotaSim: a wheelchair space - the place stands under a heading of the file that says
+    /// so (`Passageiros em Pe Cadeirante`, a `Rollstuhl` or `wheelchair` section), see
+    /// [`wheelchair_sections`].
+    pub wheelchair: bool,
+}
+
+/// Words of a heading of a `passengercabin.cfg` over its wheelchair spaces (Portuguese,
+/// English, German, Spanish).
+const WHEELCHAIR_WORDS: &[&str] = &[
+    "cadeirante",
+    "cadeira de rodas",
+    "cadeira_rodas",
+    "pcd",
+    "deficiente",
+    "wheelchair",
+    "rollstuhl",
+    "rolli",
+    "silla de ruedas",
+];
+
+/// RotaSim: which `[passpos]` of the file's lines `lines` (in order) stand under a heading
+/// over wheelchair spaces. A heading is a line of words (no number, no block) after a blank
+/// line or a line of `#`, `-` or `=`; it holds for the places after it, up to the next one.
+/// (A place's own variable names, openOMSI's, follow its values at once and are no heading.)
+pub fn wheelchair_sections(lines: &[String]) -> Vec<bool> {
+    let mut out = Vec::new();
+    let (mut chair, mut after_gap) = (false, true);
+    for l in lines {
+        let t = l.trim();
+        if t.eq_ignore_ascii_case("[passpos]") {
+            out.push(chair);
+            after_gap = false;
+            continue;
+        }
+        if t.is_empty() || t.chars().all(|c| matches!(c, '#' | '-' | '=' | '*')) {
+            after_gap = true;
+            continue;
+        }
+        if after_gap
+            && !t.starts_with('[')
+            && !t.starts_with('{')
+            && t.parse::<f32>().is_err()
+            && t.chars().any(char::is_alphabetic)
+        {
+            let low = t.to_lowercase();
+            chair = WHEELCHAIR_WORDS.iter().any(|w| low.contains(w));
+        }
+        after_gap = false;
+    }
+    out
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -160,6 +210,7 @@ impl PassengerCabin {
                         file_index,
                         switch_var,
                         taken_var,
+                        wheelchair: false,
                     };
                     if k == "passpos" {
                         c.pass_positions.push(p);
@@ -182,6 +233,13 @@ impl PassengerCabin {
                     }
                 }
                 _ => {}
+            }
+        }
+        // RotaSim: the places under a heading over wheelchair spaces
+        let chairs = wheelchair_sections(&f.lines);
+        if chairs.len() == c.pass_positions.len() {
+            for (p, w) in c.pass_positions.iter_mut().zip(chairs) {
+                p.wheelchair = w;
             }
         }
         c
@@ -292,6 +350,35 @@ mod tests {
                 .map(|p| p.file_index)
                 .collect::<Vec<_>>(),
             [0, 3]
+        );
+    }
+
+    #[test]
+    fn places_under_a_wheelchair_heading_are_wheelchair_spaces() {
+        // laid out as the TS mods' cabins are: headings between lines of `#`, the help text
+        // at the top naming `[passpos]` in a line of its own words
+        let text = "\t[passpos]\terstellt neue Passenger-Position\n\n\
+            ###\nPassageiros em Pe Esquerda\n###\n\n\
+            [passpos]\n-0.12\n-0.77\n1.05\n0\n-90\n\n\
+            ###\nPassageiros em Pe Cadeirante\n###\n\n\
+            [passpos]\n-0.94\n-0.92\n1.05\n0\n90\n\n\
+            [passpos]\n-0.59\n-0.92\n1.05\n0\n90\n\n\
+            ###\nPassageiros em Pe Portas\n###\n\n\
+            [passpos]\n0.68\n-0.17\n0.80\n0\n0\n\n\
+            ----------------meio------------\n\n\
+            [passpos]\n0.68\n-0.59\n0.80\n0\n180\n";
+        let c = PassengerCabin::parse(&CfgFile::from_str("passengercabin.cfg", text));
+        let chairs: Vec<bool> = c.pass_positions.iter().map(|p| p.wheelchair).collect();
+        assert_eq!(chairs, [false, true, true, false, false]);
+        // openOMSI's place variables after the values are no heading
+        let text = "Rollstuhlplatz\n\n[passpos]\n0\n0\n1\n0\n0\nrollstuhl_frei\n\n\
+            Sitze\n\n[passpos]\n0\n1\n1\n0.4\n0\n";
+        let c = PassengerCabin::parse(&CfgFile::from_str("passengercabin.cfg", text));
+        let chairs: Vec<bool> = c.pass_positions.iter().map(|p| p.wheelchair).collect();
+        assert_eq!(chairs, [true, false]);
+        assert_eq!(
+            c.pass_positions[0].switch_var.as_deref(),
+            Some("rollstuhl_frei")
         );
     }
 }

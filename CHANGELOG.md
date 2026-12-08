@@ -29,7 +29,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The wheelchair space ("box do cadeirante")**: a bus with a lift is looked over for its
   wheelchair space, a standing place on open floor (no seat over it) by the lift's door. The
   rider who comes up the lift parks there by the wall (rather across the bus from the lift
-  door, as Brazilian buses and the TS mods have it), facing the rear with the chair's back to
+  door, as Brazilian buses and the TS mods have it; where the passengercabin.cfg marks its
+  wheelchair places under a heading such as "Passageiros em Pe Cadeirante", "Rollstuhl" or
+  "wheelchair", those places), facing the rear with the chair's back to
   a backrest, and is belted in (a strap across the chest and one across the lap; the belt is
   undone before getting off). A bus whose model has no lift of its own gets RotaSim's padded
   backrest on its post; one with no lift, or no such floor, has no space, and its riders stand

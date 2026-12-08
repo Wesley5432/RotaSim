@@ -53,6 +53,30 @@ pub fn find_bay(places: &[Seat], door: &Door) -> Option<usize> {
         .min_by(|&a, &b| score(a).total_cmp(&score(b)))
 }
 
+/// The wheelchair spaces of a cabin with places `places` whose lift is at door `door`, the
+/// best first: the standing places its file marks as such (`Seat::wheelchair`, a heading
+/// "Passageiros em Pe Cadeirante") within `BAY_REACH` of the door, nearest first, rather in
+/// the door's section; with none marked, the one `find_bay` works out, if any.
+pub fn find_bays(places: &[Seat], door: &Door) -> Vec<usize> {
+    let at = door.inside.truncate();
+    let gap = |k: usize| places[k].pos.truncate().distance(at);
+    let mut marked: Vec<usize> = (0..places.len())
+        .filter(|&k| places[k].wheelchair && !places[k].seated && gap(k) <= BAY_REACH)
+        .collect();
+    if marked.is_empty() {
+        return find_bay(places, door).into_iter().collect();
+    }
+    let other = |k: usize| {
+        if places[k].group == door.group {
+            0.0
+        } else {
+            BAY_REACH
+        }
+    };
+    marked.sort_by(|&a, &b| (gap(a) + other(a)).total_cmp(&(gap(b) + other(b))));
+    marked
+}
+
 /// Where the rider of a wheelchair space at standing place `place` parks (bus frame), in a
 /// bus `half_width` from its middle to its side there: its place, moved across towards the
 /// nearer side (by 0.5 m at most) so the chair stands by the wall and not in the aisle.

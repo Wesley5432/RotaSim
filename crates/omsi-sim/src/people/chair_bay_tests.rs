@@ -15,6 +15,7 @@ fn place(x: f32, y: f32, seated: bool, group: usize) -> Seat {
         switch_var: None,
         taken_var: None,
         group,
+        wheelchair: false,
     }
 }
 
@@ -81,4 +82,35 @@ fn the_space_lies_across_the_bus_from_the_lift_door() {
     assert_eq!(find_bay(&places, &door(-0.5, 0)), Some(1));
     // with nothing across, the door's side does
     assert_eq!(find_bay(&places[..1], &door(-0.5, 0)), Some(0));
+}
+
+#[test]
+fn the_places_the_cabin_marks_for_wheelchairs_are_the_spaces() {
+    // the TS mods' "Passageiros em Pe Cadeirante": on the left wall across from the lift
+    // door; an aisle place nearer the door with open floor is not taken for one
+    let mut places = vec![
+        place(-0.12, -0.32, false, 0),
+        place(-0.59, -0.92, false, 0),
+        place(-0.94, -0.92, false, 0),
+        place(-0.59, -0.47, false, 0),
+    ];
+    for p in &mut places[1..] {
+        p.wheelchair = true;
+    }
+    let door = door(-0.45, 0);
+    assert_eq!(
+        find_bay(&places, &door),
+        Some(0),
+        "worked out alone: the aisle"
+    );
+    assert_eq!(
+        find_bays(&places, &door),
+        vec![3, 1, 2],
+        "the marked ones, nearest first"
+    );
+    // none marked: the one worked out
+    for p in &mut places {
+        p.wheelchair = false;
+    }
+    assert_eq!(find_bays(&places, &door), vec![0]);
 }

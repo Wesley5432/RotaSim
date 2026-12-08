@@ -205,7 +205,11 @@ impl PeopleSim {
             return None;
         }
         // (the player's bus with its lift: its wheelchair space, else by the lift's door)
-        if let Some(k) = self.bay_of(bn).filter(|&k| self.place_free(bn.id, off, k)) {
+        if let Some(k) = self
+            .bays_of(bn)
+            .into_iter()
+            .find(|&k| self.place_free(bn.id, off, k))
+        {
             self.take_place(bn.id, bn.cabin.seats.len(), k);
             return Some(k);
         }
@@ -278,8 +282,27 @@ impl PeopleSim {
     /// RotaSim: the wheelchair space of bus `bn` (a place of its cabin), if it has one: the
     /// player's bus with a lift, and open floor by the lift's door (`chair_bay`).
     pub fn bay_of(&self, bn: &BusNow) -> Option<usize> {
-        let door = self.lift_door_of(bn)?;
-        super::chair_bay::find_bay(&bn.cabin.seats, &door)
+        self.bays_of(bn).first().copied()
+    }
+
+    /// RotaSim: every wheelchair space of bus `bn`, the best first (`chair_bay::find_bays`):
+    /// the places its cabin file marks for wheelchairs, else the one worked out.
+    /// A wheelchair rider who has come on board settles at their place: in the bus's
+    /// wheelchair space they park there, belted (RotaSim), elsewhere they ride free.
+    pub(crate) fn chair_settle(&mut self, i: usize, bn: &BusNow, place: Vec3) {
+        let seat = self.pax(i).and_then(|p| p.seat);
+        if seat.is_some_and(|k| self.bays_of(bn).contains(&k)) {
+            self.chair_park(i, place);
+        } else {
+            self.chair_ride(i, place);
+        }
+    }
+
+    pub fn bays_of(&self, bn: &BusNow) -> Vec<usize> {
+        match self.lift_door_of(bn) {
+            Some(door) => super::chair_bay::find_bays(&bn.cabin.seats, &door),
+            None => Vec::new(),
+        }
     }
 
     /// Parked in the wheelchair space at place `place` (bus frame): by the wall, facing the

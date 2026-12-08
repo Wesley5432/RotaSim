@@ -413,6 +413,7 @@ fn walker_pose_follows_moving_bus() {
             switch_var: None,
             taken_var: None,
             group: 0,
+            wheelchair: false,
         }],
         parts: Vec::new(),
         groups: 1,
