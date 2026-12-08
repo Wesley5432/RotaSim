@@ -23,7 +23,13 @@ const ORBIT_HEIGHT: f64 = 4.5;
 /// What the camera looks at above the ground (about a bus's waist).
 const LOOK_HEIGHT: f64 = 1.6;
 
-type Ready = Result<omsi_sim::VehicleInstance>;
+/// What the worker read: the player's bus ready to be put down (`spawn::PreparedPlayer`, the
+/// real one's, read once while the map loads), and the picture of it to show (not on the
+/// lightest graphics).
+type Ready = Result<(
+    crate::spawn::PreparedPlayer,
+    Option<omsi_sim::VehicleInstance>,
+)>;
 
 #[derive(Default)]
 enum Bus {
@@ -50,6 +56,9 @@ pub(crate) struct LoadingScene {
     /// The point the camera circles (its ground found once the tile is in).
     target: Option<DVec3>,
     grounded: bool,
+    /// The player's bus read on the worker, for `--bus` as it was then: the start puts it
+    /// down without reading its files a second time (`take_prepared`).
+    prepared: Option<(String, crate::spawn::PreparedPlayer)>,
 }
 
 /// How far the scene is up after `dt` more seconds, with `progress` of the area in.
@@ -95,6 +104,8 @@ impl LoadingScene {
         light_graphics: bool,
     ) -> Option<Camera> {
         let world = world?;
+        // (the bus is read from the start of the load, beside the map: not at its end)
+        self.drive_bus(args, world, renderer, scene, progress, light_graphics);
         self.live = ramp(self.live, progress, dt);
         if self.live <= 0.0 {
             return None;
@@ -116,7 +127,6 @@ impl LoadingScene {
                 }
             }
         }
-        self.drive_bus(args, world, renderer, scene, progress, light_graphics);
         let mut target = self.target?;
         if let Bus::Shown(_, at) = &self.bus {
             target = *at;
@@ -135,18 +145,20 @@ impl LoadingScene {
     ) {
         match std::mem::take(&mut self.bus) {
             Bus::Idle => {
-                // (the lightest graphics are for slow computers: no second bus to upload)
-                if light_graphics || args.bus.is_none() || args.offscreen.is_some() {
+                if args.bus.is_none() || args.offscreen.is_some() {
                     self.bus = Bus::Off;
                     return;
                 }
                 let (tx, rx) = mpsc::channel();
                 let a = args.clone();
                 let w = world.clone();
+                // (the lightest graphics are for slow computers: no second bus to upload,
+                // only the one to drive read ahead)
+                let show = !light_graphics;
                 let spawned = std::thread::Builder::new()
                     .name("loading-bus".into())
                     .spawn(move || {
-                        let _ = tx.send(display_bus(&a, &w));
+                        let _ = tx.send(read_bus(&a, &w, show));
                     });
                 self.bus = match spawned {
                     Ok(_) => Bus::Loading(rx),
@@ -155,11 +167,7 @@ impl LoadingScene {
             }
             Bus::Loading(rx) => {
                 self.bus = match rx.try_recv() {
-                    Ok(Ok(v)) => Bus::Ready(Box::new(v)),
-                    Ok(Err(e)) => {
-                        log::info!("loading scene: no bus to show ({e:#})");
-                        Bus::Off
-                    }
+                    Ok(read) => self.took(args, read),
                     Err(mpsc::TryRecvError::Empty) => Bus::Loading(rx),
                     Err(mpsc::TryRecvError::Disconnected) => Bus::Off,
                 }
@@ -192,18 +200,52 @@ impl LoadingScene {
         }
     }
 
+    /// What the worker sent: the bus to drive kept, the picture of it next.
+    fn took(&mut self, args: &Args, read: Ready) -> Bus {
+        match read {
+            Ok((prepared, shown)) => {
+                self.prepared = args.bus.clone().map(|b| (b, prepared));
+                shown.map_or(Bus::Off, |v| Bus::Ready(Box::new(v)))
+            }
+            Err(e) => {
+                log::info!("loading scene: the bus was not read ahead ({e:#})");
+                Bus::Off
+            }
+        }
+    }
+
     /// The scene's bus out of the world again (before the real one is put in), and the
-    /// state back for the next load.
+    /// state back for the next load; the bus read ahead is kept for `take_prepared` (one
+    /// still being read is waited for: it is that much nearer than a read from the start).
     pub(crate) fn clear(
         &mut self,
+        args: &Args,
         world: Option<&World>,
         renderer: &omsi_render::Renderer,
         scene: &mut Scene,
     ) {
-        if let (Bus::Shown(render, _), Some(w)) = (std::mem::take(&mut self.bus), world) {
-            w.release_vehicle(renderer, scene, render);
+        match std::mem::take(&mut self.bus) {
+            Bus::Shown(render, _) => {
+                if let Some(w) = world {
+                    w.release_vehicle(renderer, scene, render);
+                }
+            }
+            Bus::Loading(rx) => {
+                if let Ok(read) = rx.recv() {
+                    self.took(args, read);
+                }
+            }
+            _ => {}
         }
+        let prepared = self.prepared.take();
         *self = Self::default();
+        self.prepared = prepared;
+    }
+
+    /// The player's bus read during the load, if it is `--bus` still.
+    pub(crate) fn take_prepared(&mut self, args: &Args) -> Option<crate::spawn::PreparedPlayer> {
+        let (bus, prepared) = self.prepared.take()?;
+        (args.bus.as_deref() == Some(bus.as_str())).then_some(prepared)
     }
 }
 
@@ -241,15 +283,23 @@ impl crate::app::App {
     }
 }
 
-/// The bus to show, read and its {init} run (on the worker): the player's type and paint.
-fn display_bus(args: &Args, world: &World) -> Ready {
-    let bus = args.bus.as_deref().context("no vehicle selected")?;
-    let path = crate::spawn::player_bus_path(&args.root, bus)?;
-    let ty = Arc::new(omsi_sim::VehicleType::load(&args.root, &path)?);
+/// The player's bus read (on the worker), and with `show` the picture of it, its {init}
+/// run: the player's type and paint.
+fn read_bus(args: &Args, world: &World, show: bool) -> Ready {
+    let start = std::time::Instant::now();
+    let prepared = crate::spawn::PreparedPlayer::load(args)?;
+    log::info!(
+        "loading: the bus read beside the map in {:.2} s",
+        start.elapsed().as_secs_f64()
+    );
+    if !show {
+        return Ok((prepared, None));
+    }
+    let ty = prepared.ty.clone();
     let mut host = omsi_sim::VehicleHost::new(crate::situation::start_clock(args));
     host.font_lib = Some(world.fonts.clone());
     host.paint_scheme = Some(crate::spawn::paint_scheme(&ty, args.paint.as_deref()));
-    Ok(omsi_sim::VehicleInstance::new(ty, host))
+    Ok((prepared, Some(omsi_sim::VehicleInstance::new(ty, host))))
 }
 
 /// At the entry point (or `--spawn`), on the road surface there.

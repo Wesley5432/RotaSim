@@ -10,6 +10,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## 0.1.1 (RotaSim, 2026-12-07)
 
+- **Faster loading**: the bus you drive is read once, beside the map while it loads, and put down from that read; it was read again from its files at the end of the load, with the screen standing still (seconds for a heavy mod).
 - **Multiplayer: drive another player's bus.** *Vehicle options → Drive another player's bus...*: the same model in the same paint, their own repaint included, from the files already fetched to draw them.
 - **Multiplayer: the conductor (cobrador).** The conductor of a bus now sits in its conductor's seat (`G`: the free seat nearest the cash desk) and works its wheelchair lift or ramp (`Alt+L`), helping wheelchair passengers on and off.
 - A bus whose heater script starts its cabin far from the outside air (6 °C on a 26 °C night) starts with the outside air instead: passengers no longer complain about the cold right after the start.

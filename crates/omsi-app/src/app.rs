@@ -702,7 +702,13 @@ impl App {
                 // (once more when it fails: a file read while the start was still reading
                 // others; a failure is said on the screen - the game went on without a bus
                 // and the player found himself on foot, with no word why)
-                let first = spawn_player(&self.args, &w, &renderer, &mut scene);
+                // (the bus read beside the map, when it was: not its files a second time)
+                let first = match self.cam.loading_scene.take_prepared(&self.args) {
+                    Some(p) => crate::spawn::spawn_player_prepared(
+                        &self.args, &w, &renderer, &mut scene, p,
+                    ),
+                    None => spawn_player(&self.args, &w, &renderer, &mut scene),
+                };
                 let spawned = match first {
                     Err(e) if self.args.bus.is_some() => {
                         log::warn!("the bus could not be put down ({e:#}); trying again");
@@ -1072,7 +1078,7 @@ impl App {
             }
             let w = self.world.clone().expect("world");
             // (the loading scene's bus out before the real one comes in)
-            (self.cam.loading_scene).clear(Some(&w), &renderer, &mut scene);
+            (self.cam.loading_scene).clear(&self.args, Some(&w), &renderer, &mut scene);
             log::info!(
                 "map ready after {:.2} s: {} tiles loaded",
                 self.started.elapsed().as_secs_f64(),
