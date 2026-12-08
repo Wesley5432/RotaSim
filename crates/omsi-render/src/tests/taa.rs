@@ -138,6 +138,7 @@ fn taa_smooths_the_edges_at_native() {
     let plain = plain_r
         .render_to_image(&mut scene, size.0, size.1, &camera(), &lighting)
         .unwrap();
+    drop((scene, plain_r));
     let reference = supersampled(size, 4);
     let taa = through_taa(TemporalQuality::Native, size, 40);
     let (d_taa, d_plain) = (difference(&reference, &taa), difference(&reference, &plain));
@@ -169,6 +170,8 @@ fn taa_settles_towards_the_full_sized_picture() {
     let stretched = half
         .render_to_image(&mut scene, size.0, size.1, &camera(), &lighting)
         .unwrap();
+    // (one renderer at a time: a software adapter keeps every pipeline it compiled)
+    drop((scene, half));
     let taa = through_taa(TemporalQuality::Performance, size, 64);
     let (d_taa, d_plain) = (
         difference(&reference, &taa),
