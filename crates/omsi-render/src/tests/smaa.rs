@@ -3,7 +3,7 @@ use super::*;
 
 /// The rails drawn as the window is (the anti-aliasing pass is the window's own): with FXAA's
 /// pass on when `aa`, SMAA in its place when `smaa`.
-fn window_picture(aa: bool, smaa: bool, (w, h): (u32, u32)) -> Vec<u8> {
+fn window_picture(aa: bool, smaa: bool, msaa: u32, (w, h): (u32, u32)) -> Vec<u8> {
     // (the anti-aliasing pass is the Enhanced picture's; the plain graphics keep their FXAA)
     let lighting = Lighting {
         enhanced: true,
@@ -17,7 +17,7 @@ fn window_picture(aa: bool, smaa: bool, (w, h): (u32, u32)) -> Vec<u8> {
         None,
         Some(wgpu::TextureFormat::Rgba8UnormSrgb),
         RenderOptions {
-            msaa: 1,
+            msaa,
             ssao: false,
             shadow_size: 1024,
             fxaa: aa,
@@ -65,7 +65,7 @@ fn window_picture(aa: bool, smaa: bool, (w, h): (u32, u32)) -> Vec<u8> {
     }
     let px = r.read_texture(&tex, wgpu::TextureAspect::All).unwrap();
     if let Some(dir) = std::env::var_os("RENDER_SMOKE_PNG") {
-        let name = if smaa { "smaa" } else { "no_aa" };
+        let name = format!("{}_msaa{msaa}", if smaa { "smaa" } else { "no_aa" });
         let path = std::path::PathBuf::from(dir).join(format!("{name}.png"));
         let _ = image::RgbaImage::from_raw(w, h, px.clone()).map(|i| i.save(path));
     }
@@ -79,8 +79,8 @@ fn window_picture(aa: bool, smaa: bool, (w, h): (u32, u32)) -> Vec<u8> {
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn smaa_smooths_the_edges() {
     let (w, h) = (256, 160);
-    let plain = window_picture(false, false, (w, h));
-    let smaa = window_picture(true, true, (w, h));
+    let plain = window_picture(false, false, 1, (w, h));
+    let smaa = window_picture(true, true, 1, (w, h));
     let at = |px: &[u8], x: i32, y: i32, c: usize| {
         let (x, y) = (x.clamp(0, w as i32 - 1), y.clamp(0, h as i32 - 1));
         px[((y as u32 * w + x as u32) * 4) as usize + c]
@@ -130,5 +130,26 @@ fn smaa_smooths_the_edges() {
     assert!(
         outside * 20 <= changed,
         "{outside} channels are not a mix of their neighbours"
+    );
+}
+
+/// With MSAA, SMAA still runs (FXAA does not): it smooths what multisampling leaves, and the
+/// picture stays as the multisampled one away from the edges.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn smaa_runs_with_msaa() {
+    let size = (256, 160);
+    let msaa = window_picture(false, false, 4, size);
+    let both = window_picture(true, true, 4, size);
+    let changed = both
+        .chunks(4)
+        .zip(msaa.chunks(4))
+        .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 4))
+        .count();
+    println!("smaa with msaa 4x: {changed} pixels changed");
+    assert!(changed > 0, "SMAA did not run with MSAA");
+    assert!(
+        changed < (size.0 * size.1 / 8) as usize,
+        "SMAA changed more than the edges with MSAA ({changed} pixels)"
     );
 }

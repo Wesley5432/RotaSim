@@ -311,8 +311,8 @@ full-screen pass at the window's size.
 Without a temporal upscaler, the edges are smoothed after the tone curve (`post_aa`, Settings →
 Graphics → *Anti-aliasing*; it changes at once):
 
-- **FXAA** (`fxaa`, the default): one pass that blurs along the edges it finds, the cheapest.
-- **SMAA** (`smaa`): SMAA 1x at its High preset - the edges found by their contrast, their shape
+- **FXAA** (`fxaa`): one pass that blurs along the edges it finds, the cheapest.
+- **SMAA** (`smaa`, the default): SMAA 1x at its High preset - the edges found by their contrast, their shape
   (a straight line, a diagonal, a corner) read from SMAA's area texture, and each pixel blended
   with its neighbour across the edge only. Sharper than FXAA (text and textures are left as they
   are) for two more small passes, on any card. Its area and search textures are
@@ -321,7 +321,9 @@ Graphics → *Anti-aliasing*; it changes at once):
 
 SMAA is the Enhanced picture's (Enhanced and Enhanced+); the Vanilla graphics keep FXAA.
 
-MSAA (`msaa`) can be used with either; a temporal upscaler (DLSS, FSR 3, MetalFX, RotaSim TAA)
+SMAA also runs with MSAA (`msaa`), smoothing what multisampling leaves - the edges of leaves,
+fences and overhead wires cut out of their textures, and the shading's own - while FXAA runs
+only without it; a temporal upscaler (DLSS, FSR 3, MetalFX, RotaSim TAA)
 smooths the edges itself, and then this setting does not apply.
 
 ### NVIDIA DLSS

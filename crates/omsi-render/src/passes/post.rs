@@ -101,13 +101,12 @@ impl Renderer {
             .write_buffer(&self.tone.post_buf, 0, bytemuck::bytes_of(&pu));
         // (a mirror's small picture goes without FXAA)
         // (nor does the picture an upscaler takes: it smooths the edges from its jittered frames)
-        let fxaa = with_overlays
-            && !f.temporal_frame
-            && self.options.fxaa
-            && self.options.msaa <= 1
-            && !f.env.no_fxaa;
-        // (SMAA in FXAA's place when the settings ask for it, see smaa.rs)
-        let smaa = fxaa && self.smaa_ready() && self.prepare_smaa((width, height));
+        let post_aa = with_overlays && !f.temporal_frame && self.options.fxaa && !f.env.no_fxaa;
+        // (SMAA in FXAA's place when the settings ask for it, see smaa.rs - with MSAA too:
+        // it keeps the picture sharp, and smooths what multisampling leaves, the edges of
+        // leaves, fences and wires cut out of their textures and the shading's own)
+        let smaa = post_aa && self.smaa_ready() && self.prepare_smaa((width, height));
+        let fxaa = (post_aa && self.options.msaa <= 1) || smaa;
         if let Some(h) = self.targets.hdr_targets.get(&(width, height)) {
             let puddles = h.puddles.as_ref().filter(|_| puddles_on);
             let levels = h.down.len();

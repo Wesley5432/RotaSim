@@ -36,7 +36,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **SMAA** (Settings → Graphics → *Anti-aliasing*: FXAA, SMAA or Off; Enhanced graphics):
   SMAA 1x at its High preset in FXAA's place - edges smoothed by their shape, diagonals and corners included,
   without blurring text and textures, for two more small passes on any card; it changes
-  at once.
+  at once. SMAA is the default now, and runs with MSAA as well: it smooths what
+  multisampling leaves, the edges of leaves, fences and overhead wires.
 - **RotaSim TAA** (Settings → Graphics → *Upscaling*): a temporal anti-aliasing and upscaler of
   RotaSim's own for every card that has no DLSS, FSR 3 or MetalFX (Intel, older AMD and
   NVIDIA cards, Linux) - jittered frames gathered along the motion vectors, with a

@@ -871,7 +871,7 @@ fn voice_chat_is_off_by_default_and_round_trips() {
 
 #[test]
 fn post_aa_is_read_and_written() {
-    assert_eq!(Settings::from_text("enhanced=1\n").post_aa, "fxaa");
+    assert_eq!(Settings::from_text("enhanced=1\n").post_aa, "smaa");
     let off = Settings::from_text("enhanced=1\npost_aa=off\n");
     assert_eq!(off.post_aa, "off");
     assert!(!off.render_options().fxaa);
