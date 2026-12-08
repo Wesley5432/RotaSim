@@ -53,6 +53,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   `Rollstuhl`) is drawn under the passengers in a wheelchair, with the bus's textures.
 - **Wheelchair spaces**: no more passengers in a wheelchair get on than the bus has spaces
   (those its model shows, else one).
+- **Every mod's own ramp or lift**: found also when its meshes hang on a pivot the author
+  animated in their place, or when only its variable is named as a ramp's or a lift's
+  (`rampe_winkel`, `elevador_pos`). A **ramp** works as one: one press of the lift key folds it
+  out to the kerb, the next folds it away, and a passenger in a wheelchair rolls straight in
+  or out over it.
 - Passengers in a wheelchair wait at the kerb where the door with the lift stops, five metres
   behind the stop's sign.
 

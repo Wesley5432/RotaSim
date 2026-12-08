@@ -149,6 +149,7 @@ fn a_lift_variable_follows_what_its_name_says() {
         rolling: false,
         door_shut: false,
         own_driven: false,
+        ramp: false,
     };
     assert_eq!(LiftPart::Out.value(&lift), 1.0);
     assert_eq!(LiftPart::Low.value(&lift), 0.5);
@@ -167,4 +168,53 @@ fn wheelchairs_shown_one_instead_of_the_other_are_one_space() {
     let two_spaces = BUS.to_string() + "\n[mesh]\ninterior\\interior_cadeirante_2.o3d\n";
     assert_eq!(OwnLift::of(&model(&two_spaces)).spaces, 2);
     assert_eq!(OwnLift::of(&model("[mesh]\nbody.o3d\n")).spaces, 0);
+}
+
+/// A ramp hung on a pivot the author animated in its place (a dummy mesh, the variable a
+/// cab switch's): the pivot's variable is driven, and it is a ramp.
+#[test]
+fn a_ramp_moved_by_the_pivot_it_hangs_on_is_found() {
+    let own = OwnLift::of(&model(
+        "[mesh]\ndummy.o3d\n[mesh_ident]\npivot_r\n[newanim]\nanim_rot\ncp_sw07\n-90\n\n\
+         [mesh]\nRampe.o3d\n[animparent]\npivot_r\n",
+    ));
+    let names: Vec<&str> = own.drives.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(names, ["cp_sw07"]);
+    assert!(own.ramp, "a ramp, not a platform");
+}
+
+/// A ramp's mesh called anything, its variable named as a ramp's: found by the variable.
+#[test]
+fn a_ramp_is_found_by_its_variable_name() {
+    let own = OwnLift::of(&model(
+        "[mesh]\nboden_klappe.o3d\n[newanim]\nanim_rot\nrampe_winkel\n180\n\n\
+         [mesh]\ncockpit_knopf.o3d\n[newanim]\nanim_rot\nrampe_schalter\n10\n",
+    ));
+    let names: Vec<&str> = own.drives.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(names, ["rampe_winkel"], "not the cab's switch");
+    assert!(own.ramp);
+}
+
+/// A platform lift (`elevador`) is no ramp; a ramp hung on a door leaf takes nothing of the
+/// door's.
+#[test]
+fn a_platform_is_no_ramp_and_a_door_is_no_lift() {
+    let lift = OwnLift::of(&model(
+        "[mesh]\nelevador_base.o3d\n[newanim]\nanim_trans\nelev_desce\n-0.8\n",
+    ));
+    assert!(lift.has_lift() && !lift.ramp);
+    let door = OwnLift::of(&model(
+        "[mesh]\ntuer_2.o3d\n[mesh_ident]\ntuer2\n[newanim]\nanim_rot\ndoor_2\n90\n\n\
+         [mesh]\nrampa_porta.o3d\n[animparent]\ntuer2\n",
+    ));
+    assert!(!door.has_lift(), "{:?}", door.drives);
+}
+
+/// A ramp goes out to the kerb and away: no stop at the floor.
+#[test]
+fn a_ramp_goes_out_and_away() {
+    assert_eq!(LiftGoal::Stowed.next(true), LiftGoal::Ground);
+    assert_eq!(LiftGoal::Ground.next(true), LiftGoal::Stowed);
+    assert_eq!(LiftGoal::Ground.next(false), LiftGoal::Level);
+    assert_eq!(LiftGoal::Level.next(false), LiftGoal::Stowed);
 }

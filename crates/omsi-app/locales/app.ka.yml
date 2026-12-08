@@ -4716,3 +4716,5 @@
 "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "გაუმჯობესებული გრაფიკა: სცენის სიღრმით მართული ბოლო გავლა - კონტაქტური ჩრდილები, ფოთლებში გამავალი შუქი, რბილი კანი, ლოკალური კონტრასტი. ნეირორენდერერის სულისკვეთებით, ნებისმიერ ვიდეობარათზე; მარტივი არითმეტიკა, არა AI მოდელი"
 "RotaSim TAA (any graphics card)": "RotaSim TAA (ნებისმიერი ვიდეობარათი)"
 "How the edges are smoothed: SMAA is sharper than FXAA for a little more work, both on any graphics card. An upscaler (DLSS, FSR, TAA) smooths them itself": "როგორ გლუვდება კიდეები: SMAA FXAA-ზე მკვეთრია ცოტა მეტი სამუშაოს ფასად, ორივე ნებისმიერ ვიდეობარათზე. აპსკეილერი (DLSS, FSR, TAA) თავად აგლუვებს მათ"
+"Ramp: out to the kerb": "პანდუსი: გაშლილია ტროტუარამდე"
+"Ramp: folded away": "პანდუსი: დაკეცილია"

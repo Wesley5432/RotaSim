@@ -4724,3 +4724,5 @@
 "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Erweiterte Grafik: ein letzter, von der Szenentiefe geführter Durchgang – Kontaktschatten, Licht durch Blätter, weichere Haut, lokaler Kontrast. Im Geist eines neuronalen Renderers, auf jeder Grafikkarte; einfache Rechnung, kein KI-Modell"
 "RotaSim TAA (any graphics card)": "RotaSim TAA (jede Grafikkarte)"
 "How the edges are smoothed: SMAA is sharper than FXAA for a little more work, both on any graphics card. An upscaler (DLSS, FSR, TAA) smooths them itself": "Wie die Kanten geglättet werden: SMAA ist schärfer als FXAA bei etwas mehr Aufwand, beide auf jeder Grafikkarte. Ein Upscaler (DLSS, FSR, TAA) glättet sie selbst"
+"Ramp: out to the kerb": "Rampe: zum Bordstein ausgeklappt"
+"Ramp: folded away": "Rampe: eingeklappt"

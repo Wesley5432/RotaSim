@@ -223,6 +223,7 @@ mod tests {
             rolling: false,
             door_shut: false,
             own_driven: false,
+            ramp: false,
         };
         assert_eq!(rails_up(&l), 0.0);
         l.out = 0.5;

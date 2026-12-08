@@ -3265,3 +3265,5 @@
 "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Grafis yang ditingkatkan: pass terakhir yang dipandu kedalaman adegan - bayangan kontak, cahaya menembus daun, kulit lebih lembut, kontras lokal. Bergaya renderer neural, di kartu grafis apa pun; aritmetika sederhana, bukan model AI"
 "RotaSim TAA (any graphics card)": "RotaSim TAA (kartu grafis apa pun)"
 "How the edges are smoothed: SMAA is sharper than FXAA for a little more work, both on any graphics card. An upscaler (DLSS, FSR, TAA) smooths them itself": "Cara tepi dihaluskan: SMAA lebih tajam daripada FXAA dengan sedikit kerja tambahan, keduanya di kartu grafis apa pun. Upscaler (DLSS, FSR, TAA) menghaluskannya sendiri"
+"Ramp: out to the kerb": "Ramp: keluar ke trotoar"
+"Ramp: folded away": "Ramp: dilipat"

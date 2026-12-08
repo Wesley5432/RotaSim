@@ -3555,3 +3555,5 @@
 "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "Жақсартылған графика: сахна тереңдігі басқаратын соңғы өту — жанасу көлеңкелері, жапырақ арқылы өтетін жарық, жұмсақ тері, жергілікті контраст. Нейрорендерер рухында, кез келген бейнекартада; қарапайым арифметика, AI моделі емес"
 "RotaSim TAA (any graphics card)": "RotaSim TAA (кез келген бейнекарта)"
 "How the edges are smoothed: SMAA is sharper than FXAA for a little more work, both on any graphics card. An upscaler (DLSS, FSR, TAA) smooths them itself": "Жиектер қалай тегістеледі: SMAA сәл көбірек жұмыс есебінен FXAA-дан анығырақ, екеуі де кез келген бейнекартада. Апскейлер (DLSS, FSR, TAA) оларды өзі тегістейді"
+"Ramp: out to the kerb": "Пандус: жиекке дейін шығарылды"
+"Ramp: folded away": "Пандус: жиналды"

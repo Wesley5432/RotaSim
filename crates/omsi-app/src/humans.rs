@@ -311,7 +311,15 @@ pub(crate) fn lift_key(app: &mut crate::App) {
     use omsi_sim::people::lift::LiftGoal;
     use omsi_ui::i18n::{tr, tr_fill};
     let goal = app.session.humans.as_mut().and_then(|h| h.lift_command());
+    let ramp = app
+        .session
+        .humans
+        .as_ref()
+        .and_then(|h| h.lift_now())
+        .is_some_and(|l| l.ramp);
     let text = match goal {
+        Some(LiftGoal::Ground) if ramp => tr("Ramp: out to the kerb"),
+        Some(LiftGoal::Stowed) if ramp => tr("Ramp: folded away"),
         None if app.session.humans.is_none() => tr("There are no passengers in this game"),
         None if !app.settings.pax_wheelchair_lift => {
             tr("The wheelchair lift is off in the passenger settings")

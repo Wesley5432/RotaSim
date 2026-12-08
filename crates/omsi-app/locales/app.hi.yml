@@ -3557,3 +3557,5 @@
 "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "उन्नत ग्राफ़िक्स: दृश्य की गहराई से निर्देशित अंतिम पास - संपर्क छायाएँ, पत्तियों से आती रोशनी, कोमल त्वचा, स्थानीय कंट्रास्ट। न्यूरल रेंडरर की तरह, किसी भी ग्राफ़िक्स कार्ड पर; सरल गणित, कोई AI मॉडल नहीं"
 "RotaSim TAA (any graphics card)": "RotaSim TAA (कोई भी ग्राफ़िक्स कार्ड)"
 "How the edges are smoothed: SMAA is sharper than FXAA for a little more work, both on any graphics card. An upscaler (DLSS, FSR, TAA) smooths them itself": "किनारे कैसे चिकने किए जाते हैं: SMAA थोड़े अधिक काम में FXAA से अधिक स्पष्ट है, दोनों किसी भी ग्राफ़िक्स कार्ड पर। अपस्केलर (DLSS, FSR, TAA) उन्हें स्वयं चिकना करता है"
+"Ramp: out to the kerb": "रैंप: फुटपाथ तक बाहर"
+"Ramp: folded away": "रैंप: मोड़कर रखा गया"

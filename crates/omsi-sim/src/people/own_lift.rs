@@ -30,6 +30,24 @@ const LIFT_WORDS: &[&str] = &[
     "platform",
     "hubli",
 ];
+/// The lift words that make it a ramp (folded out to the kerb) rather than a platform.
+const RAMP_WORDS: &[&str] = &["rampa", "rampe", "ramp"];
+/// The words of a platform that goes up and down (a lift proper).
+const PLATFORM_WORDS: &[&str] = &["elevador", "lift", "plataforma", "platform", "hubli"];
+/// The meshes a lift may hang on that are no part of it (a door leaf, the body).
+const NOT_LIFT_PARENT: &[&str] = &[
+    "door",
+    "tuer",
+    "tür",
+    "porta",
+    "puerta",
+    "body",
+    "karosserie",
+    "carroceria",
+    "chassi",
+];
+/// How far up the meshes a lift hangs on are looked through for its animations.
+const PARENT_DEPTH: usize = 4;
 /// Words of a wheelchair's mesh files (Portuguese, English, German, Spanish).
 const CHAIR_WORDS: &[&str] = &["cadeira", "cadeirante", "wheelchair", "rollstuhl", "silla"];
 /// The words that make a wheelchair a wheelchair even unanimated: "cadeira" alone is any
@@ -71,6 +89,8 @@ pub struct OwnLift {
     /// The meshes of its wheelchair (indices into `model.meshes`), the chair itself first,
     /// without anybody sitting in it.
     pub chair: Vec<usize>,
+    /// Its lift is a ramp, folded out to the kerb and back (no platform going up and down).
+    pub ramp: bool,
     /// The wheelchair spaces it has modelled: its wheelchairs, those shown one instead of the
     /// other (by the same `[visible]` variable, the VIP IV's two layouts) counted once.
     pub spaces: usize,
@@ -78,6 +98,16 @@ pub struct OwnLift {
 
 fn has_any(s: &str, words: &[&str]) -> bool {
     words.iter().any(|w| s.contains(w))
+}
+
+/// Whether a variable is named as a lift's or a ramp's (`elevador_pos`, `rampe_winkel`) and
+/// not as its button's or lamp's.
+fn lift_variable(v: &str) -> bool {
+    let v = v.trim().to_lowercase();
+    has_any(&v, LIFT_WORDS)
+        && !has_any(&v, NOT_LIFT)
+        && !has_any(&v, CHAIR_WORDS)
+        && !v.starts_with("rotasim_")
 }
 
 /// A mesh's file name, lower case, without its folder.
@@ -124,26 +154,80 @@ impl OwnLift {
     /// What model `model` has: its lift's variables, its wheelchair's meshes.
     pub fn of(model: &Model) -> OwnLift {
         let mut own = OwnLift::default();
+        // (what the lift's meshes and variables are called: a ramp, a platform)
+        let mut names = String::new();
         for m in &model.meshes {
             let f = file_name(m);
-            if !has_any(&f, LIFT_WORDS) || has_any(&f, NOT_LIFT) || has_any(&f, CHAIR_WORDS) {
+            if has_any(&f, NOT_LIFT) || has_any(&f, CHAIR_WORDS) {
                 continue;
             }
+            // a lift's mesh by its file's name, or by its variable's (`rampe_winkel` on a
+            // mesh called anything)
+            let by_file = has_any(&f, LIFT_WORDS);
+            let by_var = m.animations.iter().any(|a| lift_variable(&a.variable));
+            if !by_file && !by_var {
+                continue;
+            }
+            let before = own.drives.len();
             for a in &m.animations {
-                let v = a.variable.trim();
-                if v.is_empty()
-                    || v.parse::<f32>().is_ok()
-                    || v.to_lowercase().starts_with("rotasim_")
-                    || own.drives.iter().any(|(d, _)| d.eq_ignore_ascii_case(v))
-                {
-                    continue;
+                if by_file || lift_variable(&a.variable) {
+                    own.drive(&a.variable);
                 }
-                own.drives.push((v.to_string(), part_of(v)));
+            }
+            // moved by what it hangs on: a pivot (a dummy) the author animated in its place
+            if own.drives.len() == before && by_file {
+                let mut parent = m.anim_parent.clone();
+                for _ in 0..PARENT_DEPTH {
+                    let Some(id) = parent.as_deref().map(str::trim) else {
+                        break;
+                    };
+                    let Some(up) = model.meshes.iter().find(|u| {
+                        u.mesh_ident
+                            .as_deref()
+                            .is_some_and(|i| i.trim().eq_ignore_ascii_case(id))
+                    }) else {
+                        break;
+                    };
+                    let uf = file_name(up);
+                    if has_any(&uf, NOT_LIFT_PARENT) || has_any(&uf, NOT_LIFT) {
+                        break;
+                    }
+                    for a in &up.animations {
+                        own.drive(&a.variable);
+                    }
+                    if own.drives.len() > before {
+                        break;
+                    }
+                    parent = up.anim_parent.clone();
+                }
+            }
+            if own.drives.len() > before {
+                names.push_str(&f);
+                for a in &m.animations {
+                    names.push(' ');
+                    names.push_str(&a.variable.to_lowercase());
+                }
+                names.push(' ');
             }
         }
+        own.ramp = has_any(&names, RAMP_WORDS) && !has_any(&names, PLATFORM_WORDS);
         own.chair = chair_meshes(model);
         own.spaces = chair_spaces(model);
         own
+    }
+
+    /// Variable `v` driven with the lift, unless it is no variable (a number), RotaSim's
+    /// own or already driven.
+    fn drive(&mut self, v: &str) {
+        let v = v.trim();
+        if v.is_empty()
+            || v.parse::<f32>().is_ok()
+            || v.to_lowercase().starts_with("rotasim_")
+            || self.drives.iter().any(|(d, _)| d.eq_ignore_ascii_case(v))
+        {
+            return;
+        }
+        self.drives.push((v.to_string(), part_of(v)));
     }
 
     /// Whether the bus has a lift of its own (then RotaSim draws none).

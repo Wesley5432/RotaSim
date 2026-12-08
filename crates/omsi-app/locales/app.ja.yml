@@ -3610,3 +3610,5 @@
 "Enhanced graphics: a last pass guided by the scene's depth - contact shadows, light through leaves, softer skin, local contrast. In the spirit of a neural renderer, on any graphics card; plain arithmetic, not an AI model": "拡張グラフィック: シーンの深度に導かれる最終パス - 接触影、葉を透ける光、柔らかな肌、局所コントラスト。ニューラルレンダラーの発想を、どのグラフィックカードでも。単純な計算で、AIモデルではありません"
 "RotaSim TAA (any graphics card)": "RotaSim TAA（どのグラフィックカードでも）"
 "How the edges are smoothed: SMAA is sharper than FXAA for a little more work, both on any graphics card. An upscaler (DLSS, FSR, TAA) smooths them itself": "エッジの滑らかにし方: SMAAは少し負荷が増える代わりにFXAAよりくっきり、どちらもどのグラフィックカードでも。アップスケーラー（DLSS、FSR、TAA）は自分で滑らかにします"
+"Ramp: out to the kerb": "スロープ: 歩道まで展開"
+"Ramp: folded away": "スロープ: 収納"

@@ -41,10 +41,12 @@ pub enum LiftGoal {
 }
 
 impl LiftGoal {
-    /// The next press of the lift key: out and down, up, away.
-    pub fn next(self) -> LiftGoal {
+    /// The next press of the lift key: out and down, up, away. A ramp has no floor stop:
+    /// out to the kerb, away.
+    pub fn next(self, ramp: bool) -> LiftGoal {
         match self {
             LiftGoal::Stowed => LiftGoal::Ground,
+            _ if ramp => LiftGoal::Stowed,
             LiftGoal::Ground => LiftGoal::Level,
             LiftGoal::Level => LiftGoal::Stowed,
         }
@@ -85,6 +87,9 @@ pub struct Lift {
     pub door_shut: bool,
     /// The bus's own lift (`own_lift`) was moved by this one last frame.
     pub own_driven: bool,
+    /// The bus's own lift is a ramp (`OwnLift::ramp`): out to the kerb and away, a wheelchair
+    /// rolling straight between the kerb and the floor over it.
+    pub ramp: bool,
 }
 
 impl Lift {
@@ -105,6 +110,7 @@ impl Lift {
             rolling: false,
             door_shut: false,
             own_driven: false,
+            ramp: false,
         })
     }
 
@@ -259,7 +265,7 @@ impl PeopleSim {
     /// player's bus has no lift (the option off, or no door for one).
     pub fn lift_command(&mut self) -> Option<LiftGoal> {
         let lift = self.lift.as_mut()?;
-        lift.goal = lift.goal.next();
+        lift.goal = lift.goal.next(lift.ramp);
         Some(lift.goal)
     }
 
@@ -275,11 +281,18 @@ impl PeopleSim {
         let Some(lift) = self.lift.as_mut() else {
             return;
         };
+        let own = super::own_lift::cached(&bus.ty.model.path, &bus.ty.model);
+        if lift.ramp != own.ramp {
+            lift.ramp = own.ramp;
+            // (a ramp has no floor stop: one sent there goes out to the kerb)
+            if lift.ramp && lift.goal == LiftGoal::Level {
+                lift.goal = LiftGoal::Ground;
+            }
+        }
         let busy = !lift.stowed() || lift.goal != LiftGoal::Stowed;
         if !busy && !lift.own_driven {
             return;
         }
-        let own = super::own_lift::cached(&bus.ty.model.path, &bus.ty.model);
         for (name, part) in &own.drives {
             bus.set_var(name, if busy { part.value(lift) } else { 0.0 });
         }
@@ -375,6 +388,13 @@ impl PeopleSim {
             return;
         }
         if p.st == 3 {
+            if lift.down() && lift.ramp {
+                // over the ramp: straight in, along the paths to the place
+                self.off_platform(i, bn.world(lift.at));
+                self.greet_or_complain(i, bn);
+                self.set_task(i, Task::InBusToPlace, buses, bus_ix, world);
+                return;
+            }
             if lift.down() {
                 self.on_platform(i, bn, &lift);
                 return;
@@ -437,6 +457,20 @@ impl PeopleSim {
             } else {
                 self.on_platform(i, bn, &lift);
             }
+            return;
+        }
+        if p.st == 7 && lift.ramp && lift.down() && at_stop.is_some() && bn.speed.abs() < LIFT_STILL
+        {
+            // over the ramp: straight out to the kerb, and away along the pavement
+            let out = lift.kerb_spot();
+            let at = bn.world(out);
+            self.off_platform(i, at);
+            if let Some(pp) = self.pax_mut(i) {
+                pp.inside = None;
+            }
+            let h = bn.heading_at(out) - lift.facing_in();
+            let away = bn.world(out + Vec3::X * lift.side * 2.0);
+            self.walk_street_from_bus(i, at, h, at_stop, away, world, remove);
             return;
         }
         if p.st == 7 && lift.level() && at_stop.is_some() && bn.speed.abs() < LIFT_STILL {
