@@ -27,6 +27,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   has it each moment, of the layout the bus shows, rather than on RotaSim's platform's place.
   Every mesh the lift's switches move counts, and a platform that goes up and down (`sobe`,
   `desce`) is taken for a lift, not a ramp, whatever its files are called.
+  A variable the model's animation takes up as the lift goes down (the VIP IV's second layout,
+  `peca_2` 1, its `cp_dummy_sw03`) is found by trying it, and driven the other way round:
+  set to stowed as the bus is taken, at 0 down at the kerb.
 - **A wheelchair stands in the way**: nobody walks through a rider in a wheelchair any more,
   waiting at a door, on the lift or parked; and a bus whose wheelchair could not be used (its
   meshes not loaded, or no wheelchair's size) shows RotaSim's own under its riders instead of

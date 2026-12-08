@@ -146,3 +146,31 @@ fn the_deck_of_an_animated_lift_follows_its_animation() {
     assert!(deck_now(&points, &t, |_| false).is_none(), "nothing shown");
     assert!(invisible(&["invisivel.png"]) && !invisible(&["elevador1.png", "invisivel.png"]));
 }
+
+/// A variable that raises the platform at its end is upside down; one that lowers it, or
+/// moves only what is no part of it, is not.
+#[test]
+fn a_platform_raised_by_its_variable_is_upside_down() {
+    use glam::Mat4;
+    let plate = vec![
+        Vec3::new(0.8, -0.5, 0.3),
+        Vec3::new(1.4, -0.5, 0.3),
+        Vec3::new(1.1, 0.5, 0.3),
+    ];
+    let points = LiftPoints {
+        meshes: vec![(0, plate)],
+    };
+    let rest = vec![Mat4::IDENTITY; 2];
+    let up = vec![
+        Mat4::from_translation(Vec3::new(-0.6, 0.0, 0.6)),
+        Mat4::IDENTITY,
+    ];
+    let down = vec![
+        Mat4::from_translation(Vec3::new(0.3, 0.0, -0.3)),
+        Mat4::IDENTITY,
+    ];
+    let other = vec![Mat4::IDENTITY, Mat4::from_translation(Vec3::Z)];
+    assert!(rises(&points, &rest, &up));
+    assert!(!rises(&points, &rest, &down));
+    assert!(!rises(&points, &rest, &other), "the platform did not move");
+}

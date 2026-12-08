@@ -350,3 +350,88 @@ pub fn prepare<M: Clone>(
     }
     remember_points(&model.path, points);
 }
+
+/// How much higher (m) a lift's platform must stand with its variable at its end than at 0
+/// for the variable to be upside down.
+const RISES_BY: f32 = 0.05;
+
+/// Whether the platform of the animated lift `points` rises as it goes from `before` to
+/// `after` (`VehicleInstance::mesh_transforms` both): of the meshes that moved, the top of
+/// their platform higher at the end.
+pub fn rises(points: &LiftPoints, before: &[glam::Mat4], after: &[glam::Mat4]) -> bool {
+    let moved = |k: usize| match (before.get(k), after.get(k)) {
+        (Some(a), Some(b)) => !a.abs_diff_eq(*b, 1e-5),
+        _ => false,
+    };
+    match (
+        deck_now(points, before, moved),
+        deck_now(points, after, moved),
+    ) {
+        (Some(a), Some(b)) => b.z > a.z + RISES_BY,
+        _ => false,
+    }
+}
+
+fn upside_cache() -> &'static Mutex<HashMap<PathBuf, Arc<Vec<bool>>>> {
+    static UPSIDE: std::sync::OnceLock<Mutex<HashMap<PathBuf, Arc<Vec<bool>>>>> =
+        std::sync::OnceLock::new();
+    UPSIDE.get_or_init(Default::default)
+}
+
+/// RotaSim: which of the variables of the lift of bus `bus` (`OwnLift::drives`) are upside
+/// down: taken to their end, they raise its platform (the Caio Apache VIP IV's second layout,
+/// `cp_dummy_sw03`, lifts it up into the doorway at 1). RotaSim drives those the other way
+/// round. Worked out once per model, by its own animations.
+pub fn upside_down(bus: &crate::VehicleInstance, own: &super::own_lift::OwnLift) -> Arc<Vec<bool>> {
+    let path = &bus.ty.model.path;
+    if let Some(u) = upside_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(path)
+        .filter(|u| u.len() == own.drives.len())
+    {
+        return u.clone();
+    }
+    let points = points_of(path);
+    let slots: Vec<Option<usize>> = own.drives.iter().map(|(n, _)| bus.var_slot(n)).collect();
+    // every mesh where its animations have it, the lift's variables at `vars`
+    let place = |vars: &[f32]| {
+        let mut anim = bus.animators.clone();
+        let mut t: Vec<glam::Mat4> = anim.iter_mut().map(|a| a.update(1.0e3, vars)).collect();
+        crate::anim::apply_parents(&anim, &mut t);
+        t
+    };
+    let mut rest = bus.state.vars.clone();
+    for s in slots.iter().flatten() {
+        if let Some(v) = rest.get_mut(*s) {
+            *v = 0.0;
+        }
+    }
+    let at_rest = place(&rest);
+    let upside: Vec<bool> = (0..own.drives.len())
+        .map(|k| {
+            let (Some(pts), Some(s)) = (points.as_deref(), slots[k]) else {
+                return false;
+            };
+            let mut end = rest.clone();
+            end[s] = own.scale.get(k).copied().unwrap_or(1.0);
+            rises(pts, &at_rest, &place(&end))
+        })
+        .collect();
+    log::info!(
+        "RotaSim: the lift variables of {} turned upside down: {:?}",
+        path.display(),
+        own.drives
+            .iter()
+            .zip(&upside)
+            .filter(|(_, u)| **u)
+            .map(|(d, _)| &d.0)
+            .collect::<Vec<_>>()
+    );
+    let upside = Arc::new(upside);
+    upside_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(path.clone(), upside.clone());
+    upside
+}

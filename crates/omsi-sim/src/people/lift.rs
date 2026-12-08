@@ -383,15 +383,28 @@ impl PeopleSim {
                 super::lift_mesh::deck_now(&pts, &bus.mesh_transforms, shown)
             })
             .filter(|d| d.truncate().distance(at.truncate()) < DECK_REACH);
+        // (RotaSim: a variable the model takes up as the lift goes down, upside down: set
+        // stowed once as the lift is made, driven the other way round)
+        let upside = super::lift_mesh::upside_down(bus, &own);
+        if self.own_lift_seen.primed != Some(lift.cabin) {
+            self.own_lift_seen.primed = Some(lift.cabin);
+            for (k, (name, _)) in own.drives.iter().enumerate() {
+                if upside[k] && lift.stowed() {
+                    bus.set_var(name, own.scale.get(k).copied().unwrap_or(1.0));
+                }
+            }
+        }
         let busy = (!lift.stowed() || lift.goal != LiftGoal::Stowed) && !lift.mirrored;
         if !busy && !lift.own_driven {
             // RotaSim: idle here: the bus's own switches may move its lift - followed
             let now = self.time;
-            follow_own_lift(lift, &own, bus, &mut self.own_lift_seen, now);
+            follow_own_lift(lift, &own, bus, &mut self.own_lift_seen, now, &upside);
             return;
         }
         for (k, (name, _)) in own.drives.iter().enumerate() {
-            bus.set_var(name, if busy { own.value_of(k, lift) } else { 0.0 });
+            let v = if busy { own.value_of(k, lift) } else { 0.0 };
+            let full = own.scale.get(k).copied().unwrap_or(1.0);
+            bus.set_var(name, if upside[k] { full - v } else { v });
         }
         lift.own_driven = busy;
     }
@@ -606,6 +619,9 @@ pub struct OwnLiftSeen {
     pub max: Vec<f32>,
     pub last: Vec<f32>,
     pub still_since: f64,
+    /// RotaSim: the lift (its `Lift::cabin`) whose upside-down variables (`lift_mesh::
+    /// upside_down`) were set to stowed when it was made.
+    pub primed: Option<usize>,
 }
 
 /// How long the bus's own lift's variables stand before it counts as where they say (s):
@@ -622,6 +638,7 @@ pub fn follow_own_lift(
     bus: &crate::VehicleInstance,
     seen: &mut OwnLiftSeen,
     now: f64,
+    upside: &[bool],
 ) {
     let n = own.drives.len();
     if n == 0 {
@@ -632,12 +649,21 @@ pub fn follow_own_lift(
             max: vec![0.0; n],
             last: vec![0.0; n],
             still_since: now,
+            primed: seen.primed,
         };
     }
     let values: Vec<f32> = own
         .drives
         .iter()
-        .map(|(name, _)| bus.var(name).filter(|v| v.is_finite()).unwrap_or(0.0).abs())
+        .enumerate()
+        .map(|(k, (name, _))| {
+            let v = bus.var(name).filter(|v| v.is_finite()).unwrap_or(0.0).abs();
+            // (one upside down: at its full value stowed, at 0 out and down)
+            match upside.get(k) {
+                Some(true) => (own.scale.get(k).copied().unwrap_or(1.0) - v).max(0.0),
+                _ => v,
+            }
+        })
         .collect();
     if values
         .iter()
