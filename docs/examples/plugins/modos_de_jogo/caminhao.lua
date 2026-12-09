@@ -334,11 +334,13 @@ R.on("cv", function(de, c)
   M.mostrar()
 end)
 
---- Uma entrega de comboio: só conta a de um parceiro deste comboio.
+--- Uma entrega de comboio: só conta a de um parceiro deste comboio, e só a primeira (o
+--- aviso é a palavra do parceiro: numa sessão de LAN não há como conferir a entrega dele).
 R.on("en", function(de, c)
   local jid = R.num(c, 1, R.ID[1], R.ID[2], true)
   local e = jid and entregas[jid]
-  if not (e and e.parceiros[de]) then return end
+  -- a entrega do parceiro vale uma vez: repetir o aviso não renova o horário
+  if not (e and e.parceiros[de]) or e.outra then return end
   local t = omsi.time()
   e.outra = t
   -- quem entregou antes ganha o bônus quando o parceiro chega a tempo
