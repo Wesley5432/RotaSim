@@ -464,7 +464,8 @@ fn motion_blur_rows(app: &App) -> Vec<(String, String)> {
     .collect()
 }
 
-/// The tab-axle override is only available for vehicles with three or more physics axles.
+/// The tag-axle override: any bus of two or more axles under the full physics (RotaSim: a
+/// two-axle bus's rear axle steers as well; it was three or more).
 pub(crate) fn tag_axle_available(app: &App) -> bool {
     app.player
         .as_ref()
@@ -474,7 +475,7 @@ pub(crate) fn tag_axle_available(app: &App) -> bool {
                 .iter()
                 .copied()
                 .max()
-                .is_some_and(|last| last >= 2)
+                .is_some_and(|last| last >= 1)
         })
 }
 

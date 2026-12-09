@@ -10,6 +10,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## 0.1.1 (RotaSim, 2026-12-07)
 
+- **Steered rear axle on two-axle buses**: *Vehicle options → Tag axle* is there for any bus of two or
+  more axles (it was unavailable below three); a two-axle bus's rear axle, on its turning line,
+  turned by nothing at any strength - it countersteers now, a third of the front's geometry.
 - **Nights keep their colour (Enhanced)**: the night's grade and night vision took most of the colour
   out of a lamp-lit street (a grey picture); both much softer now.
 - **No lamp spots through walls**: a lamp's own z offset moves its spot at most a metre towards the

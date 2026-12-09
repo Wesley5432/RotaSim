@@ -224,11 +224,11 @@ impl RigidBody {
     /// wheel of the cab, which turns with `Axle_Steering_0_L`, go further to the left than
     /// to the right (#953, #1073).
     pub fn axle_steer(&self, i: usize) -> f32 {
-        let Some(w) = self.wheels.get(i) else {
+        let Some(off) = self.steer_offsets().get(i).copied() else {
             return 0.0;
         };
         let curvature = self.kappa * self.tag_steering_multiplier(i);
-        ((w.attach.y - self.rot_pnt_long) * curvature)
+        (off * curvature)
             .atan()
             .clamp(-1.05, 1.05)
     }
@@ -869,6 +869,7 @@ impl RigidBody {
                 profile.multiplier_at(self.forward_speed() * 3.6),
             )
         });
+        let offs = self.steer_offsets();
         let wheel_axle = &self.wheel_axle;
         for (i, w) in self.wheels.iter_mut().enumerate() {
             // each tyre square to the line from the centre of the turn to itself - the inner
@@ -883,7 +884,7 @@ impl RigidBody {
             };
             let wheel_kappa = kappa * multiplier;
             let across = (1.0 - w.attach.x * wheel_kappa).max(0.2);
-            w.steer = ((w.attach.y - self.rot_pnt_long) * wheel_kappa / across)
+            w.steer = (offs[i] * wheel_kappa / across)
                 .atan()
                 .clamp(-1.05, 1.05);
             w.steered = w.steer != 0.0;
@@ -1490,3 +1491,4 @@ fn omsi_strut(
         n,
     )
 }
+

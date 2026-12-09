@@ -13,7 +13,7 @@ fn body_damping_does_not_depend_on_the_frame_rate() {
 }
 use omsi_vehicle::vehicle::Axle;
 
-fn bus() -> Vehicle {
+pub(super) fn bus() -> Vehicle {
     let axle = |long: f32, spring: f32, max_force: f32, driven: bool| Axle {
         long,
         max_width: 2.4,

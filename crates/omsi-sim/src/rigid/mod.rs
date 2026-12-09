@@ -29,6 +29,8 @@ pub mod load;
 pub mod realism;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tag_tests;
 mod tyre;
 
 use tyre::{track_walls, tread_step, tyre_line};
@@ -646,4 +648,27 @@ pub fn set_realistic_default(on: bool) {
 pub fn realistic_default() -> bool {
     REALISTIC.load(std::sync::atomic::Ordering::Relaxed)
         || omsi_cfg::flags::OMSI_REALISTIC_ROAD.is_set()
+}
+
+impl RigidBody {
+    /// RotaSim: each wheel's distance from the turning line (`[rot_pnt_long]`) its steering
+    /// is worked out from. A tagged axle on that line (the rear axle of a two-axle bus) turned
+    /// by nothing, whatever the strength: it countersteers as a third of the front's geometry.
+    pub(crate) fn steer_offsets(&self) -> Vec<f32> {
+        let front = self.wheels.iter().map(|w| w.attach.y).fold(f32::MIN, f32::max);
+        let tag = self.tag_axle_steering.map(|p| p.axle);
+        self.wheels
+            .iter()
+            .enumerate()
+            .map(|(i, w)| {
+                let off = w.attach.y - self.rot_pnt_long;
+                let tagged = tag.is_some() && self.wheel_axle.get(i).copied() == tag;
+                if tagged && off.abs() < 0.5 {
+                    -(front - self.rot_pnt_long).abs() / 3.0
+                } else {
+                    off
+                }
+            })
+            .collect()
+    }
 }
