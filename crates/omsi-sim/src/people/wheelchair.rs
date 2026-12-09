@@ -300,7 +300,11 @@ impl PeopleSim {
 
     pub fn bays_of(&self, bn: &BusNow) -> Vec<usize> {
         match self.lift_door_of(bn) {
-            Some(door) => super::chair_bay::find_bays(&bn.cabin.seats, &door),
+            Some(door) => {
+                // (one wheelchair in the box, unless the accessibility file names several)
+                let named = bn.cabin.access.as_ref().is_some_and(|a| !a.bays.is_empty());
+                super::chair_bay::find_bays(&bn.cabin.seats, &door, named)
+            }
             None => Vec::new(),
         }
     }

@@ -22,6 +22,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   handles goes out until its inner edge is past the bus side, then down to the road.
   The rider in a wheelchair rolls onto that platform (the middle of its floor) and rides
   up and down on it, no longer on the place of RotaSim's own platform beside it.
+- **The wheelchair box holds one chair, in the corner across from the lift**: worked out
+  alone, the box is the standing place nearest the lift door on the far side of the bus (the
+  left in Brazil), by the wall rather than in the aisle, with no seat over its floor; the
+  door's side only where the far one has no room. Of the places a passengercabin heading marks
+  ("Passageiros em Pe Cadeirante") the one in that corner is the box, for one wheelchair; the
+  accessibility file's `[box_cadeirante]` blocks are a space each.
 - **Accessibility file (`rotasim_acessibilidade.cfg`)**: next to a bus's `.bus` or its
   `model.cfg`, it says what RotaSim otherwise works out: the lift's door, whether it is a
   ramp, its variables (what each does, its end value, the wrong way round) and platform

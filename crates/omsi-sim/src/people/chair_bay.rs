@@ -32,32 +32,43 @@ fn open_floor(places: &[Seat], k: usize) -> bool {
 }
 
 /// How much further (m) a place on the lift door's own side counts: the space lies across
-/// the bus from that door (as Brazilian buses have it, the TS mods' `TS_Balaustres_2` with
-/// its grab bar and sign on the far wall), out of the way of those getting on and off.
-const DOOR_SIDE: f32 = 1.5;
+/// the bus from that door, in the corner by the far wall (as Brazilian buses have it, the TS
+/// mods' `TS_Balaustres_2` with its grab bar and sign on the left wall), out of the way of
+/// those getting on and off; the door's side only where the far one has no room.
+const DOOR_SIDE: f32 = 2.0 * BAY_REACH;
+/// How far from the middle of the bus (m) a place is in the corner by the wall; one nearer
+/// the aisle counts `AISLE_COST` times its distance from there further.
+const CORNER_X: f32 = 0.9;
+const AISLE_COST: f32 = 2.0;
 
-/// The wheelchair space of a cabin with places `places` whose lift is at door `door`: the
-/// standing place in the door's section with open floor nearest the door, within
-/// `BAY_REACH` of it, rather one across the bus from it. None: the bus has no wheelchair
-/// space.
+/// How good a wheelchair space standing place `k` of `places` is for a lift at `door`, the
+/// smallest the best: near the door, across the bus from it, in the corner by the wall.
+fn bay_score(places: &[Seat], door: &Door, k: usize) -> f32 {
+    let p = places[k].pos;
+    let gap = p.truncate().distance(door.inside.truncate());
+    let by_door = p.x * door.side > 0.2;
+    gap + if by_door { DOOR_SIDE } else { 0.0 } + AISLE_COST * (CORNER_X - p.x.abs()).max(0.0)
+}
+
+/// The wheelchair space of a cabin with places `places` whose lift is at door `door`: of the
+/// standing places in the door's section within `BAY_REACH` of it with no seat over the
+/// floor a chair takes, the best (`bay_score`): the nearest in the corner across from the
+/// door. None: the bus has no wheelchair space.
 pub fn find_bay(places: &[Seat], door: &Door) -> Option<usize> {
     let at = door.inside.truncate();
-    let gap = |k: usize| places[k].pos.truncate().distance(at);
-    let score = |k: usize| {
-        let by_door = places[k].pos.x * door.side > 0.2;
-        gap(k) + if by_door { DOOR_SIDE } else { 0.0 }
-    };
     (0..places.len())
         .filter(|&k| !places[k].seated && places[k].group == door.group)
-        .filter(|&k| gap(k) <= BAY_REACH && open_floor(places, k))
-        .min_by(|&a, &b| score(a).total_cmp(&score(b)))
+        .filter(|&k| places[k].pos.truncate().distance(at) <= BAY_REACH && open_floor(places, k))
+        .min_by(|&a, &b| bay_score(places, door, a).total_cmp(&bay_score(places, door, b)))
 }
 
 /// The wheelchair spaces of a cabin with places `places` whose lift is at door `door`, the
-/// best first: the standing places its file marks as such (`Seat::wheelchair`, a heading
-/// "Passageiros em Pe Cadeirante") within `BAY_REACH` of the door, nearest first, rather in
-/// the door's section; with none marked, the one `find_bay` works out, if any.
-pub fn find_bays(places: &[Seat], door: &Door) -> Vec<usize> {
+/// best first. The box holds one wheelchair: of the standing places its file marks (a
+/// heading "Passageiros em Pe Cadeirante") within `BAY_REACH` of the door, the best
+/// (`bay_score`, rather with open floor, in the door's section); with none marked, the one
+/// `find_bay` works out. With `all` (each place named as a space of its own, by the bus's
+/// accessibility file) every marked one, nearest first.
+pub fn find_bays(places: &[Seat], door: &Door, all: bool) -> Vec<usize> {
     let at = door.inside.truncate();
     let gap = |k: usize| places[k].pos.truncate().distance(at);
     let mut marked: Vec<usize> = (0..places.len())
@@ -67,14 +78,28 @@ pub fn find_bays(places: &[Seat], door: &Door) -> Vec<usize> {
         return find_bay(places, door).into_iter().collect();
     }
     let other = |k: usize| {
-        if places[k].group == door.group {
+        let section = if places[k].group == door.group {
             0.0
         } else {
             BAY_REACH
-        }
+        };
+        let blocked = if open_floor(places, k) {
+            0.0
+        } else {
+            BAY_REACH
+        };
+        section + blocked
     };
-    marked.sort_by(|&a, &b| (gap(a) + other(a)).total_cmp(&(gap(b) + other(b))));
+    if all {
+        marked.sort_by(|&a, &b| (gap(a) + other(a)).total_cmp(&(gap(b) + other(b))));
+        return marked;
+    }
+    let cost = |k: usize| bay_score(places, door, k) + other(k);
     marked
+        .into_iter()
+        .min_by(|&a, &b| cost(a).total_cmp(&cost(b)))
+        .into_iter()
+        .collect()
 }
 
 /// Where the rider of a wheelchair space at standing place `place` parks (bus frame), in a

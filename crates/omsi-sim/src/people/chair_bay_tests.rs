@@ -40,12 +40,14 @@ fn the_space_is_the_open_floor_by_the_lift_door() {
         // a standing place right by the door, but a seat's front just over its floor
         place(0.8, 0.2, false, 0),
         place(0.8, 0.6, true, 0),
-        // the open floor a step further back: the space
+        // the open floor a step further back on the door's side
         place(0.7, -1.6, false, 0),
-        // open too, but further
-        place(-0.7, -3.5, false, 0),
+        // further, but across the bus by the wall: the space
+        place(-0.9, -3.5, false, 0),
     ];
-    assert_eq!(find_bay(&places, &door(0.0, 0)), Some(2));
+    assert_eq!(find_bay(&places, &door(0.0, 0)), Some(3));
+    // nothing across: the door's side
+    assert_eq!(find_bay(&places[..3], &door(0.0, 0)), Some(2));
 }
 
 #[test]
@@ -85,7 +87,7 @@ fn the_space_lies_across_the_bus_from_the_lift_door() {
 }
 
 #[test]
-fn the_places_the_cabin_marks_for_wheelchairs_are_the_spaces() {
+fn the_space_is_the_corner_across_from_the_lift_door_for_one_chair() {
     // the TS mods' "Passageiros em Pe Cadeirante": on the left wall across from the lift
     // door; an aisle place nearer the door with open floor is not taken for one
     let mut places = vec![
@@ -98,19 +100,14 @@ fn the_places_the_cabin_marks_for_wheelchairs_are_the_spaces() {
         p.wheelchair = true;
     }
     let door = door(-0.45, 0);
-    assert_eq!(
-        find_bay(&places, &door),
-        Some(0),
-        "worked out alone: the aisle"
-    );
-    assert_eq!(
-        find_bays(&places, &door),
-        vec![3, 1, 2],
-        "the marked ones, nearest first"
-    );
-    // none marked: the one worked out
+    // one wheelchair in the box: the marked place in the corner by the wall
+    assert_eq!(find_bays(&places, &door, false), vec![2]);
+    // each named a space of its own (the accessibility file): every one, nearest first
+    assert_eq!(find_bays(&places, &door, true), vec![3, 1, 2]);
+    // none marked: worked out alone, the corner too, not the aisle nearer the door
     for p in &mut places {
         p.wheelchair = false;
     }
-    assert_eq!(find_bays(&places, &door), vec![0]);
+    assert_eq!(find_bay(&places, &door), Some(2));
+    assert_eq!(find_bays(&places, &door, false), vec![2]);
 }
