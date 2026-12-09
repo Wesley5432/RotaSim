@@ -242,6 +242,16 @@ impl App {
                 self.game_action("get_up");
                 return;
             }
+            // RotaSim: the wheelchair lift (Alt+L) works on foot as well - by the bus's door,
+            // or as another player's conductor - before the walker swallows every key
+            if self.session.on_foot.is_some()
+                && self.shortcut_hit("wheelchair_lift", code, shift_now, ctrl, alt)
+            {
+                if pressed && !repeat {
+                    crate::humans::lift_key(self);
+                }
+                return;
+            }
             // on foot, the walker's keys
             if self.foot_key(code, pressed, repeat, ctrl, shift_now) {
                 return;

@@ -10,6 +10,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## 0.1.1 (RotaSim, 2026-12-07)
 
+- **Wheelchair lift on foot**: `Alt+L` works the lift with the driver out of the cab (by the door, or as
+  another player's conductor); the walker's keys swallowed it, and nothing happened.
+- **A lift layout not shown no longer counts**: a bus with two lift layouts (the Caio Apache VIP IV's
+  `peca_2`) took the hidden layout's switch for its lift, at the kerb while it was stowed.
 - **Faster loading**: the bus you drive is read once, beside the map while it loads, and put down from that read; it was read again from its files at the end of the load, with the screen standing still (seconds for a heavy mod).
 - **Multiplayer: drive another player's bus.** *Vehicle options → Drive another player's bus...*: the same model in the same paint, their own repaint included, from the files already fetched to draw them.
 - **Multiplayer: the conductor (cobrador).** The conductor of a bus now sits in its conductor's seat (`G`: the free seat nearest the cash desk) and works its wheelchair lift or ramp (`Alt+L`), helping wheelchair passengers on and off.

@@ -657,6 +657,30 @@ pub const OWN_SETTLE_S: f64 = 2.5;
 /// read from its variables at `now`: stowed, out at the floor or down at the kerb, as they
 /// stand; on the way while they change. Without it a mod whose lift the player lowered with
 /// the bus's own button left the wheelchair riders waiting by it for ever.
+/// For each of the own lift's `drives`, whether a mesh it animates is shown now (true where
+/// none is found: a variable the meshes don't name directly).
+pub fn drives_shown(own: &super::own_lift::OwnLift, bus: &crate::VehicleInstance) -> Vec<bool> {
+    let model = &bus.ty.model;
+    own.drives
+        .iter()
+        .map(|(name, _)| {
+            let mut found = false;
+            for (k, m) in bus.ty.meshes.iter().enumerate() {
+                let Some(def) = model.meshes.get(m.def_index) else {
+                    continue;
+                };
+                if def.animations.iter().any(|a| a.variable.trim().eq_ignore_ascii_case(name)) {
+                    found = true;
+                    if bus.mesh_props.get(k).is_none_or(|p| p.visible) {
+                        return true;
+                    }
+                }
+            }
+            !found
+        })
+        .collect()
+}
+
 pub fn follow_own_lift(
     lift: &mut Lift,
     own: &super::own_lift::OwnLift,
@@ -677,11 +701,16 @@ pub fn follow_own_lift(
             primed: seen.primed,
         };
     }
+    let shown = drives_shown(own, bus);
     let values: Vec<f32> = own
         .drives
         .iter()
         .enumerate()
         .map(|(k, (name, _))| {
+            // (a layout not shown, the VIP IV's other lift: its switch does not count)
+            if !shown[k] {
+                return 0.0;
+            }
             let v = bus.var(name).filter(|v| v.is_finite()).unwrap_or(0.0).abs();
             // (one upside down: at its full value stowed, at 0 out and down)
             match upside.get(k) {
