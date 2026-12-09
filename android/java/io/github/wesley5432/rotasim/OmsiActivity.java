@@ -16,6 +16,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
@@ -84,6 +85,14 @@ public class OmsiActivity extends NativeActivity {
             });
         }
         immersive();
+        // RotaSim: clocks the phone can hold for a long drive rather than its peak, which
+        // heats it until it throttles hard (where the phone offers it)
+        if (Build.VERSION.SDK_INT >= 24) {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null && pm.isSustainedPerformanceModeSupported()) {
+                getWindow().setSustainedPerformanceMode(true);
+            }
+        }
         // (opened, by the card "Updated to ..." or by hand: the card has done its work)
         cancelUpdatedNotice(this);
         askForStorage();
@@ -202,6 +211,31 @@ public class OmsiActivity extends NativeActivity {
                 }
             });
         }
+    }
+
+    /** RotaSim: how hot the phone is (called from the native side, see thermal.rs): the
+     *  system's thermal status, 0 none .. 6 shutdown (Android 10 and newer, else 0), at least
+     *  1 in battery saver; -1 when there is no power service. */
+    public int thermalStatus() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (pm == null) {
+            return -1;
+        }
+        int s = Build.VERSION.SDK_INT >= 29 ? pm.getCurrentThermalStatus() : 0;
+        if (pm.isPowerSaveMode()) {
+            s = Math.max(s, 1);
+        }
+        return s;
+    }
+
+    /** RotaSim: how near the phone will be to throttling hard in 10 s (1 = there), NaN where
+     *  the system cannot say (before Android 11). */
+    public float thermalHeadroom() {
+        if (Build.VERSION.SDK_INT < 30) {
+            return Float.NaN;
+        }
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        return pm == null ? Float.NaN : pm.getThermalHeadroom(10);
     }
 
     /** A short buzz (called from the native side for the on-screen buttons). */

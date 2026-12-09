@@ -22,6 +22,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   handles goes out until its inner edge is past the bus side, then down to the road.
   The rider in a wheelchair rolls onto that platform (the middle of its floor) and rides
   up and down on it, no longer on the place of RotaSim's own platform beside it.
+- **Phones and tablets keep cool (Android and iOS)**: the game reads how hot the device is
+  (Android's thermal status and headroom, iOS's thermal state; battery saver and Low Power
+  Mode count as warm) and, as it warms, lowers the frame limit and the 3D picture in steps
+  (50 fps and 85 % down to 24 fps and 50 %) before the system throttles it hard, giving them
+  back a step at a time once it has been cooler for 30 s. Android phones that offer it run in
+  sustained performance mode. `OMSI_NO_THERMAL_GUARD=1` turns it off.
+- **Android: phones without Vulkan may install**: the APK no longer requires Vulkan (the game
+  draws with OpenGL ES 3 without it), only OpenGL ES 3.
 - **RotaSim animates any mod's lift**: a lift whose model animates it by variables none of
   the bus's scripts has (so it never moved) is moved by RotaSim itself, out of the door and
   down to the road, as one the model does not animate; and `[elevador_animar]` in the

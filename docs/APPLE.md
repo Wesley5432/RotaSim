@@ -70,6 +70,10 @@ The Drive page has the **Map**, **Bus**, **Duty**, **Time and weather** and **On
 
 On Apple silicon Macs, the Graphics settings offer Apple MetalFX upscaling and MetalFX frame generation. See [Graphics](GRAPHICS.md).
 
+## Heat
+
+On iPhone and iPad RotaSim watches the device's thermal state and Low Power Mode, and steps the frame limit and the size of the 3D picture down as it warms (50 fps and 85 % when warm or in Low Power Mode, down to 24 fps and 50 % when critical), as on Android: see [Heat](ANDROID.md#heat).
+
 ## Updates
 
 - **iPhone and iPad:** updates come through the store. The app never looks for updates itself.

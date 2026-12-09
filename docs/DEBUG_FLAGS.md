@@ -99,6 +99,7 @@ Values for looking at and comparing pictures. The defaults are what the game use
 | `OMSI_TEXTURE_MEMORY` | MB; default: the setting | Texture budget. |
 | `OMSI_SIM_THREAD` | `0`/`false`/`off`/`no`, or anything else; default: the `sim_thread` setting (off) | Run the AI traffic, people and scenery scripts on their own thread while the picture is drawn (one frame later). The offscreen run ignores it. |
 | `OMSI_FIXED_SCALE` | flag | Keep the render scale fixed (no dynamic resolution). |
+| `OMSI_NO_THERMAL_GUARD` | flag | A phone or tablet keeps its frame rate and picture size however hot it gets (no thermal guard, see [Android](ANDROID.md#heat)). |
 | `OMSI_FULL_GPU` | flag | Keep the requested settings on a small or shared graphics chip, and 8x MSAA with Enhanced+. |
 | `OMSI_INTEL_FULL_GPU` | flag | Keep the requested settings on an Intel Vulkan adapter. |
 | `OMSI_BASIC_PIPELINES` | flag | Use the reduced (basic) render pipelines, as after a driver failed to build the full ones. |

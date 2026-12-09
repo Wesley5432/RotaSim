@@ -853,6 +853,12 @@ impl App {
         } else {
             max_fps
         };
+        // RotaSim: a phone or tablet getting hot draws fewer frames (`thermal`)
+        let cooling = crate::thermal::limits();
+        let max_fps = match cooling {
+            Some(l) if max_fps == 0 || max_fps > l.fps => l.fps,
+            _ => max_fps,
+        };
         #[cfg(windows)]
         let vr_active = self.xr.vr.is_some();
         #[cfg(not(windows))]
@@ -863,6 +869,7 @@ impl App {
         // frame slept past one and waited for the next, two refreshes for one frame.
         let vsync_paces = presented
             && asked == 0
+            && cooling.is_none()
             && self.gfx.surface.as_ref().is_some_and(|s| {
                 matches!(
                     s.config.present_mode,

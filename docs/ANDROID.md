@@ -8,7 +8,7 @@ openOMSI runs on Android phones and tablets. It is the same game as on a compute
 |---|---|
 | Android | 8.0 or newer |
 | Processor | arm64 |
-| Graphics | Vulkan 1.1 (without Vulkan, openOMSI tries OpenGL ES 3) |
+| Graphics | Vulkan 1.1, or OpenGL ES 3 on phones without Vulkan |
 | OMSI 2 | A complete copy of a PC installation of OMSI 2 |
 
 openOMSI does not include OMSI 2's content. You copy your own OMSI 2 folder onto the device.
@@ -193,6 +193,19 @@ The first start on a phone uses lighter defaults:
 | Passengers | 70 % |
 
 Everything can be changed on the launcher's **Settings** page. When the frame rate stays below 40 because the graphics chip is the limit, the 3D picture is drawn smaller in steps (85 %, 70 %, 55 % of the screen), as on a computer.
+
+### Heat
+
+A phone drawing a city at full speed heats up, and then the system slows it down hard. RotaSim watches how hot the phone is (Android's thermal status, and on Android 11 and newer how near it is to throttling) and asks less of it before that happens:
+
+| The phone | Frame limit | 3D picture |
+|---|---|---|
+| Warm (or battery saver on) | 50 fps | 85 % |
+| Hot | 40 fps | 70 % |
+| Very hot | 30 fps | 60 % |
+| Critical | 24 fps | 50 % |
+
+A message says when it steps down. Once the phone has been cooler for 30 seconds, it gets a step back. Where the phone offers it, RotaSim also asks for its sustained performance mode: clocks it can hold for a long drive rather than its peak. `OMSI_NO_THERMAL_GUARD=1` in `env.txt` turns the guard off.
 
 ## Updates
 

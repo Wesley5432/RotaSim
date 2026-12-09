@@ -351,3 +351,20 @@ impl ApplicationHandler for Shell {
         }
     }
 }
+
+/// RotaSim: how hot the iPhone or iPad is: `NSProcessInfo.thermalState` (0 nominal, 1 fair,
+/// 2 serious, 3 critical) and whether Low Power Mode is on.
+pub(crate) fn thermal() -> Option<(isize, bool)> {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+    let class = AnyClass::get(c"NSProcessInfo")?;
+    // SAFETY: +[NSProcessInfo processInfo] returns the process's shared object (never nil),
+    // and its thermalState (NSInteger) and isLowPowerModeEnabled (BOOL) take no arguments
+    unsafe {
+        let info: *mut AnyObject = msg_send![class, processInfo];
+        let info = info.as_ref()?;
+        let state: isize = msg_send![info, thermalState];
+        let low: bool = msg_send![info, isLowPowerModeEnabled];
+        Some((state, low))
+    }
+}

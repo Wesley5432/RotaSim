@@ -239,10 +239,11 @@ impl App {
                     && (self.settings.max_fps == 0 || self.settings.max_fps >= 50)
                     && !omsi_cfg::flags::OMSI_FIXED_SCALE.is_set()
                     && !self.optimiser_holds_frame_rate();
+                let cooling = crate::thermal::limits();
                 if let Some(r) = self
                     .renderer
                     .as_mut()
-                    .filter(|r| !free && r.dynamic_scale() < 1.0)
+                    .filter(|r| !free && cooling.is_none() && r.dynamic_scale() < 1.0)
                 {
                     r.set_dynamic_scale(1.0);
                     log::info!(
@@ -320,6 +321,7 @@ impl App {
                         }
                     }
                 }
+                self.thermal_frame(cooling);
             }
         }
         if profiling {
@@ -328,6 +330,33 @@ impl App {
         let dt = raw_dt.min(0.1);
         self.last = now;
         Some(FrameTime { now, raw_dt, dt })
+    }
+
+    /// RotaSim: the 3D picture no larger than a hot phone's limits allow (`thermal`), and
+    /// the driver told when the heat the game works at changes.
+    fn thermal_frame(&mut self, cooling: Option<crate::thermal::Limits>) {
+        if let (Some(l), Some(r)) = (cooling, self.renderer.as_mut())
+            && !omsi_cfg::flags::OMSI_FIXED_SCALE.is_set()
+            && r.dynamic_scale() > l.scale + 1e-3
+        {
+            r.set_dynamic_scale(l.scale);
+            log::info!(
+                "thermal guard: the 3D picture is drawn at {:.0} % of the window, at most {} fps",
+                l.scale * 100.0,
+                l.fps
+            );
+        }
+        if let Some(heat) = crate::thermal::take_change() {
+            let text = match heat.limits() {
+                Some(l) => format!(
+                    "The device is getting hot: {} fps and a {:.0} % picture to cool it down",
+                    l.fps,
+                    l.scale * 100.0
+                ),
+                None => "The device has cooled down: full frame rate and picture again".into(),
+            };
+            self.service_msg = Some((text, 4.0));
+        }
     }
 
     /// The start menu (drawn here, nothing else this frame) and the map's first area still
