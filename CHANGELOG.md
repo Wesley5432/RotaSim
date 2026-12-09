@@ -10,6 +10,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## 0.1.1 (RotaSim, 2026-12-07)
 
+- **A loading bar instead of a black window at the start**: while the graphics card's shaders are
+  built (about 8 s on DirectX 12, up to half a minute on a phone's first start) the window shows a
+  moving loading bar, not a plain dark picture.
+- **Multiplayer: lifts seen by the other players**: a lift RotaSim moves (wheelchair PCD) is sent to
+  the other players with the bus's own lift state, so the ramp is out on their screens too; the
+  conductor's lift control keeps going through the crew command and the wheelchair bays stay free.
 - **Timetable buses no longer go missing (RMBH and other maps)**: a tour whose AI group has no vehicle
   that loads (a mod the map asks for and the player has not got, a group the ailists lack) stayed
   off the road without a word; it runs with another of the map's buses, and the log names the group.

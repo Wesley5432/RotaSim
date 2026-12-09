@@ -36,6 +36,8 @@ pub use vehicle_dirt::{
 mod enhance3d;
 mod gpu;
 mod lighting;
+mod loading_bar;
+pub use loading_bar::LoadingBar;
 pub mod pipeline_cache;
 mod pipelines;
 mod precip;

@@ -692,6 +692,38 @@ pub(crate) fn present_clear(surface: &mut SurfaceState<'_>, device: &wgpu::Devic
     true
 }
 
+/// `present_clear` with a moving loading bar on it (see `omsi_render::LoadingBar`), made
+/// on the first call; a plain picture where the bar's pipeline could not be made.
+#[rustfmt::skip]
+pub(crate) fn present_loading(surface: &mut SurfaceState<'_>, device: &wgpu::Device, queue: &wgpu::Queue, window: &winit::window::Window, bar: &mut Option<Option<omsi_render::LoadingBar>>, secs: f32) -> bool {
+    let bar = bar.get_or_insert_with(|| {
+        let format = surface.config.format;
+        omsi_render::catch(|| omsi_render::LoadingBar::new(device, format))
+    });
+    let Some(bar) = bar.as_ref() else {
+        return present_clear(surface, device, queue, window, wgpu::Color { r: 0.006, g: 0.006, b: 0.006, a: 1.0 });
+    };
+    let frame = match surface.acquire() {
+        omsi_render::Acquired::Success(f) | omsi_render::Acquired::Suboptimal(f) => f,
+        omsi_render::Acquired::Outdated | omsi_render::Acquired::Lost => {
+            let size = crate::platform::surface_size(window);
+            surface.resize_on(device, size.width, size.height);
+            return false;
+        }
+        _ => return false,
+    };
+    let view = frame.texture.create_view(&Default::default());
+    let size = (frame.texture.width(), frame.texture.height());
+    // (about 8 s on a desktop, half a minute on a phone's first start)
+    let expected = if cfg!(target_os = "android") { 30.0 } else { 10.0 };
+    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("loading bar") });
+    bar.draw(queue, &mut enc, &view, size, secs, omsi_render::LoadingBar::progress(secs, expected));
+    queue.submit([enc.finish()]);
+    window.pre_present_notify();
+    surface.present(device, queue, frame);
+    true
+}
+
 /// Tell the player why the game cannot go on, also where there is no window yet (a message
 /// box on Windows, the desktop's own message dialog on Linux; the log and the terminal
 /// everywhere).

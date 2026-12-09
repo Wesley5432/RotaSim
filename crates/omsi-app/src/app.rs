@@ -32,6 +32,8 @@ pub(crate) struct WindowStart {
     tries: u32,
     /// A surface was made on the device at the start (see `window_ready`).
     had_surface: bool,
+    /// The loading bar drawn meanwhile (made with the first picture; None where it failed).
+    bar: Option<Option<omsi_render::LoadingBar>>,
 }
 
 /// The log's word on the window's first picture (how long the start took to show anything).
@@ -368,6 +370,7 @@ impl App {
             shown: None,
             tries: 0,
             had_surface,
+            bar: None,
         });
         self.drive_window_start(event_loop);
     }
@@ -390,15 +393,17 @@ impl App {
             // (once, and then twice a second: the window keeps its picture, and the main
             // thread keeps taking the window's messages - Windows calls a window that takes
             // none for five seconds "not responding")
-            if ws.shown.is_none_or(|t| t.elapsed().as_secs_f32() > 0.5) {
+            // (a moving loading bar, 30 pictures a second; see `startup::present_loading`)
+            if ws.shown.is_none_or(|t| t.elapsed().as_secs_f32() > 1.0 / 30.0) {
                 ws.shown = Some(Instant::now());
                 if let (Some(s), Some(win)) = (self.gfx.surface.as_mut(), self.window.as_ref()) {
-                    let shown = crate::startup::present_clear(
+                    let shown = crate::startup::present_loading(
                         s,
                         &ws.start.device,
                         &ws.start.queue,
                         win,
-                        LOADING_BACKGROUND,
+                        &mut ws.bar,
+                        self.started.elapsed().as_secs_f32(),
                     );
                     first_picture(self.started, shown);
                     // (shown all the same when a hidden window gives no picture to draw
