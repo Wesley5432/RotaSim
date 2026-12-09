@@ -8,6 +8,9 @@
 #   scripts/build-apple.sh sim [device]            build for the iOS Simulator, install, start
 #   scripts/build-apple.sh mac                     dist/apple/RotaSim.app (signed when a team is set)
 #   scripts/build-apple.sh ipa                     dist/apple/RotaSim.ipa (an App Store build)
+#   scripts/build-apple.sh ipa-unsigned            dist/apple/RotaSim-unsigned.ipa (for a test on a
+#                                                  phone: signed with your own Apple ID by
+#                                                  Sideloadly or AltStore; no team needed)
 #   scripts/build-apple.sh mac-store               dist/apple/RotaSim.pkg (the Mac App Store)
 #   scripts/build-apple.sh shots <out> WxH [pages] the Swift launcher's pages as PNG files
 #
@@ -192,6 +195,21 @@ EOF
     printf '\nRotaSim %s for iPhone and iPad: %s\n' "$version" "$dist/RotaSim.ipa"
 }
 
+ipa_unsigned() {
+    rust ios
+    project
+    mkdir -p "$dist"
+    xcb -scheme RotaSim-iOS -configuration Release -sdk iphoneos -destination "generic/platform=iOS" \
+        -derivedDataPath "$dist/derived-device" OPENOMSI_SKIP_RUST=1 \
+        CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
+    rm -rf "$dist/Payload" "$dist/RotaSim-unsigned.ipa"
+    mkdir -p "$dist/Payload"
+    cp -R "$dist/derived-device/Build/Products/Release-iphoneos/RotaSim.app" "$dist/Payload/"
+    (cd "$dist" && zip -qry RotaSim-unsigned.ipa Payload)
+    rm -rf "$dist/Payload"
+    printf '\nRotaSim %s for iPhone and iPad, unsigned: %s\n' "$version" "$dist/RotaSim-unsigned.ipa"
+}
+
 mac_store() {
     [ -n "$team" ] || { echo "A Mac App Store build needs OPENOMSI_TEAM_ID" >&2; exit 1; }
     export OPENOMSI_STORE=1
@@ -240,6 +258,7 @@ embed-game) embed_game ;;
 sim) sim "$@" ;;
 mac) mac ;;
 ipa) ipa ;;
+ipa-unsigned) ipa_unsigned ;;
 mac-store) mac_store ;;
 shots) shots "$@" ;;
 *)

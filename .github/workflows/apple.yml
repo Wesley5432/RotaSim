@@ -17,6 +17,10 @@ on:
         description: Upload the iPhone/iPad build to TestFlight and the Mac App Store build to App Store Connect
         type: boolean
         default: false
+      unsigned:
+        description: Only an unsigned iPhone/iPad .ipa, for a test on a phone (signed there with Sideloadly or AltStore)
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'apple/**'
@@ -75,13 +79,17 @@ jobs:
           scripts/build-apple.sh project
           xcodebuild -project apple/RotaSim.xcodeproj -scheme RotaSim-iOS -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' OPENOMSI_RUST_TARGET="$PWD/target" OPENOMSI_SKIP_RUST=1 CODE_SIGNING_ALLOWED=NO build
+      - name: iPhone and iPad, unsigned (.ipa for a test)
+        if: ${{ inputs.unsigned }}
+        run: scripts/build-apple.sh ipa-unsigned
       - name: iPhone and iPad (.ipa)
-        if: ${{ github.event_name != 'pull_request' }}
+        if: ${{ github.event_name != 'pull_request' && !inputs.unsigned }}
         run: scripts/build-apple.sh ipa
       - name: Mac (Developer ID, notarised)
+        if: ${{ !inputs.unsigned }}
         run: scripts/build-apple.sh mac
       - name: Mac App Store
-        if: ${{ github.event_name != 'pull_request' }}
+        if: ${{ github.event_name != 'pull_request' && !inputs.unsigned }}
         run: scripts/build-apple.sh mac-store
       - name: Upload to App Store Connect
         if: ${{ inputs.upload }}
@@ -93,7 +101,8 @@ jobs:
           mkdir -p out
           v="$(sh scripts/version.sh)"
           [ -f dist/apple/RotaSim.ipa ] && cp dist/apple/RotaSim.ipa "out/RotaSim-$v-ios.ipa" || true
-          ditto -c -k --keepParent dist/apple/RotaSim.app "out/RotaSim-$v-macos-universal.zip"
+          [ -f dist/apple/RotaSim-unsigned.ipa ] && cp dist/apple/RotaSim-unsigned.ipa "out/RotaSim-$v-ios-unsigned.ipa" || true
+          [ -d dist/apple/RotaSim.app ] && ditto -c -k --keepParent dist/apple/RotaSim.app "out/RotaSim-$v-macos-universal.zip" || true
       - uses: actions/upload-artifact@v7
         with:
           retention-days: 14
