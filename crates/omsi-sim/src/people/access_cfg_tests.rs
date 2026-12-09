@@ -163,6 +163,26 @@ fn the_example_file_reads() {
         .map(|v| (v.name.as_str(), v.inverted))
         .collect();
     assert_eq!(vars, [("cp_dummy_sw02", false), ("cp_dummy_sw03", true)]);
-    assert_eq!(cfg.bays.len(), 2);
+    assert_eq!(cfg.bays, [Vec3::new(-0.71935, -0.06193, 1.25482)]);
     assert!(cfg.meshes.is_empty() && cfg.conductor.is_none());
+}
+
+/// `[elevador_animar]`: RotaSim moves the lift's meshes itself, those named or else the lift
+/// found, the mod's own animations of them left at rest.
+#[test]
+fn the_file_can_have_rotasim_animate_any_lift() {
+    let m = model(BUS);
+    let cfg = AccessCfg::parse("[elevador_animar]\n");
+    assert!(cfg.animate);
+    let mut own = OwnLift::of(&m);
+    own.apply(&cfg, &m);
+    assert!(own.drives.is_empty() && own.lifted.is_empty());
+    assert_eq!(own.moved, [0], "the lift found (Rampa2), moved by RotaSim");
+    let mut own = OwnLift::of(&m);
+    own.apply(
+        &AccessCfg::parse("[elevador_animar]\n\n[elevador_malha]\ninterior\\degrau.o3d\n"),
+        &m,
+    );
+    assert_eq!(own.moved, [1], "the mesh named, animated or not");
+    assert!(own.has_lift());
 }

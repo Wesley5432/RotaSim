@@ -22,6 +22,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   handles goes out until its inner edge is past the bus side, then down to the road.
   The rider in a wheelchair rolls onto that platform (the middle of its floor) and rides
   up and down on it, no longer on the place of RotaSim's own platform beside it.
+- **RotaSim animates any mod's lift**: a lift whose model animates it by variables none of
+  the bus's scripts has (so it never moved) is moved by RotaSim itself, out of the door and
+  down to the road, as one the model does not animate; and `[elevador_animar]` in the
+  accessibility file has RotaSim animate a lift (the meshes named, or the one found) whatever
+  the mod's own animations.
 - **The wheelchair box holds one chair, in the corner across from the lift**: worked out
   alone, the box is the standing place nearest the lift door on the far side of the bus (the
   left in Brazil), by the wall rather than in the aisle, with no seat over its floor; the

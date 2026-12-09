@@ -68,6 +68,9 @@ pub struct AccessCfg {
     pub bays: Vec<Vec3>,
     /// Where the conductor sits (bus frame).
     pub conductor: Option<Vec3>,
+    /// `[elevador_animar]`: RotaSim moves the lift's meshes itself, out of the door and
+    /// down to the road, whatever the mod's own animations of them.
+    pub animate: bool,
 }
 
 /// A mesh file as the file and the model name it: lower case, `/`, no `./`.
@@ -136,6 +139,7 @@ impl AccessCfg {
                     }
                 }
                 "cobrador" | "conductor" => cfg.conductor = point(&b),
+                "elevador_animar" | "lift_animate" => cfg.animate = true,
                 other => log::warn!("{FILE_NAME}: unknown [{other}] left out"),
             }
             i += 1;

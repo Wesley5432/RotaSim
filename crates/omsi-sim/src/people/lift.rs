@@ -117,6 +117,17 @@ pub struct Lift {
     pub ramp: bool,
 }
 
+/// RotaSim: the top of the platform of bus `bus`'s own animated lift where it is now
+/// (`lift_mesh::deck_now`), of the meshes shown; none far off the door's inside `at`.
+fn deck_of_bus(bus: &crate::VehicleInstance, at: Vec3) -> Option<Vec3> {
+    super::lift_mesh::points_of(&bus.ty.model.path)
+        .and_then(|pts| {
+            let shown = |k: usize| bus.mesh_props.get(k).is_none_or(|p| p.visible);
+            super::lift_mesh::deck_now(&pts, &bus.mesh_transforms, shown)
+        })
+        .filter(|d| d.truncate().distance(at.truncate()) < DECK_REACH)
+}
+
 /// RotaSim: the farthest (m, in plan) the top of a bus's own animated platform may be from
 /// its door's inside to be taken for it.
 const DECK_REACH: f32 = 3.0;
@@ -355,6 +366,20 @@ impl PeopleSim {
                 lift.goal = LiftGoal::Ground;
             }
         }
+        // (RotaSim: a lift the model animates by variables none of the bus's scripts has
+        // never moves: moved by this one, as one it does not animate)
+        let dead = !own.drives.is_empty()
+            && !own.lifted.is_empty()
+            && own.drives.iter().all(|(n, _)| bus.var_slot(n).is_none());
+        if dead {
+            lift.mirrored = false;
+            let moving: Vec<usize> = (0..bus.ty.meshes.len())
+                .filter(|&k| own.lifted.contains(&bus.ty.meshes[k].def_index))
+                .collect();
+            bus.lift_shift = Some((moving, super::own_lift::OwnLift::moved_shift(lift)));
+            lift.deck = deck_of_bus(bus, lift.at);
+            return;
+        }
         // (RotaSim: a lift the model does not animate is moved by this one, always)
         if !own.moved.is_empty() {
             lift.mirrored = false;
@@ -382,13 +407,7 @@ impl PeopleSim {
         bus.lift_shift = None;
         // (RotaSim: the platform its model animates: the rider rides where it is now, in
         // front of it on the kerb; one far off the door is no platform)
-        let at = lift.at;
-        lift.deck = super::lift_mesh::points_of(&bus.ty.model.path)
-            .and_then(|pts| {
-                let shown = |k: usize| bus.mesh_props.get(k).is_none_or(|p| p.visible);
-                super::lift_mesh::deck_now(&pts, &bus.mesh_transforms, shown)
-            })
-            .filter(|d| d.truncate().distance(at.truncate()) < DECK_REACH);
+        lift.deck = deck_of_bus(bus, lift.at);
         // (RotaSim: a variable the model takes up as the lift goes down, upside down: set
         // stowed once as the lift is made, driven the other way round)
         let upside = super::lift_mesh::upside_down(bus, &own);

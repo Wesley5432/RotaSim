@@ -264,7 +264,18 @@ impl OwnLift {
         let listed: Vec<usize> = (0..model.meshes.len())
             .filter(|&i| cfg.meshes.contains(&mesh_key(&model.meshes[i].file)))
             .collect();
-        if !cfg.vars.is_empty() {
+        if cfg.animate {
+            // (RotaSim moves them itself: those named, else the lift found, its own
+            // animations left at rest)
+            let found: Vec<usize> = self.lifted.iter().chain(&self.moved).copied().collect();
+            let meshes = if listed.is_empty() { found } else { listed };
+            if !meshes.is_empty() {
+                self.drives.clear();
+                self.scale.clear();
+                self.lifted.clear();
+                self.moved = meshes;
+            }
+        } else if !cfg.vars.is_empty() {
             self.drives = cfg.vars.iter().map(|v| (v.name.clone(), v.part)).collect();
             self.scale = cfg.vars.iter().map(|v| v.full).collect();
             self.moved.clear();
