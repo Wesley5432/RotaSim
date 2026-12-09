@@ -1143,7 +1143,8 @@ pub(crate) const ADAPT_TO_LIGHT_S: f32 = 0.9;
 pub(crate) const TONE_CONTRAST_DAY: f32 = 1.3;
 pub(crate) const TONE_CONTRAST_NIGHT: f32 = 0.94;
 /// How far night vision takes the colour out of a dark scene (post.wgsl `night_vision`).
-pub(crate) const NIGHT_VISION: f32 = 0.3;
+/// (RotaSim: 0.15 - at 0.3, with the night's grade, the street at night went grey)
+pub(crate) const NIGHT_VISION: f32 = 0.15;
 /// The sun's angular radius: the real 0.2665° (16 minutes of arc). Drawn 40 % larger, with
 /// the glare round it, the sun looked far too big (#2400).
 pub(crate) const SUN_RADIUS: f32 = 0.00465;

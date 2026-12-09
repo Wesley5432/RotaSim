@@ -10,6 +10,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## 0.1.1 (RotaSim, 2026-12-07)
 
+- **Nights keep their colour (Enhanced)**: the night's grade and night vision took most of the colour
+  out of a lamp-lit street (a grey picture); both much softer now.
+- **No lamp spots through walls**: a lamp's own z offset moves its spot at most a metre towards the
+  eye; a larger one put the spots of lamps behind a house on its wall.
 - **More mods' lifts found**: a lift whose meshes or variables are called `pcd`, `elev`, `acessibilidade`
   or `ascensor` is the bus's own lift, worked by `Alt+L` and ridden like the others.
 - **Wheelchair lift on foot**: `Alt+L` works the lift with the driver out of the cab (by the door, or as

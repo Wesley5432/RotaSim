@@ -68,12 +68,14 @@ fn by_altitude(alt: f32) -> ColorGrade {
     // (deg, grade): a clear day's neutral camera, a warm golden hour that keeps its colour,
     // a dusk whose pink and violet the eye takes most of out (the magenta that every lit wall
     // took at sunset), a blue hour a little cool, a night whose dark keeps the sky's blue
+    // (RotaSim: and nearly all its colour - at 0.82 with night vision on top a lamp-lit
+    // street went grey)
     let keys: [(f32, ColorGrade); 7] = [
         (
             -18.0,
             key(
                 [0.96, 1.0, 1.06],
-                0.82,
+                0.96,
                 [0.010, 0.015, 0.026],
                 [1.0, 1.0, 1.0],
             ),
@@ -82,7 +84,7 @@ fn by_altitude(alt: f32) -> ColorGrade {
             -9.0,
             key(
                 [0.96, 1.0, 1.05],
-                0.86,
+                0.97,
                 [0.008, 0.012, 0.022],
                 [1.0, 1.0, 1.0],
             ),
@@ -91,7 +93,7 @@ fn by_altitude(alt: f32) -> ColorGrade {
             -4.0,
             key(
                 [0.97, 1.03, 1.02],
-                0.92,
+                0.98,
                 [0.003, 0.005, 0.011],
                 [1.0, 1.0, 0.99],
             ),
