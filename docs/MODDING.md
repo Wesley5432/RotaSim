@@ -814,6 +814,7 @@ In a multiplayer session, other players see up to 7 doors, 15 wheels and 127 lam
 | [Map packages](MAP_PACKAGE.md) | A pre-built map picture, street names, lines and relief |
 | [Publisher packs](PUBLISHER_PACKS.md) | Signed and protected content packs |
 | [Plugins](PLUGINS.md), [Plugin API](PLUGIN_API.md) | Lua and compiled plugins |
+| [Accessibility file](ACCESSIBILITY.md) | A bus's wheelchair lift, wheelchair spaces and conductor's seat, said rather than guessed |
 | [Trolleybuses](TROLLEYBUS.md), [Trolleybus mods](TROLLEY_MODS.md) | Overhead wire and poles |
 | [Rail](RAIL.md) | Trams, metros and trains |
 | [Freetex sync](FREETEX_SYNC.md) | `[matl_freetex]` pictures in multiplayer |

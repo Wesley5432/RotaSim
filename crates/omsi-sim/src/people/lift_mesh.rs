@@ -384,6 +384,11 @@ fn upside_cache() -> &'static Mutex<HashMap<PathBuf, Arc<Vec<bool>>>> {
 /// round. Worked out once per model, by its own animations.
 pub fn upside_down(bus: &crate::VehicleInstance, own: &super::own_lift::OwnLift) -> Arc<Vec<bool>> {
     let path = &bus.ty.model.path;
+    // (the accessibility file says which are, of the variables it names)
+    if let Some(cfg) = super::access_cfg::AccessCfg::for_model(path).filter(|c| !c.vars.is_empty())
+    {
+        return Arc::new(cfg.vars.iter().map(|v| v.inverted).collect());
+    }
     if let Some(u) = upside_cache()
         .lock()
         .unwrap_or_else(|e| e.into_inner())

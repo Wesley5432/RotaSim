@@ -417,7 +417,10 @@ impl crate::App {
             return None;
         }
         let v = self.net.remotes.remotes.get(&owner)?.vehicle();
-        let desk = cash_desk(v)?;
+        // (where the bus's accessibility file seats the conductor, else by the cash desk)
+        let named = omsi_sim::people::access_cfg::AccessCfg::for_bus(v.ty.def.dir())
+            .and_then(|a| a.conductor);
+        let desk = named.or_else(|| cash_desk(v))?;
         let k = self
             .session
             .humans

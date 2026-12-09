@@ -251,7 +251,58 @@ impl OwnLift {
         own.ramp = has_any(&names, RAMP_WORDS) && !has_any(&names, PLATFORM_WORDS);
         own.chair = chair_meshes(model);
         own.spaces = chair_spaces(model);
+        // (RotaSim: the bus's accessibility file says what its lift is)
+        if let Some(cfg) = super::access_cfg::AccessCfg::for_model(&model.path) {
+            own.apply(&cfg, model);
+        }
         own
+    }
+
+    /// What accessibility file `cfg` says of the lift of `model`, in place of what was found.
+    pub fn apply(&mut self, cfg: &super::access_cfg::AccessCfg, model: &Model) {
+        use super::access_cfg::mesh_key;
+        let listed: Vec<usize> = (0..model.meshes.len())
+            .filter(|&i| cfg.meshes.contains(&mesh_key(&model.meshes[i].file)))
+            .collect();
+        if !cfg.vars.is_empty() {
+            self.drives = cfg.vars.iter().map(|v| (v.name.clone(), v.part)).collect();
+            self.scale = cfg.vars.iter().map(|v| v.full).collect();
+            self.moved.clear();
+            self.lifted = if listed.is_empty() {
+                (0..model.meshes.len())
+                    .filter(|&i| {
+                        model.meshes[i]
+                            .animations
+                            .iter()
+                            .any(|a| self.driven(&a.variable))
+                    })
+                    .collect()
+            } else {
+                listed
+            };
+        } else if !listed.is_empty() {
+            let animated = listed
+                .iter()
+                .any(|&i| !model.meshes[i].animations.is_empty());
+            self.drives.clear();
+            self.scale.clear();
+            self.moved.clear();
+            self.lifted.clear();
+            if animated {
+                for &i in &listed {
+                    for a in &model.meshes[i].animations {
+                        self.drive_anim(a);
+                    }
+                }
+                self.lifted = listed;
+            } else {
+                // (unanimated: RotaSim moves them, and what hangs on them)
+                self.moved = listed;
+            }
+        }
+        if let Some(r) = cfg.ramp {
+            self.ramp = r;
+        }
     }
 
     /// The variable of animation `a` driven with the lift, in its units (see `scale`).

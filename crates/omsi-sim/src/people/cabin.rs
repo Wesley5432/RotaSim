@@ -118,6 +118,8 @@ pub struct Cabin {
     pub money_point: Option<Vec3>,
     pub money_var: Option<(Vec3, [f32; 2], Option<String>)>,
     pub change_point: Option<Vec3>,
+    /// RotaSim: the bus's accessibility file (`access_cfg`), where it has one.
+    pub access: Option<Arc<super::access_cfg::AccessCfg>>,
 }
 
 /// The people on each seat by the scripts' numbers (`Seat::omsi_seat`, the `[drivpos]`
@@ -609,7 +611,11 @@ impl Cabin {
                     wheelchair: p.wheelchair,
                 }
             })
-            .collect();
+            .collect::<Vec<Seat>>();
+        // (RotaSim: the wheelchair spaces the bus's accessibility file names)
+        let access = super::access_cfg::AccessCfg::for_bus(lead.dir());
+        let mut seats = seats;
+        super::access_cfg::mark_bays(access.as_deref(), &mut seats);
         let routes = build_routes(graph.points.len(), &links);
         let point_of = |i: i32| usize::try_from(i).ok().filter(|i| *i < graph.points.len());
         let sale = data
@@ -642,6 +648,7 @@ impl Cabin {
             money_point,
             money_var,
             change_point,
+            access,
         })
     }
 

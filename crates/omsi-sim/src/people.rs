@@ -113,6 +113,9 @@ pub mod money;
 #[rustfmt::skip]
 pub mod world;
 // RotaSim: passengers in a wheelchair, and the lift of the player's bus.
+pub mod access_cfg;
+#[cfg(test)]
+mod access_cfg_tests;
 pub mod chair_bay;
 #[cfg(test)]
 mod chair_bay_tests;

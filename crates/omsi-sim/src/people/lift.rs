@@ -241,6 +241,12 @@ pub fn lift_door(cabin: &Cabin, centre_y: f32) -> Option<(&Door, usize)> {
         }
     }
     doors.sort_by(|a, b| b.inside.y.total_cmp(&a.inside.y));
+    // (RotaSim: the bus's accessibility file names it)
+    if let Some(k) = cabin.access.as_ref().and_then(|a| a.door)
+        && let Some(d) = doors.get(k)
+    {
+        return Some((*d, k));
+    }
     let gap = |d: &Door| (d.inside.y - centre_y).abs();
     let nearest = |kerb_only: bool| {
         doors

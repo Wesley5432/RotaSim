@@ -22,6 +22,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   handles goes out until its inner edge is past the bus side, then down to the road.
   The rider in a wheelchair rolls onto that platform (the middle of its floor) and rides
   up and down on it, no longer on the place of RotaSim's own platform beside it.
+- **Accessibility file (`rotasim_acessibilidade.cfg`)**: next to a bus's `.bus` or its
+  `model.cfg`, it says what RotaSim otherwise works out: the lift's door, whether it is a
+  ramp, its variables (what each does, its end value, the wrong way round) and platform
+  meshes, the wheelchair spaces and the conductor's seat. See docs/ACCESSIBILITY.md.
 - A bus whose own lift its model animates (the Caio Apache VIP IV's `Rampa2`, `Rampa2sobe`):
   the wheelchair rider waits in front of that platform and rides on it where its animation
   has it each moment, of the layout the bus shows, rather than on RotaSim's platform's place.

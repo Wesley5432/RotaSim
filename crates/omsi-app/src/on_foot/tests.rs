@@ -425,6 +425,7 @@ fn walker_pose_follows_moving_bus() {
         money_point: None,
         money_var: None,
         change_point: None,
+        access: None,
     });
 
     let mut people = PeopleSim::new(std::path::Path::new("/nonexistent"), 0);
