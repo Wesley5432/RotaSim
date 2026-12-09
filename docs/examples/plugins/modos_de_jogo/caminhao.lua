@@ -269,12 +269,21 @@ end
 local function convidar()
   local f = frete
   if not (f and R.ativo()) then return end
+  local resta = f.prazo - f.decorrido
+  if resta < 60 then
+    -- (quem recebe só aceita convites com pelo menos 1 minuto de prazo)
+    avisar("Prazo curto demais para comboio.", "schedule", "#757575")
+    return
+  end
   f.jid = f.jid or R.novo_id()
+  local e = comboio(f.jid)
+  e.convidados = e.convidados or {}
   local enviados = 0
   for _, j in ipairs(R.ranking()) do
     if j.modo == "caminhao" then
+      e.convidados[j.id] = true
       R.enviar(j.id, "cv", f.jid, f.carga_i, f.toneladas * 10, f.origem.x, f.origem.y, f.origem.z or 0,
-        f.destino.x, f.destino.y, f.destino.z or 0, f.valor, f.prazo - f.decorrido, f.carregar)
+        f.destino.x, f.destino.y, f.destino.z or 0, f.valor, resta, f.carregar)
       enviados = enviados + 1
     end
   end
@@ -317,6 +326,8 @@ R.on("cv", function(de, c)
     valor = valor_do_frete(carga, toneladas, km), prazo = n[11], carregar = 20 + toneladas * 4,
     integridade = 100, multas = 0, km_rodado = 0, decorrido = 0,
   }
+  -- (quem convidou já é parceiro: a entrega dele conta mesmo antes de este jogo aceitar)
+  comboio(f.jid).parceiros[de] = true
   table.insert(convites, 1, f)
   if #convites > 3 then table.remove(convites) end
   avisar(string.format("%s chama para comboio: %s até %s", R.nome(de), f.carga.nome, destino.nome), "group")
@@ -354,10 +365,13 @@ local function aceitar_convite(i)
   avisar(string.format("Comboio com %s: %.1f t de %s. Coleta em %s", R.nome(f.de), f.toneladas, f.carga.nome, f.origem.nome), "group")
 end
 
+--- Alguém entrou num comboio deste jogo: vale só de quem foi convidado, também depois que
+--- este jogo já entregou (o registro do comboio fica).
 R.on("cj", function(de, c)
   local jid = R.num(c, 1, R.ID[1], R.ID[2], true)
-  if frete and jid and frete.jid == jid and frete.convidou and R.dono(jid) == R.eu() then
-    comboio(jid).parceiros[de] = true
+  local e = jid and R.dono(jid) == R.eu() and entregas[jid]
+  if e and e.convidados and e.convidados[de] then
+    e.parceiros[de] = true
     avisar(R.nome(de) .. " entrou no seu comboio.", "group", "#2E7D32")
   end
 end)

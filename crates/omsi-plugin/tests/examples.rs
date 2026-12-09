@@ -518,6 +518,14 @@ fn the_game_modes_share_rides_and_convoys_in_multiplayer() {
     let (to, text) = offer.expect("this game offered no ride to Anna");
     assert_eq!(to, 2);
     let oid = text.split(';').nth(2).unwrap().to_string();
+    // player 3 was not offered the ride: asking for it gets nothing
+    p.post(
+        "modos_de_jogo",
+        "lan_message",
+        vec![Value::Int(3), Value::Str(format!("MJ1;pe;{oid}"))],
+    );
+    step(&mut p, &mut g, 1, &mut toasts);
+    assert!(sent(&g, "MJ1;tk;").is_empty(), "{:?}", g.lan_sent);
     from_anna(&p, &format!("MJ1;pe;{oid}"));
     step(&mut p, &mut g, 1, &mut toasts);
     no_errors(&g);
@@ -548,10 +556,15 @@ fn the_game_modes_share_rides_and_convoys_in_multiplayer() {
     let (to, cv) = sent(&g, "MJ1;cv;").pop().expect("no convoy invitation");
     assert_eq!(to, 2);
     let jid = cv.split(';').nth(2).unwrap().to_string();
-    from_anna(&p, &format!("MJ1;cj;{jid}"));
+    // player 3 was not invited: joining gets nothing
+    p.post(
+        "modos_de_jogo",
+        "lan_message",
+        vec![Value::Int(3), Value::Str(format!("MJ1;cj;{jid}"))],
+    );
     step(&mut p, &mut g, 1, &mut toasts);
     assert!(
-        toasts.iter().any(|t| t == "Anna entrou no seu comboio."),
+        !toasts.iter().any(|t| t.ends_with("entrou no seu comboio.")),
         "{toasts:?}"
     );
     // load and deliver (teleported to each place by its name in the notifications)
@@ -582,8 +595,15 @@ fn the_game_modes_share_rides_and_convoys_in_multiplayer() {
     let [x, y] = place(&unload_at);
     g.pos = [x, y, 0.0, 90.0];
     step(&mut p, &mut g, 200, &mut toasts);
+    // Anna only takes the invitation after this delivery, then delivers a minute later:
+    // the bonus here too
     assert!(sent(&g, "MJ1;en;").contains(&(2, format!("MJ1;en;{jid}"))));
-    // Anna delivers a minute later: the bonus here too
+    from_anna(&p, &format!("MJ1;cj;{jid}"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    assert!(
+        toasts.iter().any(|t| t == "Anna entrou no seu comboio."),
+        "{toasts:?}"
+    );
     step(&mut p, &mut g, 120, &mut toasts);
     from_anna(&p, &format!("MJ1;en;{jid}"));
     step(&mut p, &mut g, 1, &mut toasts);

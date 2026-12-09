@@ -245,13 +245,15 @@ oferecer_na_rede = function(c)
     if agora - m.criada > 180 then minhas[oid] = nil end
   end
   c.oid = R.novo_id()
-  minhas[c.oid] = { criada = agora }
+  local m = { criada = agora, para = {} }
+  minhas[c.oid] = m
   local livres = {}
   for _, j in ipairs(R.ranking()) do
     if j.modo == "uber" and j.estado == "esperando" then livres[j.id] = true end
   end
   for _, p in ipairs(R.outros()) do
     if livres[p.id] and p.x and C.dist(c.origem, p.x, p.y) <= ALCANCE_REDE then
+      m.para[p.id] = true
       R.enviar(p.id, "of", c.oid, c.origem.x, c.origem.y, c.origem.z or 0, c.destino.x, c.destino.y,
         c.destino.z or 0, c.km * 100, c.estimativa * 100, c.perfil_i, c.nome_i, c.dinamica * 10, c.nota * 10)
     end
@@ -309,6 +311,7 @@ R.on("pe", function(de, f)
     R.enviar(de, "tk", oid, 0)
     return
   end
+  if not m.para[de] then return end -- (só quem recebeu a oferta pode pedi-la)
   if not m.vencedor then
     m.vencedor = de
     R.enviar(0, "tk", oid, de)
