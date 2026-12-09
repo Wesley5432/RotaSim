@@ -21,6 +21,9 @@ pub enum Command {
     CrewLift,
     /// RotaSim: what the bus whose lift we asked for did with it (`crew-lift-said <text>`).
     CrewLiftSaid(String),
+    /// RotaSim: where the wheelchair lift RotaSim moves on the sender's bus is now
+    /// (`lift-shift ...`, see `lift_sync`); None: at rest.
+    LiftShift(Option<crate::lift_sync::LiftShift>),
     /// A game asks the host what the session allows of voice chat.
     VoiceAsked,
     /// A player asks the host for the optional RP speed limit.
@@ -127,6 +130,9 @@ impl Command {
         }
         if text == "crew-lift" {
             return Some(Command::CrewLift);
+        }
+        if let Some(l) = text.strip_prefix("lift-shift ") {
+            return crate::lift_sync::parse(l).map(Command::LiftShift);
         }
         if let Some(said) = text.strip_prefix("crew-lift-said ") {
             return Some(Command::CrewLiftSaid(said.trim().to_string()));

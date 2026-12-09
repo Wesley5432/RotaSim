@@ -19,6 +19,7 @@ pub mod gateway;
 pub mod handover;
 pub mod host;
 mod join;
+pub mod lift_sync;
 pub mod map_pack;
 pub mod mirror;
 pub mod mods;

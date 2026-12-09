@@ -13,6 +13,7 @@ impl App {
             self.net.dedicated_teleport = None;
         }
         self.enforce_host_session_bus();
+        self.tell_lift_shift(dt);
         let walker = self.walker_pose();
         let radio_keyed = self.voice_radio_keyed();
         self.tell_took_parked(dt);
@@ -462,6 +463,15 @@ impl App {
                     }
                 }
             }
+            // RotaSim: the lift RotaSim moves on another player's bus, as their game has it
+            Command::LiftShift(shift) => {
+                if let Some(r) = self.net.remotes.remotes.get_mut(&from) {
+                    let v = r.vehicle_mut();
+                    v.lift_shift = shift
+                        .filter(|s| s.meshes == v.ty.meshes.len())
+                        .map(|s| (s.moved, glam::Vec3::from(s.by)));
+                }
+            }
             // what the bus we serve did with its lift
             Command::CrewLiftSaid(text) => {
                 if self
@@ -787,3 +797,39 @@ impl omsi_lan::host::LanHost for AppLanHost<'_> {
 #[cfg(test)]
 #[path = "lan_tick_tests.rs"]
 mod tests;
+
+impl crate::App {
+    /// RotaSim: tell every other player where the lift RotaSim moves on our bus is, when it
+    /// has moved (at most ten times a second) and every two seconds while it is out (a player
+    /// who joins sees it too).
+    fn tell_lift_shift(&mut self, dt: f32) {
+        use omsi_lan::lift_sync::{encode, moved_since, LiftShift};
+        let Some(lan) = self.net.lan.as_mut() else {
+            self.net.lift_said = (None, 0.0);
+            return;
+        };
+        let now = self.player.as_ref().and_then(|p| {
+            let v = &p.vehicle;
+            v.lift_shift.as_ref().map(|(m, by)| LiftShift {
+                meshes: v.ty.meshes.len(),
+                moved: m.clone(),
+                by: by.to_array(),
+            })
+        });
+        let (said, since) = &mut self.net.lift_said;
+        *since += dt;
+        let moved = moved_since(now.as_ref(), said.as_ref());
+        if !(moved && *since >= 0.1 || now.is_some() && *since >= 2.0) {
+            return;
+        }
+        let Some(text) = encode(now.as_ref()) else {
+            return;
+        };
+        let peers: Vec<u32> = lan.peers().map(|p| p.pose.id).collect();
+        for id in peers {
+            lan.command(id, &text);
+        }
+        *said = now;
+        *since = 0.0;
+    }
+}

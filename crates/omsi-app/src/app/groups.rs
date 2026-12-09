@@ -83,6 +83,9 @@ pub(crate) struct NetState {
     /// Whose bus another player is the conductor of, as each bus's driver announces it
     /// (#2859): the bus owner's number -> the conductor's.
     pub(crate) conductors: std::collections::HashMap<u32, u32>,
+    /// RotaSim: what we last told the session of the lift RotaSim moves on our bus, and the
+    /// seconds since (`lift_sync`).
+    pub(crate) lift_said: (Option<omsi_lan::lift_sync::LiftShift>, f32),
 
     pub(crate) mods_server: Option<omsi_lan::mods::Server>,
     pub(crate) remotes: lan::LanGame,
