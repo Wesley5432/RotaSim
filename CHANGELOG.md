@@ -10,6 +10,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## 0.1.1 (RotaSim, 2026-12-07)
 
+- **Timetable buses no longer go missing (RMBH and other maps)**: a tour whose AI group has no vehicle
+  that loads (a mod the map asks for and the player has not got, a group the ailists lack) stayed
+  off the road without a word; it runs with another of the map's buses, and the log names the group.
 - **Steered rear axle on two-axle buses**: *Vehicle options → Tag axle* is there for any bus of two or
   more axles (it was unavailable below three); a two-axle bus's rear axle, on its turning line,
   turned by nothing at any strength - it countersteers now, a third of the front's geometry.
