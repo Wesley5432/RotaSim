@@ -289,3 +289,144 @@ fn the_passenger_log_runs() {
     no_errors(&g);
     assert!(g.log.borrow().is_empty(), "it only reads");
 }
+
+/// The game modes' example (`modos_de_jogo/`): a ride as an app driver, then a freight
+/// job as a trucker, each from the offer to the payment, against the stand-in game.
+#[test]
+fn the_game_modes_run_a_ride_and_a_freight_job() {
+    use std::collections::{BTreeSet, HashMap};
+    // places the plugin knows already (kept per map), so offers have somewhere to go
+    let d = dir("ex-modos");
+    let data = d.join("modos_de_jogo/data");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(
+        data.join("storage.json"),
+        r#"{"modo": "uber", "lugares:Spandau": [
+            {"nome": "Praça", "x": 400, "y": 50, "z": 0, "heading": 0},
+            {"nome": "Shopping", "x": 1400, "y": 50, "z": 0, "heading": 0},
+            {"nome": "Porto", "x": 2400, "y": 50, "z": 0, "heading": 0}
+        ]}"#,
+    )
+    .unwrap();
+    let from = examples().join("modos_de_jogo");
+    for f in std::fs::read_dir(&from).unwrap().flatten() {
+        if f.path().is_file() {
+            std::fs::copy(f.path(), d.join("modos_de_jogo").join(f.file_name())).unwrap();
+        }
+    }
+    let mut p = Plugins::load(&[d.clone()], &HostConfig::default());
+    assert_eq!(p.lua.len(), 1, "modos_de_jogo did not load");
+    let places: HashMap<&str, [f64; 2]> = [
+        ("Zoo", [0.0, 0.0]),
+        ("Depot", [5.0, 5.0]),
+        ("Praça", [400.0, 50.0]),
+        ("Shopping", [1400.0, 50.0]),
+        ("Porto", [2400.0, 50.0]),
+    ]
+    .into_iter()
+    .collect();
+    let mut g = Game::new();
+    g.vars.insert("Velocity".into(), 0.0);
+    let mut seen = BTreeSet::new();
+    let mut toasts: Vec<String> = Vec::new();
+    let mut step = |p: &mut Plugins, g: &mut Game, n: usize, toasts: &mut Vec<String>| {
+        for _ in 0..n {
+            p.frame(g);
+            for t in p.ui.borrow().toasts() {
+                if seen.insert(t.serial) {
+                    toasts.push(t.text.clone());
+                }
+            }
+        }
+    };
+    let owner = |p: &Plugins| p.ui.borrow().panels()[0].owner;
+    let at = |g: &mut Game, name: &str| {
+        let [x, y] = places[name];
+        g.pos = [x, y, 0.0, 90.0];
+    };
+    // the mode chosen last time comes back by itself
+    step(&mut p, &mut g, 2, &mut toasts);
+    no_errors(&g);
+    assert_eq!(panel_ids(&p), ["uber"]);
+    let o = owner(&p);
+
+    // --- App driver: online, an offer, accepted, picked up, dropped off
+    p.ui.borrow_mut().click(o, "uber", Some("online"));
+    step(&mut p, &mut g, 25, &mut toasts);
+    no_errors(&g);
+    assert!(
+        toasts.iter().any(|t| t.starts_with("Nova corrida")),
+        "{toasts:?}"
+    );
+    p.ui.borrow_mut().click(o, "uber", Some("aceitar"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    let pickup = toasts
+        .iter()
+        .find_map(|t| {
+            t.split_once(" em ")
+                .filter(|_| t.starts_with("Busque"))
+                .map(|(_, b)| b.to_string())
+        })
+        .expect("no pickup");
+    at(&mut g, &pickup);
+    g.doors = vec![1.0, 0.0];
+    step(&mut p, &mut g, 30, &mut toasts);
+    no_errors(&g);
+    let dest = toasts
+        .iter()
+        .find_map(|t| t.split_once("Destino: ").map(|(_, b)| b.to_string()))
+        .unwrap_or_else(|| panic!("nobody boarded: {toasts:?}"));
+    at(&mut g, &dest);
+    step(&mut p, &mut g, 10, &mut toasts);
+    no_errors(&g);
+    assert!(
+        toasts.iter().any(|t| t.contains("avaliou ★★★★★")),
+        "{toasts:?}"
+    );
+
+    // --- Trucker: the mode menu (Ctrl+Shift+M), a freight job, loaded, delivered
+    g.doors = vec![0.0, 0.0];
+    g.held = vec!["ControlLeft".into(), "ShiftLeft".into()];
+    g.keys = vec![("KeyM".into(), true)];
+    step(&mut p, &mut g, 1, &mut toasts);
+    g.keys.clear();
+    g.held.clear();
+    assert!(
+        panel_ids(&p).contains(&"seletor".to_string()),
+        "{:?}",
+        panel_ids(&p)
+    );
+    p.ui.borrow_mut().click(o, "seletor", Some("modo_caminhao"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    no_errors(&g);
+    assert_eq!(panel_ids(&p), ["caminhao"]);
+    p.ui.borrow_mut().click(o, "caminhao", Some("frete1"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    let load_at = toasts
+        .iter()
+        .find_map(|t| t.split_once("Coleta em ").map(|(_, b)| b.to_string()))
+        .unwrap_or_else(|| panic!("no freight job: {toasts:?}"));
+    at(&mut g, &load_at);
+    step(&mut p, &mut g, 200, &mut toasts);
+    no_errors(&g);
+    let unload_at = toasts
+        .iter()
+        .find_map(|t| {
+            t.strip_prefix("Carregado. Entrega em ")
+                .and_then(|r| r.split_once(", prazo"))
+                .map(|(a, _)| a.to_string())
+        })
+        .unwrap_or_else(|| panic!("never loaded: {toasts:?}"));
+    at(&mut g, &unload_at);
+    step(&mut p, &mut g, 200, &mut toasts);
+    no_errors(&g);
+    assert!(
+        toasts.iter().any(|t| t.contains("entregue em")),
+        "{toasts:?}"
+    );
+    p.finalize();
+    let saved = std::fs::read_to_string(data.join("storage.json")).unwrap();
+    assert!(saved.contains("\"corridas\": 1"), "{saved}");
+    assert!(saved.contains("\"fretes\": 1"), "{saved}");
+    assert!(saved.contains("\"modo\": \"caminhao\""), "{saved}");
+}

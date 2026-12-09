@@ -8,6 +8,19 @@ Releases are started by hand from `main` as the beta `MAJOR.MINOR.PATCH`, and te
 promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the downloads are on the
 [Releases](https://github.com/Wesley5432/RotaSim/releases) page.
 
+## Unreleased (RotaSim)
+
+- **New ways to play: app driver and trucker** - an example plugin,
+  [`docs/examples/plugins/modos_de_jogo`](docs/examples/plugins/modos_de_jogo/README.md), adds
+  *Modos de jogo* to the pause menu (or Ctrl+Shift+M). As an **app driver** you go online, accept
+  ride offers, pick passengers up at a green beacon and drop them at a blue one, and they rate the
+  ride by how smoothly you drove (surge pricing at rush hour, at night and in the rain; tips for
+  five stars). As a **trucker** you take a job from the freight board, load and unload with the
+  parking brake on, and the load makes the vehicle slower to speed up and to stop; fragile loads
+  suffer from jolts, dangerous ones get stricter speed cameras, late deliveries pay less and the
+  tachograph asks for 30 minutes' rest after 5 h 30 at the wheel. Both modes share one wallet kept
+  between sessions. Plain Lua: copy the folder into `plugins`.
+
 ## 0.1.1 (RotaSim, 2026-12-07)
 
 - **A loading bar instead of a black window at the start**: while the graphics card's shaders are
