@@ -2,7 +2,7 @@
 
 RotaSim carries wheelchair passengers and, in multiplayer, a conductor (cobrador). For each bus it works out by itself:
 
-- the bus's own wheelchair lift or ramp: its meshes and the variables that move it (`elevador`, `rampa`, `Rampe`, `lift` in their names), whether a variable runs the wrong way round, and a lift modelled as one mesh (`TS_Elevador.o3d`); a lift the mod does not animate, or animates by variables none of its scripts has, is animated by RotaSim itself;
+- the bus's own wheelchair lift or ramp: its meshes and the variables that move it (`elevador`, `elev`, `pcd`, `acessibilidade`, `plataforma`, `rampa`, `Rampe`, `Hublift`, `ascensor`, `lift` in their names), whether a variable runs the wrong way round, and a lift modelled as one mesh (`TS_Elevador.o3d`); a lift the mod does not animate, or animates by variables none of its scripts has, is animated by RotaSim itself;
 - the wheelchair spaces (*box do cadeirante*): the places under a `passengercabin.cfg` heading such as `Passageiros em Pe Cadeirante`, or else an open floor space across from the lift door;
 - the conductor's seat: the free seat nearest the cash desk.
 

@@ -348,3 +348,23 @@ fn every_mesh_the_lift_moves_is_its_platform() {
     );
     assert!(!own.ramp, "Rampa2sobe goes up and down");
 }
+
+#[test]
+fn a_lift_called_pcd_or_elev_is_a_lift() {
+    for (file, var) in [
+        ("interior\\plat_pcd.o3d", "porta_pcd_pos"),
+        ("interior\\elev_1.o3d", "sw_07"),
+        ("interior\\acessibilidade_base.o3d", "sw_08"),
+        ("interior\\ascensor.o3d", "sw_09"),
+    ] {
+        let own = OwnLift::of(&model(&format!(
+            "[mesh]\n{file}\n[newanim]\nanim_trans\n{var}\n0.5\n"
+        )));
+        assert!(own.has_lift(), "{file}");
+        assert!(!own.ramp, "{file}: a platform");
+        assert_eq!(own.drives[0].0, var);
+    }
+    // (its button is no part of it)
+    let own = OwnLift::of(&model("[mesh]\ninterior\\botao_pcd.o3d\n[newanim]\nanim_rot\nsw_10\n20\n"));
+    assert!(!own.has_lift());
+}

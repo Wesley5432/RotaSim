@@ -19,9 +19,13 @@ use omsi_model::{MeshDef, Model};
 
 use super::lift::Lift;
 
-/// Words of a lift's mesh files.
+/// Words of a lift's mesh files (`elev` the short of `elevador`, `pcd` and `acessib` what
+/// Brazilian mods call the wheelchair's lift, `ascensor` the Spanish).
 const LIFT_WORDS: &[&str] = &[
-    "elevador",
+    "elev",
+    "pcd",
+    "acessib",
+    "ascensor",
     "rampa",
     "rampe",
     "ramp",
@@ -35,7 +39,10 @@ const RAMP_WORDS: &[&str] = &["rampa", "rampe", "ramp"];
 /// The words of a platform that goes up and down (a lift proper).
 /// (`sobe`, `desce`: the Caio's `Rampa2sobe` goes up and down: a platform called a ramp)
 const PLATFORM_WORDS: &[&str] = &[
-    "elevador",
+    "elev",
+    "pcd",
+    "acessib",
+    "ascensor",
     "lift",
     "plataforma",
     "platform",

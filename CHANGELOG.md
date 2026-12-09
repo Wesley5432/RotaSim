@@ -10,6 +10,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## 0.1.1 (RotaSim, 2026-12-07)
 
+- **More mods' lifts found**: a lift whose meshes or variables are called `pcd`, `elev`, `acessibilidade`
+  or `ascensor` is the bus's own lift, worked by `Alt+L` and ridden like the others.
 - **Wheelchair lift on foot**: `Alt+L` works the lift with the driver out of the cab (by the door, or as
   another player's conductor); the walker's keys swallowed it, and nothing happened.
 - **A lift layout not shown no longer counts**: a bus with two lift layouts (the Caio Apache VIP IV's
