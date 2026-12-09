@@ -23,6 +23,26 @@ compilado.
 Os dois modos dividem a mesma **carteira**, guardada entre as sessões, e cada um tem a sua
 carreira (corridas, nota média, fretes, toneladas, multas).
 
+## Multiplayer
+
+Numa sessão LAN ou num servidor, o plugin conversa com ele mesmo nos jogos dos outros
+jogadores (quem não tem o plugin não vê nada e não é atrapalhado). Todos precisam ter o
+plugin instalado para jogar junto.
+
+- **Quem joga o quê**: o menu de modos mostra a tabela *Na sessão*, com o modo de cada jogador,
+  as corridas e os fretes, e os ganhos, do maior para o menor.
+- **Corridas disputadas**: quando aparece uma corrida para você, ela também vai para os outros
+  motoristas de app que estão esperando a até 3 km do embarque. Quem aceitar primeiro leva:
+  o jogo de quem recebeu o pedido decide, e os outros recebem o aviso "A corrida ficou com
+  Fulano". Uma corrida vinda da rede diz *pedido da rede* no painel.
+- **Comboio de caminhões**: com um frete aceito, **Convidar para comboio** manda o mesmo frete
+  aos outros caminhoneiros da sessão, que o veem no quadro como *Comboio de Fulano*. Se vocês
+  entregarem com até 3 minutos de diferença, cada um ganha **15 % a mais**.
+- **Anúncios no chat** (desligado por padrão): cada corrida concluída e cada entrega vira uma
+  linha no chat da sessão.
+
+A carteira e a carreira continuam sendo de cada jogador, no próprio computador.
+
 ### Atalhos
 
 | Tecla | O que faz |
@@ -53,6 +73,7 @@ Em **Plugins → Modos de jogo → Configurações** (ou no botão do menu de mo
 | Fretes: a carga pesa no veículo | ligado |
 | Fretes: valor base / por km | R$ 120 / R$ 9 |
 | Multa média / grave | R$ 130,16 / R$ 195,23 |
+| Multiplayer: anunciar corridas e entregas no chat | desligado |
 
 ## Arquivos
 
@@ -62,6 +83,7 @@ Em **Plugins → Modos de jogo → Configurações** (ou no botão do menu de mo
 | `uber.lua` | o modo Motorista de App |
 | `caminhao.lua` | o modo Caminhoneiro |
 | `comum.lua` | os pontos do mapa, as colunas de luz, a direção, a carteira |
+| `rede.lua` | o multiplayer: as mensagens entre os jogos, o status e o ranking |
 
 Os dados ficam em `modos_de_jogo/data/storage.json`. Para começar a carreira do zero, apague
 esse arquivo com o jogo fechado.

@@ -10,8 +10,13 @@
 -- carga, e dividem a mesma carteira. Atalhos: Ctrl+Shift+A aceita (corrida ou o primeiro
 -- frete), Ctrl+Shift+X recusa ou cancela. F10 dá o mouse aos painéis; os botões também
 -- respondem a um clique sem ele.
+--
+-- Multiplayer (LAN ou servidor): os jogadores com o plugin veem o modo e os ganhos uns dos
+-- outros no menu de modos; as corridas de app são disputadas entre os motoristas perto do
+-- embarque, e os caminhoneiros podem rodar em comboio (rede.lua).
 
 local C = require("comum")
+local R = require("rede")
 local ui = omsi.ui
 
 local cfg = omsi.plugin.settings({
@@ -27,6 +32,7 @@ local cfg = omsi.plugin.settings({
   { key = "frete_por_km", type = "number", label = "Fretes: por km (R$)", default = 9, min = 0, max = 50, step = 0.5 },
   { key = "multa_media", type = "number", label = "Multa média (R$)", default = 130.16, min = 0, max = 1000, step = 0.01 },
   { key = "multa_grave", type = "number", label = "Multa grave (R$)", default = 195.23, min = 0, max = 1000, step = 0.01 },
+  { key = "anunciar_chat", type = "bool", label = "Multiplayer: anunciar corridas e entregas no chat", default = false },
 }, "Modos de jogo")
 
 local MODOS = {
@@ -50,9 +56,17 @@ local seletor_aberto = false
 
 local function aplicar_cfg()
   C.marcadores_ligados = cfg.marcadores
+  R.anunciar = cfg.anunciar_chat
   for _, m in pairs(modulos) do m.configurar(cfg) end
 end
 aplicar_cfg()
+
+R.definir_status(function()
+  local u, c = modulos.uber.carreira(), modulos.caminhao.carreira()
+  local estado = ativo and ativo.estado() or (omsi.has_vehicle() and "dirigindo" or "a_pe")
+  return modo, estado, u.corridas > 0 and u.estrelas / u.corridas or 5,
+    u.ganhos + c.ganhos, u.corridas, c.fretes
+end)
 
 local function iniciar()
   if ativo then return end
@@ -97,6 +111,22 @@ local function seletor()
     caixa[#caixa + 1] = { type = "button", id = "modo_" .. m.id, text = escolhido and "Continuar" or ("Jogar como " .. m.nome), icon = escolhido and "play_arrow" or "chevron_right" }
     filhos[#filhos + 1] = { type = "box", color = m.cor, children = caixa }
   end
+  if R.ativo() then
+    local nomes = { onibus = "Ônibus", uber = "App", caminhao = "Caminhão" }
+    local linhas = {}
+    local _, meu_nome = R.eu()
+    local u, c = modulos.uber.carreira(), modulos.caminhao.carreira()
+    local todos = { { nome = (meu_nome or "Você") .. " (você)", modo = modo, ganhos = u.ganhos + c.ganhos, corridas = u.corridas, fretes = c.fretes } }
+    for _, j in ipairs(R.ranking()) do todos[#todos + 1] = j end
+    table.sort(todos, function(a, b) return a.ganhos > b.ganhos end)
+    for i, j in ipairs(todos) do
+      if i > 8 then break end
+      linhas[#linhas + 1] = { string.format("%d. %s", i, j.nome), nomes[j.modo] or "-",
+        string.format("%d / %d", j.corridas or 0, j.fretes or 0), C.reais(j.ganhos) }
+    end
+    filhos[#filhos + 1] = { type = "text", text = "Na sessão", weight = "bold" }
+    filhos[#filhos + 1] = { type = "table", columns = { "Jogador", "Modo", "Corridas / fretes", "Ganhos" }, widths = { 3, 2, 2, 2 }, rows = linhas }
+  end
   filhos[#filhos + 1] = { type = "row", children = {
     { type = "button", id = "config", text = "Configurações", icon = "settings", grow = true },
     { type = "button", id = "fechar", text = "Fechar", icon = "close", grow = true },
@@ -129,6 +159,7 @@ local function escolher(id)
   end
   fechar_seletor()
   iniciar()
+  R.status()
 end
 
 -- ---------------------------------------------------------------------------------------
@@ -171,6 +202,19 @@ omsi.on("vehicle", function(nome)
   end
 end)
 
+omsi.on("lan_message", function(de, texto)
+  R.receber(de, texto)
+  if seletor_aberto then ui.set("seletor", seletor()) end
+end)
+
+omsi.on("lan_join", function()
+  R.status(true)
+end)
+
+omsi.on("lan_leave", function(id)
+  R.saiu(id)
+end)
+
 omsi.on("crash", function(kj)
   if ativo then ativo.batida(kj or 0) end
 end)
@@ -188,6 +232,11 @@ end)
 
 omsi.every(5, function()
   if ativo then C.coletar_lugares() end
+  R.status()
+end)
+
+omsi.every(20, function()
+  R.status(true) -- (quem entrou há pouco também fica sabendo)
 end)
 
 omsi.on("stop", function()
@@ -201,3 +250,6 @@ if modo ~= "onibus" then
     ui.toast("Modo " .. ativo.nome .. ". Ctrl+Shift+M troca de modo.", { title = "Modos de jogo", icon = "sports_esports", color = ativo.cor })
   end
 end
+
+-- (os outros jogadores com o plugin ficam sabendo o que este joga, já no primeiro quadro)
+omsi.after(0.1, function() R.status(true) end)

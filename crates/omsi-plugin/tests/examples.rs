@@ -290,13 +290,10 @@ fn the_passenger_log_runs() {
     assert!(g.log.borrow().is_empty(), "it only reads");
 }
 
-/// The game modes' example (`modos_de_jogo/`): a ride as an app driver, then a freight
-/// job as a trucker, each from the offer to the payment, against the stand-in game.
-#[test]
-fn the_game_modes_run_a_ride_and_a_freight_job() {
-    use std::collections::{BTreeSet, HashMap};
-    // places the plugin knows already (kept per map), so offers have somewhere to go
-    let d = dir("ex-modos");
+/// The game modes' example in a fresh plugins folder, with places it knows already (kept per
+/// map) so that offers have somewhere to go; its data folder.
+fn load_modes(tag: &str) -> (Plugins, std::path::PathBuf) {
+    let d = dir(tag);
     let data = d.join("modos_de_jogo/data");
     std::fs::create_dir_all(&data).unwrap();
     std::fs::write(
@@ -308,14 +305,25 @@ fn the_game_modes_run_a_ride_and_a_freight_job() {
         ]}"#,
     )
     .unwrap();
-    let from = examples().join("modos_de_jogo");
-    for f in std::fs::read_dir(&from).unwrap().flatten() {
+    for f in std::fs::read_dir(examples().join("modos_de_jogo"))
+        .unwrap()
+        .flatten()
+    {
         if f.path().is_file() {
             std::fs::copy(f.path(), d.join("modos_de_jogo").join(f.file_name())).unwrap();
         }
     }
-    let mut p = Plugins::load(&[d.clone()], &HostConfig::default());
+    let p = Plugins::load(&[d], &HostConfig::default());
     assert_eq!(p.lua.len(), 1, "modos_de_jogo did not load");
+    (p, data)
+}
+
+/// The game modes' example (`modos_de_jogo/`): a ride as an app driver, then a freight
+/// job as a trucker, each from the offer to the payment, against the stand-in game.
+#[test]
+fn the_game_modes_run_a_ride_and_a_freight_job() {
+    use std::collections::{BTreeSet, HashMap};
+    let (mut p, data) = load_modes("ex-modos");
     let places: HashMap<&str, [f64; 2]> = [
         ("Zoo", [0.0, 0.0]),
         ("Depot", [5.0, 5.0]),
@@ -429,4 +437,175 @@ fn the_game_modes_run_a_ride_and_a_freight_job() {
     assert!(saved.contains("\"corridas\": 1"), "{saved}");
     assert!(saved.contains("\"fretes\": 1"), "{saved}");
     assert!(saved.contains("\"modo\": \"caminhao\""), "{saved}");
+}
+
+/// The game modes in a multiplayer session: Anna (player 2) is an app driver too. A ride
+/// she offers goes to this game and is confirmed by her; a ride this game offers goes to her
+/// and is hers when she asks first. Then both drive trucks: an invitation to a convoy, and
+/// the bonus when both deliver.
+#[test]
+fn the_game_modes_share_rides_and_convoys_in_multiplayer() {
+    use omsi_plugin::api::Value;
+    let (mut p, _data) = load_modes("ex-modos-lan");
+    let mut g = Game::new();
+    g.vars.insert("Velocity".into(), 0.0);
+    let mut seen = std::collections::BTreeSet::new();
+    let mut toasts: Vec<String> = Vec::new();
+    let mut step = |p: &mut Plugins, g: &mut Game, n: usize, toasts: &mut Vec<String>| {
+        for _ in 0..n {
+            p.frame(g);
+            for t in p.ui.borrow().toasts() {
+                if seen.insert(t.serial) {
+                    toasts.push(t.text.clone());
+                }
+            }
+        }
+    };
+    let from_anna = |p: &Plugins, text: &str| {
+        p.post(
+            "modos_de_jogo",
+            "lan_message",
+            vec![Value::Int(2), Value::Str(text.into())],
+        );
+    };
+    let sent = |g: &Game, start: &str| -> Vec<(u32, String)> {
+        g.lan_sent
+            .iter()
+            .filter(|(_, _, t)| t.starts_with(start))
+            .map(|(_, to, t)| (*to, t.clone()))
+            .collect()
+    };
+    step(&mut p, &mut g, 2, &mut toasts);
+    let o = p.ui.borrow().panels()[0].owner;
+    // this game says what it plays
+    assert!(!sent(&g, "MJ1;st;uber;").is_empty(), "{:?}", g.lan_sent);
+
+    // --- a ride Anna offers: asked for, confirmed by her
+    from_anna(&p, "MJ1;st;uber;esperando;480;0;0;0");
+    p.ui.borrow_mut().click(o, "uber", Some("online"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    from_anna(&p, "MJ1;of;200007;400;50;0;1400;50;0;135;1200;1;3;10;47");
+    step(&mut p, &mut g, 1, &mut toasts);
+    no_errors(&g);
+    assert!(
+        toasts
+            .iter()
+            .any(|t| t.contains("outros motoristas também receberam")),
+        "{toasts:?}"
+    );
+    p.ui.borrow_mut().click(o, "uber", Some("aceitar"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    assert_eq!(sent(&g, "MJ1;pe;"), [(2, "MJ1;pe;200007".to_string())]);
+    from_anna(&p, "MJ1;tk;200007;1");
+    step(&mut p, &mut g, 1, &mut toasts);
+    assert!(
+        toasts.iter().any(|t| t == "Busque Camila em Praça"),
+        "{toasts:?}"
+    );
+    p.ui.borrow_mut().click(o, "uber", Some("cancelar"));
+    step(&mut p, &mut g, 1, &mut toasts);
+
+    // --- a ride this game offers: Anna asks first and gets it
+    let mut offer = None;
+    for _ in 0..400 {
+        from_anna(&p, "MJ1;st;uber;esperando;480;0;0;0");
+        step(&mut p, &mut g, 1, &mut toasts);
+        offer = sent(&g, "MJ1;of;").pop();
+        if offer.is_some() {
+            break;
+        }
+    }
+    let (to, text) = offer.expect("this game offered no ride to Anna");
+    assert_eq!(to, 2);
+    let oid = text.split(';').nth(2).unwrap().to_string();
+    from_anna(&p, &format!("MJ1;pe;{oid}"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    no_errors(&g);
+    assert!(
+        sent(&g, "MJ1;tk;").contains(&(2, format!("MJ1;tk;{oid};2"))),
+        "{:?}",
+        g.lan_sent
+    );
+    assert!(
+        toasts.iter().any(|t| t == "A corrida ficou com Anna."),
+        "{toasts:?}"
+    );
+
+    // --- trucks: the ranking in the mode menu, a convoy and its bonus
+    from_anna(&p, "MJ1;st;caminhao;livre;480;35000;4;2");
+    g.held = vec!["ControlLeft".into(), "ShiftLeft".into()];
+    g.keys = vec![("KeyM".into(), true)];
+    step(&mut p, &mut g, 1, &mut toasts);
+    g.keys.clear();
+    g.held.clear();
+    p.ui.borrow_mut().click(o, "seletor", Some("modo_caminhao"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    p.ui.borrow_mut().click(o, "caminhao", Some("frete1"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    p.ui.borrow_mut().click(o, "caminhao", Some("convidar"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    no_errors(&g);
+    let (to, cv) = sent(&g, "MJ1;cv;").pop().expect("no convoy invitation");
+    assert_eq!(to, 2);
+    let jid = cv.split(';').nth(2).unwrap().to_string();
+    from_anna(&p, &format!("MJ1;cj;{jid}"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    assert!(
+        toasts.iter().any(|t| t == "Anna entrou no seu comboio."),
+        "{toasts:?}"
+    );
+    // load and deliver (teleported to each place by its name in the notifications)
+    let place = |name: &str| -> [f64; 2] {
+        match name {
+            "Zoo" => [0.0, 0.0],
+            "Depot" => [5.0, 5.0],
+            "Praça" => [400.0, 50.0],
+            "Shopping" => [1400.0, 50.0],
+            _ => [2400.0, 50.0],
+        }
+    };
+    let load_at = toasts
+        .iter()
+        .find_map(|t| t.split_once("Coleta em ").map(|(_, b)| b.to_string()))
+        .unwrap();
+    let [x, y] = place(&load_at);
+    g.pos = [x, y, 0.0, 90.0];
+    step(&mut p, &mut g, 200, &mut toasts);
+    let unload_at = toasts
+        .iter()
+        .find_map(|t| {
+            t.strip_prefix("Carregado. Entrega em ")
+                .and_then(|r| r.split_once(", prazo"))
+                .map(|(a, _)| a.to_string())
+        })
+        .unwrap_or_else(|| panic!("never loaded: {toasts:?}"));
+    let [x, y] = place(&unload_at);
+    g.pos = [x, y, 0.0, 90.0];
+    step(&mut p, &mut g, 200, &mut toasts);
+    assert!(sent(&g, "MJ1;en;").contains(&(2, format!("MJ1;en;{jid}"))));
+    // Anna delivers a minute later: the bonus here too
+    step(&mut p, &mut g, 120, &mut toasts);
+    from_anna(&p, &format!("MJ1;en;{jid}"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    no_errors(&g);
+    assert!(
+        toasts
+            .iter()
+            .any(|t| t.starts_with("Comboio completo! Bônus de R$")),
+        "{toasts:?}"
+    );
+    // an invitation of hers, taken from the freight board
+    from_anna(&p, "MJ1;cv;200031;2;35;400;50;0;2400;50;0;900;1800;34");
+    step(&mut p, &mut g, 1, &mut toasts);
+    p.ui.borrow_mut().click(o, "caminhao", Some("conv1"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    no_errors(&g);
+    assert!(sent(&g, "MJ1;cj;").contains(&(2, "MJ1;cj;200031".to_string())));
+    assert!(
+        toasts
+            .iter()
+            .any(|t| t.starts_with("Comboio com Anna: 3.5 t de Eletrônicos")),
+        "{toasts:?}"
+    );
+    p.finalize();
 }

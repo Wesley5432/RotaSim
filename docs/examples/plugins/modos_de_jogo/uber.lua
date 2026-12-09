@@ -5,8 +5,13 @@
 -- Freadas, curvas fortes, excesso de velocidade e batidas tiram conforto, e o conforto vira
 -- a nota da corrida. Cinco estrelas às vezes rendem gorjeta. Horário de pico e chuva deixam
 -- o preço dinâmico mais alto.
+--
+-- No multiplayer, a corrida que aparece para você também vai para os outros motoristas de
+-- app perto do embarque, como num aplicativo de verdade: quem aceitar primeiro leva (quem
+-- recebeu o pedido primeiro decide), e os outros veem "a corrida ficou com Fulano".
 
 local C = require("comum")
+local R = require("rede")
 local ui = omsi.ui
 
 local M = { id = "uber", nome = "Motorista de App", icone = "directions_car", cor = "#1DB954" }
@@ -34,10 +39,13 @@ local cfg = {}
 local carreira = omsi.storage.get("uber") or { corridas = 0, ganhos = 0, estrelas = 0, km = 0, canceladas = 0 }
 local hoje = { corridas = 0, ganhos = 0 }
 
-local estado = "offline" -- offline, esperando, oferta, buscando, embarque, viagem, desembarque
+local estado = "offline" -- offline, esperando, oferta, confirmando, buscando, embarque, viagem, desembarque
 local proxima_oferta = 0
 local corrida = nil
 local relogio = 0 -- contador do estado atual, segundos de jogo
+local minhas = {} -- as ofertas que este jogo mandou aos outros: oid -> { vencedor, criada }
+local ALCANCE_REDE = 3000 -- metros do embarque até os outros motoristas que recebem a corrida
+local oferecer_na_rede -- (mais abaixo)
 
 local function salvar()
   omsi.storage.set("uber", carreira)
@@ -52,11 +60,11 @@ local function sortear_perfil()
   local total = 0
   for _, p in ipairs(PERFIS) do total = total + p.peso end
   local r = omsi.util.random() * total
-  for _, p in ipairs(PERFIS) do
+  for i, p in ipairs(PERFIS) do
     r = r - p.peso
-    if r <= 0 then return p end
+    if r <= 0 then return p, i end
   end
-  return PERFIS[1]
+  return PERFIS[1], 1
 end
 
 --- O multiplicador do preço dinâmico: pico, madrugada e chuva.
@@ -99,12 +107,15 @@ local function criar_oferta()
   local reta = C.dist(destino, origem.x, origem.y)
   local km = reta * 1.35 / 1000 -- as ruas não são retas
   local minutos = km / 25 * 60
-  local perfil = sortear_perfil()
+  local perfil, perfil_i = sortear_perfil()
   local din = dinamica()
+  local nome_i = omsi.util.random(1, #NOMES)
   return {
-    nome = NOMES[omsi.util.random(1, #NOMES)],
+    nome = NOMES[nome_i],
+    nome_i = nome_i,
     nota = 4 + omsi.util.random(0, 10) / 10,
     perfil = perfil,
+    perfil_i = perfil_i,
     origem = origem,
     destino = destino,
     km = km,
@@ -134,12 +145,40 @@ local function cancelar(motivo, culpa_do_motorista)
   if motivo then avisar(motivo, "close", "#C62828") end
 end
 
-local function aceitar()
-  if estado ~= "oferta" or not corrida then return end
+local function largar_oferta(texto)
+  corrida = nil
+  mudar("esperando")
+  proxima_oferta = proximo_intervalo()
+  if texto then avisar(texto, "schedule", "#757575") end
+end
+
+local function comecar_busca()
   mudar("buscando")
   corrida.prazo_busca = (corrida.ate_embarque * 1.4 / 1000) / 20 * 3600 + 240
   C.marcar("uber_embarque", corrida.origem, VERDE)
   avisar(string.format("Busque %s em %s", corrida.nome, corrida.origem.nome), "person")
+end
+
+--- Aceitar: uma corrida só deste jogo vai direto; uma da rede espera a decisão de quem a
+--- ofereceu (a mensagem "tk"), e a deste jogo avisa os outros que ela já tem motorista.
+local function aceitar()
+  if estado ~= "oferta" or not corrida then return end
+  if corrida.remota then
+    R.enviar(corrida.remota, "pe", corrida.oid)
+    mudar("confirmando")
+    return
+  end
+  local m = corrida.oid and minhas[corrida.oid]
+  if m then
+    local eu = R.eu()
+    if m.vencedor and m.vencedor ~= eu then
+      largar_oferta("A corrida ficou com " .. R.nome(m.vencedor) .. ".")
+      return
+    end
+    m.vencedor = eu
+    R.enviar(0, "tk", corrida.oid, eu)
+  end
+  comecar_busca()
 end
 
 local function recusar()
@@ -186,12 +225,112 @@ local function terminar()
   local texto = string.format("%s avaliou %s  ·  +%s", c.nome, C.estrelas(estrelas), C.reais(ganho))
   if #extras > 0 then texto = texto .. "\n" .. table.concat(extras, ", ") end
   avisar(texto, "star", "#F9A825", 8)
+  R.chat(string.format("[App] corrida concluída: %s, %s", C.estrelas(estrelas), C.reais(ganho)))
+  R.status()
   omsi.log(string.format("corrida %s: %.2f km, conforto %.0f, %d estrelas, %.2f", c.nome, c.km_rodado / 1000, c.conforto, estrelas, ganho))
   limpar_marcadores()
   corrida = nil
   mudar("esperando")
   proxima_oferta = proximo_intervalo()
 end
+
+-- ---------------------------------------------------------------------------------------
+-- A rede
+
+--- Manda a oferta deste jogo aos motoristas de app perto do embarque.
+oferecer_na_rede = function(c)
+  if not R.ativo() then return end
+  local agora = omsi.time()
+  for oid, m in pairs(minhas) do
+    if agora - m.criada > 180 then minhas[oid] = nil end
+  end
+  c.oid = R.novo_id()
+  minhas[c.oid] = { criada = agora }
+  local livres = {}
+  for _, j in ipairs(R.ranking()) do
+    if j.modo == "uber" and j.estado == "esperando" then livres[j.id] = true end
+  end
+  for _, p in ipairs(R.outros()) do
+    if livres[p.id] and p.x and C.dist(c.origem, p.x, p.y) <= ALCANCE_REDE then
+      R.enviar(p.id, "of", c.oid, c.origem.x, c.origem.y, c.origem.z or 0, c.destino.x, c.destino.y,
+        c.destino.z or 0, c.km * 100, c.estimativa * 100, c.perfil_i, c.nome_i, c.dinamica * 10, c.nota * 10)
+    end
+  end
+end
+
+--- Um lugar recebido pela rede: com o nome que este jogo conhece ali, se conhecer.
+local function lugar_da_rede(x, y, z, padrao)
+  local perto, d = nil, 60
+  for _, l in ipairs(C.lugares()) do
+    local e = C.dist(l, x, y)
+    if e < d then perto, d = l, e end
+  end
+  return perto or { nome = padrao, x = x, y = y, z = z }
+end
+
+R.on("of", function(de, f)
+  if estado ~= "esperando" or corrida then return end
+  local x, y = omsi.position()
+  if not x then return end
+  local n = {}
+  for i = 1, 13 do n[i] = tonumber(f[i]) end
+  if not n[13] then return end
+  local origem = lugar_da_rede(n[2], n[3], n[4], "Ponto de embarque")
+  local perfil = PERFIS[n[10]] or PERFIS[1]
+  corrida = {
+    oid = n[1], remota = de,
+    nome = NOMES[n[11]] or NOMES[1], nome_i = n[11],
+    nota = n[13] / 10, perfil = perfil, perfil_i = n[10],
+    origem = origem, destino = lugar_da_rede(n[5], n[6], n[7], "Destino"),
+    km = n[8] / 100, minutos = n[8] / 100 / 25 * 60, dinamica = n[12] / 10, estimativa = n[9] / 100,
+    ate_embarque = C.dist(origem, x, y), conforto = 100, km_rodado = 0, tempo = 0,
+  }
+  mudar("oferta")
+  avisar(string.format("Nova corrida: %s, %.1f km, você recebe ~%s (outros motoristas também receberam)",
+    corrida.nome, corrida.km, C.reais(corrida.estimativa * (1 - cfg.uber_taxa / 100))), "campaign")
+  M.mostrar()
+end)
+
+--- Alguém quer uma corrida que este jogo ofereceu: o primeiro pedido leva.
+R.on("pe", function(de, f)
+  local oid = tonumber(f[1])
+  local m = oid and minhas[oid]
+  if not m then
+    R.enviar(de, "tk", oid or 0, 0)
+    return
+  end
+  if not m.vencedor then
+    m.vencedor = de
+    R.enviar(0, "tk", oid, de)
+    if corrida and corrida.oid == oid and estado == "oferta" then
+      largar_oferta("A corrida ficou com " .. R.nome(de) .. ".")
+    end
+  else
+    R.enviar(de, "tk", oid, m.vencedor)
+  end
+  M.mostrar()
+end)
+
+--- A decisão sobre uma corrida da rede.
+R.on("tk", function(_, f)
+  local oid, vencedor = tonumber(f[1]), tonumber(f[2])
+  if not (corrida and corrida.oid == oid) then return end
+  if estado ~= "oferta" and estado ~= "confirmando" then return end
+  if vencedor == R.eu() then
+    comecar_busca()
+  elseif vencedor == 0 then
+    largar_oferta("A corrida já não está disponível.")
+  else
+    largar_oferta("A corrida ficou com " .. R.nome(vencedor) .. ".")
+  end
+  M.mostrar()
+end)
+
+R.on("saiu", function(id)
+  if corrida and corrida.remota == id and (estado == "oferta" or estado == "confirmando") then
+    largar_oferta("Quem ofereceu a corrida saiu da sessão.")
+  end
+end)
 
 -- ---------------------------------------------------------------------------------------
 -- O painel
@@ -230,11 +369,14 @@ local function painel()
     add({ type = "text", text = "Procurando passageiros…", weight = "medium" })
     add({ type = "bar", id = "procura", value = 1 - math.max(0, proxima_oferta) / math.max(1, cfg.uber_intervalo * 1.5) })
     add(linha("Preço dinâmico agora", string.format("%.1fx", dinamica()), dinamica() > 1 and "#FFB74D" or nil))
+    if R.ativo() then
+      add(linha("Outros motoristas de app", tostring(R.no_modo("uber"))))
+    end
     add({ type = "button", id = "offline", text = "Ficar offline", icon = "power_settings_new" })
   elseif estado == "oferta" and c then
     add({ type = "box", color = M.cor, children = {
       { type = "text", text = string.format("%s  ·  %s %.1f", c.nome, "★", c.nota), weight = "bold", size = 15 },
-      { type = "text", text = c.perfil.nome, color = "#C8C8C8" },
+      { type = "text", text = c.perfil.nome .. (c.remota and "  ·  pedido da rede" or ""), color = "#C8C8C8" },
     } })
     add(linha("Embarque", string.format("%s (%s)", c.origem.nome, omsi.fmt.distance(c.ate_embarque))))
     add(linha("Destino", c.destino.nome))
@@ -246,6 +388,9 @@ local function painel()
       { type = "button", id = "aceitar", text = "Aceitar", icon = "check", grow = true },
       { type = "button", id = "recusar", text = "Recusar", icon = "close", grow = true },
     } })
+  elseif estado == "confirmando" and c then
+    add({ type = "text", text = string.format("Confirmando a corrida de %s…", c.nome), weight = "medium" })
+    add({ type = "text", text = "Outros motoristas também receberam: o primeiro a aceitar leva.", color = "#C8C8C8", size = 12 })
   elseif (estado == "buscando" or estado == "embarque") and c then
     add(bloco_rumo(c.origem, "Buscar " .. c.nome))
     if estado == "embarque" then
@@ -354,6 +499,7 @@ function M.quadro(dt)
       corrida = criar_oferta()
       if corrida then
         mudar("oferta")
+        oferecer_na_rede(corrida)
         avisar(string.format("Nova corrida: %s, %.1f km, você recebe ~%s", corrida.nome, corrida.km, C.reais(corrida.estimativa * (1 - cfg.uber_taxa / 100))), "campaign")
       else
         proxima_oferta = proximo_intervalo()
@@ -364,6 +510,8 @@ function M.quadro(dt)
       recusar()
       avisar("A corrida foi para outro motorista.", "schedule", "#757575")
     end
+  elseif estado == "confirmando" then
+    if relogio > 6 then largar_oferta("Sem resposta: a corrida não foi confirmada.") end
   elseif estado == "buscando" then
     if C.parado_em(c.origem, RAIO, true) then
       mudar("embarque")
@@ -416,6 +564,10 @@ end
 
 function M.estado()
   return estado
+end
+
+function M.carreira()
+  return carreira
 end
 
 return M

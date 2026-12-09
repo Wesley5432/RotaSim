@@ -19,7 +19,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   parking brake on, and the load makes the vehicle slower to speed up and to stop; fragile loads
   suffer from jolts, dangerous ones get stricter speed cameras, late deliveries pay less and the
   tachograph asks for 30 minutes' rest after 5 h 30 at the wheel. Both modes share one wallet kept
-  between sessions. Plain Lua: copy the folder into `plugins`.
+  between sessions. Plain Lua: copy the folder into `plugins`. In a multiplayer session the
+  players who have it see each other's mode and earnings in the mode menu, a ride offer also goes
+  to the other app drivers near the pick-up (the first to accept gets it), and truckers can invite
+  each other to a convoy (15 % more each when they deliver within 3 minutes of each other).
 
 ## 0.1.1 (RotaSim, 2026-12-07)
 

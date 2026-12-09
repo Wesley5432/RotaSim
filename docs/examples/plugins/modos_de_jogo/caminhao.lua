@@ -6,8 +6,13 @@
 -- arranca e freia mais devagar. Carga frágil sofre com trancos, carga perigosa não pode
 -- correr, batidas estragam qualquer carga, e a fiscalização multa quem passa do limite.
 -- O tacógrafo conta as horas ao volante: depois de 5h30 seguidas é preciso parar 30 min.
+--
+-- No multiplayer, "Convidar para comboio" manda o seu frete aos outros caminhoneiros da
+-- sessão: quem aceitar leva a mesma carga ao mesmo destino, e se vocês entregarem com até
+-- 3 minutos de diferença, cada um ganha 15 % a mais.
 
 local C = require("comum")
+local R = require("rede")
 local ui = omsi.ui
 
 local M = { id = "caminhao", nome = "Caminhoneiro", icone = "inventory_2", cor = "#F57C00" }
@@ -44,6 +49,10 @@ local tacografo = { direcao = 0, parado = 0, avisado = false }
 local ultima_multa = -math.huge
 local excesso = 0
 local agora = 0 -- segundos de jogo desde que o modo começou
+local convites = {} -- fretes que outros caminhoneiros mandaram para comboio
+local entregas = {} -- jid -> { minha = momento, outra = momento, bonus = já pago }
+local JANELA_COMBOIO = 180
+local BONUS_COMBOIO = 0.15
 
 local function salvar()
   omsi.storage.set("caminhao", carreira)
@@ -68,7 +77,8 @@ end
 local function gerar_frete()
   local x, y = omsi.position()
   if not x then return nil end
-  local carga = CARGAS[omsi.util.random(1, #CARGAS)]
+  local carga_i = omsi.util.random(1, #CARGAS)
+  local carga = CARGAS[carga_i]
   local origem = C.escolher_lugar(x, y, 100, 2500, nil, 40)
   if not origem then return nil end
   local destino = C.escolher_lugar(origem.x, origem.y, 1500, 8000, origem, 200)
@@ -81,7 +91,7 @@ local function gerar_frete()
   local ate_coleta = C.dist(origem, x, y) * 1.35 / 1000
   local prazo = ((km + ate_coleta) / 35 * 3600 * 1.6 + carregar * 2 + 600) * (carga.prazo or 1)
   return {
-    carga = carga, toneladas = toneladas, origem = origem, destino = destino, km = km,
+    carga = carga, carga_i = carga_i, toneladas = toneladas, origem = origem, destino = destino, km = km,
     valor = valor, prazo = prazo, carregar = carregar,
     integridade = 100, multas = 0, km_rodado = 0, decorrido = 0,
   }
@@ -138,6 +148,17 @@ local function entregar()
   if f.integridade < 100 then
     notas[#notas + 1] = string.format("carga %.0f%% inteira", f.integridade)
   end
+  if f.jid then
+    local e = entregas[f.jid] or {}
+    entregas[f.jid] = e
+    e.minha, e.valor = agora, valor
+    R.enviar(0, "en", f.jid)
+    if e.outra and agora - e.outra <= JANELA_COMBOIO and not e.bonus then
+      e.bonus = true
+      valor = valor * (1 + BONUS_COMBOIO)
+      notas[#notas + 1] = "comboio completo (+15%)"
+    end
+  end
   C.pagar(valor)
   carreira.fretes = carreira.fretes + 1
   carreira.ganhos = carreira.ganhos + valor
@@ -148,6 +169,7 @@ local function entregar()
   local texto = string.format("%s entregue em %s: +%s", f.carga.nome, f.destino.nome, C.reais(valor))
   if #notas > 0 then texto = texto .. "\n" .. table.concat(notas, ", ") end
   avisar(texto, "emoji_events", "#2E7D32", 8)
+  R.chat(string.format("[Fretes] %s entregue em %s: %s", f.carga.nome, f.destino.nome, C.reais(valor)))
   omsi.log(string.format("frete %s %.1f t: %.2f km, integridade %.0f, %.2f", f.carga.nome, f.toneladas, f.km_rodado / 1000, f.integridade, valor))
   limpar_marcadores()
   frete = nil
@@ -224,6 +246,93 @@ local function fiscalizacao(dt)
 end
 
 -- ---------------------------------------------------------------------------------------
+-- Comboio (multiplayer)
+
+local function convidar()
+  local f = frete
+  if not (f and R.ativo()) then return end
+  f.jid = f.jid or R.novo_id()
+  local enviados = 0
+  for _, j in ipairs(R.ranking()) do
+    if j.modo == "caminhao" then
+      R.enviar(j.id, "cv", f.jid, f.carga_i, f.toneladas * 10, f.origem.x, f.origem.y, f.origem.z or 0,
+        f.destino.x, f.destino.y, f.destino.z or 0, f.valor, f.prazo - f.decorrido, f.carregar)
+      enviados = enviados + 1
+    end
+  end
+  if enviados == 0 then
+    avisar("Nenhum outro caminhoneiro na sessão agora.", "info", "#757575")
+  else
+    f.convidou = true
+    avisar(string.format("Convite de comboio enviado a %d caminhoneiro(s).", enviados), "group")
+  end
+end
+
+local function lugar_da_rede(x, y, z, padrao)
+  local perto, d = nil, 60
+  for _, l in ipairs(C.lugares()) do
+    local e = C.dist(l, x, y)
+    if e < d then perto, d = l, e end
+  end
+  return perto or { nome = padrao, x = x, y = y, z = z }
+end
+
+R.on("cv", function(de, c)
+  local n = {}
+  for i = 1, 12 do n[i] = tonumber(c[i]) end
+  if not n[12] or not CARGAS[n[2]] then return end
+  for _, v in ipairs(convites) do if v.jid == n[1] then return end end
+  if frete and frete.jid == n[1] then return end
+  local origem = lugar_da_rede(n[4], n[5], n[6], "Coleta")
+  local destino = lugar_da_rede(n[7], n[8], n[9], "Entrega")
+  local f = {
+    jid = n[1], de = de, carga = CARGAS[n[2]], carga_i = n[2], toneladas = n[3] / 10,
+    origem = origem, destino = destino, km = C.dist(destino, origem.x, origem.y) * 1.35 / 1000,
+    valor = n[10], prazo = n[11], carregar = n[12],
+    integridade = 100, multas = 0, km_rodado = 0, decorrido = 0,
+  }
+  table.insert(convites, 1, f)
+  if #convites > 3 then table.remove(convites) end
+  avisar(string.format("%s chama para comboio: %s até %s", R.nome(de), f.carga.nome, destino.nome), "group")
+  M.mostrar()
+end)
+
+R.on("en", function(_, c)
+  local jid = tonumber(c[1])
+  if not jid then return end
+  local e = entregas[jid] or {}
+  entregas[jid] = e
+  e.outra = agora
+  -- quem entregou antes ganha o bônus quando o parceiro chega a tempo
+  if e.minha and agora - e.minha <= JANELA_COMBOIO and not e.bonus then
+    e.bonus = true
+    local extra = (e.valor or 0) * BONUS_COMBOIO
+    C.pagar(extra)
+    carreira.ganhos = carreira.ganhos + extra
+    hoje.ganhos = hoje.ganhos + extra
+    salvar()
+    avisar("Comboio completo! Bônus de " .. C.reais(extra), "group", "#2E7D32", 7)
+  end
+end)
+
+local function aceitar_convite(i)
+  local f = convites[i]
+  if not f or estado ~= "livre" then return end
+  table.remove(convites, i)
+  frete = f
+  mudar("coleta")
+  C.marcar("frete_coleta", f.origem, LARANJA)
+  R.enviar(f.de, "cj", f.jid)
+  avisar(string.format("Comboio com %s: %.1f t de %s. Coleta em %s", R.nome(f.de), f.toneladas, f.carga.nome, f.origem.nome), "group")
+end
+
+R.on("cj", function(de, c)
+  if frete and frete.jid == tonumber(c[1]) then
+    avisar(R.nome(de) .. " entrou no seu comboio.", "group", "#2E7D32")
+  end
+end)
+
+-- ---------------------------------------------------------------------------------------
 -- O painel
 
 local function linha(a, b, cor)
@@ -278,6 +387,17 @@ local function painel()
         { type = "button", id = "frete" .. i, text = "Aceitar este frete", icon = "check" },
       } })
     end
+    for i, f in ipairs(convites) do
+      add({ type = "box", color = "#00897B", children = {
+        { type = "text", text = string.format("Comboio de %s", R.nome(f.de)), weight = "bold" },
+        { type = "text", text = string.format("%s  ·  %.1f t  ·  %s → %s", f.carga.nome, f.toneladas, f.origem.nome, f.destino.nome), size = 12 },
+        { type = "row", children = {
+          { type = "text", text = "prazo " .. omsi.fmt.duration(f.prazo), size = 12, color = "#C8C8C8", grow = true },
+          { type = "text", text = C.reais(f.valor), weight = "bold", color = "#81C784" },
+        } },
+        { type = "button", id = "conv" .. i, text = "Entrar no comboio", icon = "group" },
+      } })
+    end
     add({ type = "button", id = "atualizar", text = "Atualizar quadro", icon = "refresh" })
   elseif frete then
     local f = frete
@@ -305,6 +425,11 @@ local function painel()
       add({ type = "bar", value = f.integridade / 100, color = f.integridade > 70 and "#43A047" or "#E53935" })
     end
     add(linha("Pagamento", C.reais(f.valor), "#81C784"))
+    if R.ativo() and not f.de and not f.convidou then
+      add({ type = "button", id = "convidar", text = "Convidar para comboio", icon = "group" })
+    elseif f.jid then
+      add({ type = "text", text = "Comboio: entreguem com até 3 min de diferença para +15 %.", size = 12, color = "#80CBC4" })
+    end
     add({ type = "button", id = "abandonar", text = "Abandonar frete", icon = "close" })
   end
   add({ type = "divider" })
@@ -338,6 +463,7 @@ end
 function M.desativar()
   limpar_marcadores()
   frete = nil
+  convites = {}
   quadro = {}
   mudar("livre")
   ui.remove(PAINEL)
@@ -346,7 +472,10 @@ end
 function M.clique(elemento)
   if not elemento then return end
   local i = elemento:match("^frete(%d+)$")
+  local cv = elemento:match("^conv(%d+)$")
   if i then aceitar(tonumber(i))
+  elseif cv then aceitar_convite(tonumber(cv))
+  elseif elemento == "convidar" then convidar()
   elseif elemento == "atualizar" then encher_quadro()
   elseif elemento == "abandonar" then abandonar()
   end
@@ -433,6 +562,10 @@ end
 
 function M.estado()
   return estado
+end
+
+function M.carreira()
+  return carreira
 end
 
 return M
