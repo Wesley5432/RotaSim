@@ -71,6 +71,36 @@ function R.on(tipo, fn)
   tratadores[tipo] = fn
 end
 
+-- ---------------------------------------------------------------------------------------
+-- Validação: o que chega da rede vem de outro computador, e um jogador pode mandar o que
+-- quiser. Todo número é conferido (presente, finito, na faixa) antes de ser usado.
+
+local MODOS_VALIDOS = { onibus = true, uber = true, caminhao = true }
+
+--- O campo `i` como número entre `min` e `max` (inteiro com `inteiro`), ou nil.
+function R.num(campos, i, min, max, inteiro)
+  local s = campos[i]
+  if type(s) ~= "string" or #s > 16 or not s:match("^%-?%d+%.?%d*$") then return nil end
+  local v = tonumber(s)
+  if not v or v ~= v or v < min or v > max then return nil end
+  if inteiro and v ~= math.floor(v) then return nil end
+  return v
+end
+
+--- Os campos 1..#faixas, cada um {min, max, inteiro}; nil se qualquer um não servir.
+function R.nums(campos, faixas)
+  local n = {}
+  for i, f in ipairs(faixas) do
+    n[i] = R.num(campos, i, f[1], f[2], f[3])
+    if n[i] == nil then return nil end
+  end
+  return n
+end
+
+--- Faixas comuns: um id de oferta ou frete, uma coordenada do mapa.
+R.ID = { 100000, 99999999999, true }
+R.COORD = { -10000000, 10000000 }
+
 --- Uma mensagem de outro jogador (o evento lan_message).
 function R.receber(de, texto)
   if type(texto) ~= "string" then return end
@@ -81,10 +111,18 @@ function R.receber(de, texto)
   table.remove(campos, 1)
   table.remove(campos, 1)
   if tipo == "st" then
+    local modo, estado = campos[1], campos[2]
+    if not MODOS_VALIDOS[modo] or type(estado) ~= "string" or not estado:match("^[%a_]+$") or #estado > 16 then
+      return
+    end
+    local nota = R.num(campos, 3, 0, 500, true)
+    local ganhos = R.num(campos, 4, -1000000000, 1000000000, true)
+    local corridas = R.num(campos, 5, 0, 10000000, true)
+    local fretes = R.num(campos, 6, 0, 10000000, true)
+    if not (nota and ganhos and corridas and fretes) then return end
     jogadores[de] = {
-      nome = R.nome(de), modo = campos[1], estado = campos[2],
-      nota = (tonumber(campos[3]) or 500) / 100, ganhos = tonumber(campos[4]) or 0,
-      corridas = tonumber(campos[5]) or 0, fretes = tonumber(campos[6]) or 0, visto = omsi.time(),
+      nome = R.nome(de), modo = modo, estado = estado, nota = nota / 100, ganhos = ganhos,
+      corridas = corridas, fretes = fretes, visto = omsi.time(),
     }
     return
   end

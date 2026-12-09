@@ -222,6 +222,9 @@ end)
 omsi.on("setting", function(chave, valor)
   cfg[chave] = valor
   aplicar_cfg()
+  if chave == "marcadores" then
+    for _, m in pairs(modulos) do m.remarcar() end
+  end
 end)
 
 omsi.on("frame", function(dt)

@@ -46,11 +46,15 @@ local quadro_idade = math.huge
 local frete = nil
 local relogio = 0
 local tacografo = { direcao = 0, parado = 0, avisado = false }
-local ultima_multa = -math.huge
+local ultima_multa_radar = -math.huge
+local ultima_multa_tacografo = -math.huge
 local excesso = 0
 local agora = 0 -- segundos de jogo desde que o modo começou
 local convites = {} -- fretes que outros caminhoneiros mandaram para comboio
-local entregas = {} -- jid -> { minha = momento, outra = momento, bonus = já pago }
+-- jid -> { parceiros = {id = true}, minha = momento, outra = momento, bonus = já pago }; os
+-- momentos são omsi.time(), que anda também com o jogador em outro modo
+local entregas = {}
+local ligado = false -- o modo está rodando (as mensagens da rede chegam sempre)
 local JANELA_COMBOIO = 180
 local BONUS_COMBOIO = 0.15
 
@@ -74,6 +78,20 @@ end
 -- ---------------------------------------------------------------------------------------
 -- O quadro de fretes
 
+local function valor_do_frete(carga, toneladas, km)
+  return (cfg.frete_base + km * cfg.frete_por_km * (1 + toneladas / 12)) * carga.taxa
+end
+
+--- O registro do comboio `jid` (criado vazio na primeira vez).
+local function comboio(jid)
+  local e = entregas[jid]
+  if not e then
+    e = { parceiros = {} }
+    entregas[jid] = e
+  end
+  return e
+end
+
 local function gerar_frete()
   local x, y = omsi.position()
   if not x then return nil end
@@ -85,7 +103,7 @@ local function gerar_frete()
   if not destino then return nil end
   local toneladas = omsi.util.random(carga.peso[1] * 10, carga.peso[2] * 10) / 10
   local km = C.dist(destino, origem.x, origem.y) * 1.35 / 1000
-  local valor = (cfg.frete_base + km * cfg.frete_por_km * (1 + toneladas / 12)) * carga.taxa
+  local valor = valor_do_frete(carga, toneladas, km)
   local carregar = 20 + toneladas * 4
   -- o prazo: a viagem a 35 km/h, com folga, mais carga e descarga e a ida até a coleta
   local ate_coleta = C.dist(origem, x, y) * 1.35 / 1000
@@ -149,11 +167,11 @@ local function entregar()
     notas[#notas + 1] = string.format("carga %.0f%% inteira", f.integridade)
   end
   if f.jid then
-    local e = entregas[f.jid] or {}
-    entregas[f.jid] = e
-    e.minha, e.valor = agora, valor
+    local e = comboio(f.jid)
+    local t = omsi.time()
+    e.minha, e.valor = t, valor
     R.enviar(0, "en", f.jid)
-    if e.outra and agora - e.outra <= JANELA_COMBOIO and not e.bonus then
+    if e.outra and t - e.outra <= JANELA_COMBOIO and not e.bonus then
       e.bonus = true
       valor = valor * (1 + BONUS_COMBOIO)
       notas[#notas + 1] = "comboio completo (+15%)"
@@ -215,8 +233,8 @@ local function tacografo_passo(dt)
     tacografo.avisado = true
     avisar("Faltam 15 min para o limite de direção. Procure um lugar para descansar 30 min.", "bedtime_off", "#FB8C00", 8)
   end
-  if tacografo.direcao > DIRECAO_MAX and kmh > 3 and agora - ultima_multa > 600 then
-    ultima_multa = agora
+  if tacografo.direcao > DIRECAO_MAX and kmh > 3 and agora - ultima_multa_tacografo > 600 then
+    ultima_multa_tacografo = agora
     C.pagar(-cfg.multa_grave)
     carreira.multas = carreira.multas + 1
     salvar()
@@ -234,8 +252,8 @@ local function fiscalizacao(dt)
   else
     excesso = 0
   end
-  if excesso > 3 and agora - ultima_multa > 60 then
-    ultima_multa, excesso = agora, 0
+  if excesso > 3 and agora - ultima_multa_radar > 60 then
+    ultima_multa_radar, excesso = agora, 0
     local valor = (frete and frete.carga.perigosa) and cfg.multa_grave or cfg.multa_media
     C.pagar(-valor)
     carreira.multas = carreira.multas + 1
@@ -278,17 +296,25 @@ local function lugar_da_rede(x, y, z, padrao)
 end
 
 R.on("cv", function(de, c)
-  local n = {}
-  for i = 1, 12 do n[i] = tonumber(c[i]) end
-  if not n[12] or not CARGAS[n[2]] then return end
+  -- (cada campo na sua faixa; o pagamento é calculado aqui, não o que veio na mensagem)
+  local n = R.nums(c, {
+    R.ID, { 1, #CARGAS, true }, { 1, 400, true },   -- toneladas × 10: até 40 t
+    R.COORD, R.COORD, R.COORD, R.COORD, R.COORD, R.COORD,
+    { 0, 10000000 },                                -- o valor de quem convida (não usado)
+    { 60, 86400 },                                  -- o prazo que resta, segundos
+    { 1, 1000 },                                    -- segundos de carga
+  })
+  if not ligado or not n or R.dono(n[1]) ~= de then return end
   for _, v in ipairs(convites) do if v.jid == n[1] then return end end
   if frete and frete.jid == n[1] then return end
   local origem = lugar_da_rede(n[4], n[5], n[6], "Coleta")
   local destino = lugar_da_rede(n[7], n[8], n[9], "Entrega")
+  local carga, toneladas = CARGAS[n[2]], n[3] / 10
+  local km = C.dist(destino, origem.x, origem.y) * 1.35 / 1000
   local f = {
-    jid = n[1], de = de, carga = CARGAS[n[2]], carga_i = n[2], toneladas = n[3] / 10,
-    origem = origem, destino = destino, km = C.dist(destino, origem.x, origem.y) * 1.35 / 1000,
-    valor = n[10], prazo = n[11], carregar = n[12],
+    jid = n[1], de = de, carga = carga, carga_i = n[2], toneladas = toneladas,
+    origem = origem, destino = destino, km = km,
+    valor = valor_do_frete(carga, toneladas, km), prazo = n[11], carregar = 20 + toneladas * 4,
     integridade = 100, multas = 0, km_rodado = 0, decorrido = 0,
   }
   table.insert(convites, 1, f)
@@ -297,14 +323,15 @@ R.on("cv", function(de, c)
   M.mostrar()
 end)
 
-R.on("en", function(_, c)
-  local jid = tonumber(c[1])
-  if not jid then return end
-  local e = entregas[jid] or {}
-  entregas[jid] = e
-  e.outra = agora
+--- Uma entrega de comboio: só conta a de um parceiro deste comboio.
+R.on("en", function(de, c)
+  local jid = R.num(c, 1, R.ID[1], R.ID[2], true)
+  local e = jid and entregas[jid]
+  if not (e and e.parceiros[de]) then return end
+  local t = omsi.time()
+  e.outra = t
   -- quem entregou antes ganha o bônus quando o parceiro chega a tempo
-  if e.minha and agora - e.minha <= JANELA_COMBOIO and not e.bonus then
+  if e.minha and t - e.minha <= JANELA_COMBOIO and not e.bonus then
     e.bonus = true
     local extra = (e.valor or 0) * BONUS_COMBOIO
     C.pagar(extra)
@@ -322,12 +349,15 @@ local function aceitar_convite(i)
   frete = f
   mudar("coleta")
   C.marcar("frete_coleta", f.origem, LARANJA)
+  comboio(f.jid).parceiros[f.de] = true
   R.enviar(f.de, "cj", f.jid)
   avisar(string.format("Comboio com %s: %.1f t de %s. Coleta em %s", R.nome(f.de), f.toneladas, f.carga.nome, f.origem.nome), "group")
 end
 
 R.on("cj", function(de, c)
-  if frete and frete.jid == tonumber(c[1]) then
+  local jid = R.num(c, 1, R.ID[1], R.ID[2], true)
+  if frete and jid and frete.jid == jid and frete.convidou and R.dono(jid) == R.eu() then
+    comboio(jid).parceiros[de] = true
     avisar(R.nome(de) .. " entrou no seu comboio.", "group", "#2E7D32")
   end
 end)
@@ -440,7 +470,18 @@ local function painel()
 end
 
 function M.mostrar()
-  ui.set(PAINEL, painel())
+  if ligado then ui.set(PAINEL, painel()) end
+end
+
+--- As colunas de luz do alvo de agora, depois de ligar ou desligar os marcadores.
+function M.remarcar()
+  limpar_marcadores()
+  if not (ligado and frete) then return end
+  if estado == "coleta" or estado == "carregando" then
+    C.marcar("frete_coleta", frete.origem, LARANJA)
+  elseif estado == "entrega" or estado == "descarregando" then
+    C.marcar("frete_entrega", frete.destino, ROXO)
+  end
 end
 
 -- ---------------------------------------------------------------------------------------
@@ -451,6 +492,7 @@ function M.configurar(c)
 end
 
 function M.ativar()
+  ligado = true
   hoje = { fretes = 0, ganhos = 0 }
   mudar("livre")
   encher_quadro()
@@ -466,6 +508,7 @@ function M.desativar()
   convites = {}
   quadro = {}
   mudar("livre")
+  ligado = false
   ui.remove(PAINEL)
 end
 

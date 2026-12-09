@@ -609,3 +609,123 @@ fn the_game_modes_share_rides_and_convoys_in_multiplayer() {
     );
     p.finalize();
 }
+
+/// The game modes take nothing from the session on trust: malformed or out-of-range numbers,
+/// a decision about a ride from somebody who did not offer it and a convoy delivery from a
+/// stranger change nothing, and the plugin keeps running (nothing for the runtime to switch
+/// off after its errors).
+#[test]
+fn the_game_modes_ignore_hostile_messages() {
+    use omsi_plugin::api::Value;
+    let (mut p, _data) = load_modes("ex-modos-hostile");
+    let mut g = Game::new();
+    g.vars.insert("Velocity".into(), 0.0);
+    let mut seen = std::collections::BTreeSet::new();
+    let mut toasts: Vec<String> = Vec::new();
+    let mut step = |p: &mut Plugins, g: &mut Game, n: usize, toasts: &mut Vec<String>| {
+        for _ in 0..n {
+            p.frame(g);
+            for t in p.ui.borrow().toasts() {
+                if seen.insert(t.serial) {
+                    toasts.push(t.text.clone());
+                }
+            }
+        }
+    };
+    let from = |p: &Plugins, id: i64, text: &str| {
+        p.post(
+            "modos_de_jogo",
+            "lan_message",
+            vec![Value::Int(id), Value::Str(text.into())],
+        );
+    };
+    step(&mut p, &mut g, 2, &mut toasts);
+    let o = p.ui.borrow().panels()[0].owner;
+    // statuses that would break the ranking, with the mode menu open
+    g.held = vec!["ControlLeft".into(), "ShiftLeft".into()];
+    g.keys = vec![("KeyM".into(), true)];
+    step(&mut p, &mut g, 1, &mut toasts);
+    g.keys.clear();
+    g.held.clear();
+    for bad in [
+        "MJ1;st;uber;esperando;480;0;0.5;0",
+        "MJ1;st;uber;esperando;480;1e999;0;0",
+        "MJ1;st;nada;esperando;480;0;0;0",
+        "MJ1;st;uber",
+    ] {
+        for _ in 0..12 {
+            from(&p, 2, bad);
+            step(&mut p, &mut g, 1, &mut toasts);
+        }
+    }
+    no_errors(&g);
+    assert!(panel_ids(&p).contains(&"seletor".to_string()));
+    p.ui.borrow_mut().click(o, "seletor", Some("fechar"));
+
+    // offers out of range, or claimed for another player, never reach the driver
+    from(&p, 2, "MJ1;st;uber;esperando;480;0;0;0");
+    p.ui.borrow_mut().click(o, "uber", Some("online"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    for bad in [
+        "MJ1;of;200007;400;50;0;1400;50;0;135;1200;1;3;-1000000;47",
+        "MJ1;of;200007;400;50;0;1400;50;0;135;1200;1;3;10;bad",
+        "MJ1;of;200007;400;50;0;1400;50;0;0x10;1200;1;3;10;47",
+        "MJ1;of;300007;400;50;0;1400;50;0;135;1200;1;3;10;47",
+    ] {
+        from(&p, 2, bad);
+        step(&mut p, &mut g, 1, &mut toasts);
+    }
+    no_errors(&g);
+    assert!(
+        !toasts.iter().any(|t| t.starts_with("Nova corrida")),
+        "{toasts:?}"
+    );
+    // a real offer; a third player's "taken" does not take it away
+    from(&p, 2, "MJ1;of;200007;400;50;0;1400;50;0;135;1200;1;3;10;47");
+    step(&mut p, &mut g, 1, &mut toasts);
+    p.ui.borrow_mut().click(o, "uber", Some("aceitar"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    from(&p, 3, "MJ1;tk;200007;0");
+    step(&mut p, &mut g, 1, &mut toasts);
+    assert!(
+        !toasts.iter().any(|t| t.contains("não está disponível")),
+        "{toasts:?}"
+    );
+    from(&p, 2, "MJ1;tk;200007;1");
+    step(&mut p, &mut g, 1, &mut toasts);
+    assert!(
+        toasts.iter().any(|t| t == "Busque Camila em Praça"),
+        "{toasts:?}"
+    );
+
+    // trucks: a broken invitation is dropped, a stranger's delivery pays nothing
+    g.held = vec!["ControlLeft".into(), "ShiftLeft".into()];
+    g.keys = vec![("KeyM".into(), true)];
+    step(&mut p, &mut g, 1, &mut toasts);
+    g.keys.clear();
+    g.held.clear();
+    p.ui.borrow_mut().click(o, "seletor", Some("modo_caminhao"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    for _ in 0..12 {
+        from(&p, 2, "MJ1;cv;200031;2;35;400;50;0;2400;50;0;900;bad;34");
+        from(&p, 2, "MJ1;cv;200032;99;35;400;50;0;2400;50;0;900;1800;34");
+        from(&p, 2, "MJ1;en;200031");
+        step(&mut p, &mut g, 2, &mut toasts);
+    }
+    no_errors(&g);
+    assert_eq!(panel_ids(&p), ["caminhao"]);
+    assert!(
+        !toasts
+            .iter()
+            .any(|t| t.contains("chama para comboio") || t.starts_with("Comboio completo")),
+        "{toasts:?}"
+    );
+    // (the plugin is still on: it still answers)
+    p.ui.borrow_mut().click(o, "caminhao", Some("frete1"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    assert!(
+        toasts.iter().any(|t| t.starts_with("Frete aceito")),
+        "{toasts:?}"
+    );
+    p.finalize();
+}

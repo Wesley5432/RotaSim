@@ -272,19 +272,28 @@ R.on("of", function(de, f)
   if estado ~= "esperando" or corrida then return end
   local x, y = omsi.position()
   if not x then return end
-  local n = {}
-  for i = 1, 13 do n[i] = tonumber(f[i]) end
-  if not n[13] then return end
+  -- (cada campo na sua faixa: uma oferta fora delas não chega ao jogador)
+  local n = R.nums(f, {
+    R.ID, R.COORD, R.COORD, R.COORD, R.COORD, R.COORD, R.COORD,
+    { 1, 10000, true },          -- km × 100: até 100 km
+    { 0, 10000000, true },       -- a estimativa de quem ofereceu (não usada)
+    { 1, #PERFIS, true }, { 1, #NOMES, true },
+    { 10, 30, true },            -- dinâmico × 10: de 1,0 a 3,0
+    { 10, 50, true },            -- nota × 10
+  })
+  if not n or R.dono(n[1]) ~= de then return end
   local origem = lugar_da_rede(n[2], n[3], n[4], "Ponto de embarque")
-  local perfil = PERFIS[n[10]] or PERFIS[1]
+  local perfil = PERFIS[n[10]]
   corrida = {
     oid = n[1], remota = de,
-    nome = NOMES[n[11]] or NOMES[1], nome_i = n[11],
+    nome = NOMES[n[11]], nome_i = n[11],
     nota = n[13] / 10, perfil = perfil, perfil_i = n[10],
     origem = origem, destino = lugar_da_rede(n[5], n[6], n[7], "Destino"),
-    km = n[8] / 100, minutos = n[8] / 100 / 25 * 60, dinamica = n[12] / 10, estimativa = n[9] / 100,
+    km = n[8] / 100, minutos = n[8] / 100 / 25 * 60, dinamica = n[12] / 10,
     ate_embarque = C.dist(origem, x, y), conforto = 100, km_rodado = 0, tempo = 0,
   }
+  -- (o preço é calculado aqui, com as tarifas deste jogo, não o que veio na mensagem)
+  corrida.estimativa = preco(corrida.km, corrida.minutos, corrida.dinamica, perfil)
   mudar("oferta")
   avisar(string.format("Nova corrida: %s, %.1f km, você recebe ~%s (outros motoristas também receberam)",
     corrida.nome, corrida.km, C.reais(corrida.estimativa * (1 - cfg.uber_taxa / 100))), "campaign")
@@ -293,10 +302,11 @@ end)
 
 --- Alguém quer uma corrida que este jogo ofereceu: o primeiro pedido leva.
 R.on("pe", function(de, f)
-  local oid = tonumber(f[1])
-  local m = oid and minhas[oid]
+  local oid = R.num(f, 1, R.ID[1], R.ID[2], true)
+  if not oid or R.dono(oid) ~= R.eu() then return end
+  local m = minhas[oid]
   if not m then
-    R.enviar(de, "tk", oid or 0, 0)
+    R.enviar(de, "tk", oid, 0)
     return
   end
   if not m.vencedor then
@@ -311,10 +321,13 @@ R.on("pe", function(de, f)
   M.mostrar()
 end)
 
---- A decisão sobre uma corrida da rede.
-R.on("tk", function(_, f)
-  local oid, vencedor = tonumber(f[1]), tonumber(f[2])
-  if not (corrida and corrida.oid == oid) then return end
+--- A decisão sobre uma corrida da rede: só vale a de quem a ofereceu (de uma corrida deste
+--- jogo quem decide é este jogo, e outro jogador não pode tirá-la de ninguém).
+R.on("tk", function(de, f)
+  local oid = R.num(f, 1, R.ID[1], R.ID[2], true)
+  local vencedor = R.num(f, 2, 0, 1000000, true)
+  if not (oid and vencedor and corrida and corrida.oid == oid) then return end
+  if not corrida.remota or corrida.remota ~= de then return end
   if estado ~= "oferta" and estado ~= "confirmando" then return end
   if vencedor == R.eu() then
     comecar_busca()
@@ -417,8 +430,21 @@ local function painel()
   return { anchor = "right", x = 16, y = 0, width = 330, accent = M.cor, draggable = true, grab = true, children = filhos }
 end
 
+local ligado = false -- o modo está rodando (as mensagens da rede chegam sempre)
+
 function M.mostrar()
-  ui.set(PAINEL, painel())
+  if ligado then ui.set(PAINEL, painel()) end
+end
+
+--- As colunas de luz do alvo de agora, depois de ligar ou desligar os marcadores.
+function M.remarcar()
+  limpar_marcadores()
+  if not (ligado and corrida) then return end
+  if estado == "buscando" or estado == "embarque" then
+    C.marcar("uber_embarque", corrida.origem, VERDE)
+  elseif estado == "viagem" or estado == "desembarque" then
+    C.marcar("uber_destino", corrida.destino, AZUL)
+  end
 end
 
 -- ---------------------------------------------------------------------------------------
@@ -429,6 +455,7 @@ function M.configurar(c)
 end
 
 function M.ativar()
+  ligado = true
   hoje = { corridas = 0, ganhos = 0 }
   C.coletar_lugares()
   mudar("offline")
@@ -443,6 +470,7 @@ function M.desativar()
   limpar_marcadores()
   corrida = nil
   mudar("offline")
+  ligado = false
   ui.remove(PAINEL)
 end
 
