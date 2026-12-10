@@ -32,6 +32,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   sold, a bonus for each stop on time and for each trip done (more with good driving and
   comfort); a skipped stop and a pedestrian hit cost. Without the economy (a setting) the plugin
   stays quiet in the bus, as before.
+- **Game modes: the arrow follows the GPS route** - with a route in the navigator, the panels and
+  the phone say to follow it and give its distance along the streets; the straight-line arrow
+  said "make a U-turn" (and gave the straight distance) while the route went straight on. The
+  light column at a pick-up is thin and faint, so the outside camera passing through it is no
+  longer all orange, and a stop's code stuck to its name ("120Terminal ...") goes to the end.
 - **Trucker career levels** - each delivery gives experience; each level pays 4 % more and allows
   heavier loads, fragile ones from level 2 and dangerous ones from level 3. The freight board
   shows the estimated profit after diesel and wear; a load makes the truck use more diesel, a hard

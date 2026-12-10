@@ -39,12 +39,24 @@ end
 local chave, lugares = nil, {}
 local MAX_LUGARES = 400
 
+--- O nome de um lugar como se lê: o código colado na frente de uma parada vai para o fim
+--- ("120Terminal Senador Canedo" vira "Terminal Senador Canedo (120)").
+function C.nome_lugar(nome)
+  if type(nome) ~= "string" then return nome end
+  local codigo, resto = nome:match("^(%d+)%s*[-–·]?%s*(%D.*)$")
+  if codigo and resto ~= "" then
+    return resto .. " (" .. codigo .. ")"
+  end
+  return nome
+end
+
 --- Os lugares guardados do mapa aberto (o mapa pode mudar sem o plugin recarregar).
 local function do_mapa()
   local k = "lugares:" .. (omsi.map.name() or "mapa")
   if k ~= chave then
     chave = k
     lugares = omsi.storage.get(chave) or {}
+    for _, l in ipairs(lugares) do l.nome = C.nome_lugar(l.nome) end
   end
 end
 
@@ -63,6 +75,7 @@ function C.coletar_lugares()
   local novos = 0
   local function junta(nome, x, y, z, heading)
     if not (x and y) or nome == nil or nome == "" then return end
+    nome = C.nome_lugar(nome)
     if ja_tem(nome, x, y) then return end
     if #lugares >= MAX_LUGARES then table.remove(lugares, 1) end
     lugares[#lugares + 1] = { nome = nome, x = x, y = y, z = z or 0, heading = heading or 0 }
@@ -126,7 +139,8 @@ C.marcadores_ligados = true
 function C.marcar(id, lugar, cor, altura)
   if not (C.marcadores_ligados and lugar) then return end
   altura = altura or 30
-  local r = 0.8
+  -- (fina e clara: a câmera de fora que passa por ela não fica toda colorida)
+  local r = 0.3
   if tem_mesh then
     local p = {
       -r, -r, 0, r, -r, 0, r, r, 0, -r, r, 0,
@@ -135,7 +149,7 @@ function C.marcar(id, lugar, cor, altura)
     local i = { 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 4, 5, 6, 4, 6, 7 }
     pcall(omsi.mesh.set, id, {
       positions = p, indices = i, origin = { lugar.x, lugar.y, lugar.z or 0 },
-      color = { cor[1], cor[2], cor[3], 0.45 }, two_sided = true,
+      color = { cor[1], cor[2], cor[3], 0.3 }, two_sided = true,
     })
   end
   if tem_luz then
@@ -154,12 +168,31 @@ end
 -- ---------------------------------------------------------------------------------------
 -- Direção
 
---- Para onde fica o lugar visto do ônibus: metros, ícone de seta e um texto curto.
+local tem_navegacao = omsi.map and type(omsi.map.navigation) == "function"
+
+--- A rota do navegador até o lugar, quando ele leva até lá: os metros pelas ruas (nil
+--- enquanto calcula) e a situação (navigating, rerouting, unreachable, pending, arrived).
+function C.pela_rota(lugar)
+  if not (tem_navegacao and lugar) then return nil end
+  local ok, n = pcall(omsi.map.navigation)
+  if not (ok and n and n.x and n.y) then return nil end
+  if math.abs(n.x - lugar.x) >= 1 or math.abs(n.y - lugar.y) >= 1 then return nil end
+  return n.distance, n.status
+end
+
+--- Para onde fica o lugar visto do ônibus: metros, ícone de seta, um texto curto e se os
+--- metros são os da rota pelas ruas. Com uma rota no navegador, a seta em linha reta
+--- desmentiria o caminho (um "faça o retorno" com a rota seguindo em frente): o texto manda
+--- seguir a rota, e a distância é a dela.
 function C.rumo(lugar)
   local x, y, _, heading = omsi.position()
   if not (x and lugar) then return nil end
   local direita, frente = omsi.vec.to_local(lugar.x, lugar.y, x, y, heading)
   local d = math.sqrt(direita * direita + frente * frente)
+  local rua, situacao = C.pela_rota(lugar)
+  if d >= 25 and rua and (situacao == "navigating" or situacao == "rerouting") then
+    return rua, "navigation", situacao == "rerouting" and "Recalculando rota…" or "Siga a rota do GPS", true
+  end
   local ang = math.deg(math.atan(direita, frente)) -- 0 à frente, + à direita
   local icone, texto
   local a = math.abs(ang)
@@ -174,7 +207,7 @@ function C.rumo(lugar)
   else
     icone, texto = "u_turn_left", "Faça o retorno"
   end
-  return d, icone, texto
+  return d, icone, texto, false
 end
 
 --- "Parado no lugar": perto, sem andar, e (num ônibus com portas) com uma porta aberta.
