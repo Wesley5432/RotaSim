@@ -43,11 +43,18 @@ local MAX_LUGARES = 400
 --- ("120Terminal Senador Canedo" vira "Terminal Senador Canedo (120)").
 function C.nome_lugar(nome)
   if type(nome) ~= "string" then return nome end
-  local codigo, resto = nome:match("^(%d+)%s*[-–·]?%s*(%D.*)$")
-  if codigo and resto ~= "" then
-    return resto .. " (" .. codigo .. ")"
+  local codigo, resto = nome:match("^(%d+)(.*)$")
+  if not codigo then return nome end
+  resto = resto:match("^%s*(.-)$")
+  -- (o separador inteiro: "–" e "·" têm mais de um byte em UTF-8)
+  for _, sep in ipairs({ "-", "–", "·" }) do
+    if resto:sub(1, #sep) == sep then
+      resto = resto:sub(#sep + 1):match("^%s*(.-)$")
+      break
+    end
   end
-  return nome
+  if resto == "" or resto:match("^%d") then return nome end
+  return resto .. " (" .. codigo .. ")"
 end
 
 --- Os lugares guardados do mapa aberto (o mapa pode mudar sem o plugin recarregar).

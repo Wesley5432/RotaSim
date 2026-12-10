@@ -111,7 +111,7 @@ local tanque_vivo = false   -- o tanque deste veículo gasta (o script conta o d
 local sem_queda_km = 0      -- km rodados sem o tanque baixar
 local estimado = false      -- o tanque não muda: o diesel é estimado pelos km
 local estimativa_pendente = 0
-local litros, km = 0, 0     -- ainda não cobrados
+local litros, desgaste = 0, 0 -- ainda não cobrados (litros; reais de desgaste)
 local desde_cobranca = 0
 local ultima_franquia = -math.huge
 
@@ -146,21 +146,36 @@ local function cobrar()
     dados.litros = dados.litros + litros
     E.lancar("combustivel", -litros * (cfg.diesel or 6.2))
   end
-  if km > 0.0001 then
-    E.lancar("manutencao", -km * E.desgaste_por_km())
+  if desgaste > 0.00001 then
+    E.lancar("manutencao", -desgaste)
   end
-  litros, km, desde_cobranca = 0, 0, 0
+  litros, desgaste, desde_cobranca = 0, 0, 0
 end
+
+--- Esquece o tanque: o próximo quadro com a economia ligada parte do que houver nele.
+local function esquecer_tanque()
+  ultimo_tanque, tanque_vivo, sem_queda_km, estimado, estimativa_pendente = nil, false, 0, false, 0
+end
+local km_rodados = 0 -- km desde a última cobrança (para cobrar a cada km)
 
 --- Um quadro rodando: o diesel que o tanque gastou e os km; `fator` (1 sem carga) aumenta os
 --- dois. Cobra a cada km ou meio minuto, sem aviso (o extrato mostra).
 function E.passo(dt, fator)
-  if not (E.ligada() and omsi.has_vehicle()) then return end
+  if not E.ligada() then
+    -- (desligada agora: o que rodou ligada é cobrado, e o tanque esquecido)
+    if ultimo_tanque or litros > 0 or desgaste > 0 or estimativa_pendente > 0 then
+      E.trocou_veiculo()
+    end
+    return
+  end
+  if not omsi.has_vehicle() then return end
   fator = fator or 1
   local metros = math.abs(omsi.speed() or 0) / 3.6 * dt
   if metros > 200 then metros = 0 end -- (um salto: teletransporte, não estrada)
   local d = metros / 1000
-  km = km + d * fator
+  -- (o desgaste ao preço do veículo deste quadro: trocar de veículo não muda o já rodado)
+  desgaste = desgaste + d * fator * E.desgaste_por_km()
+  km_rodados = km_rodados + d
   local tanque = omsi.bus.fuel()
   if tanque then
     if ultimo_tanque and tanque < ultimo_tanque and ultimo_tanque - tanque < 2 then
@@ -190,15 +205,21 @@ function E.passo(dt, fator)
     end
   end
   desde_cobranca = desde_cobranca + dt
-  if km >= 1 or (desde_cobranca >= 30 and (km > 0 or litros > 0)) then
+  if km_rodados >= 1 or (desde_cobranca >= 30 and (desgaste > 0 or litros > 0)) then
+    km_rodados = 0
     cobrar()
   end
 end
 
---- O veículo mudou: o tanque é outro.
+--- O veículo mudou (ou a economia foi desligada): o que ele rodou é cobrado, com o diesel
+--- estimado de um tanque que não chegou a mostrar se gasta, e o tanque é esquecido.
 function E.trocou_veiculo()
+  if not tanque_vivo then
+    litros = litros + estimativa_pendente
+  end
   cobrar()
-  ultimo_tanque, tanque_vivo, sem_queda_km, estimado, estimativa_pendente = nil, false, 0, false, 0
+  km_rodados = 0
+  esquecer_tanque()
 end
 
 local function aviso(texto, icone, cor)

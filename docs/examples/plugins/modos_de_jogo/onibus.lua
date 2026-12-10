@@ -127,6 +127,12 @@ function M.ativar()
 end
 
 function M.desativar()
+  -- (os km em serviço ainda não pagos, e a carreira guardada)
+  if km_pendente > 0 then
+    ganhar("servico", km_pendente * (cfg.onibus_por_km or 3.5))
+    km_pendente = 0
+  end
+  salvar()
   ligado = false
   servico = nil
   ui.remove(PAINEL)
