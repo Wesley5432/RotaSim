@@ -662,10 +662,10 @@ mod tests {
         assert_eq!(flight_length(2.0, 2.4), 2.0);
         assert_eq!(flight_length(2.0, 0.5), 0.5);
         assert_eq!(flight_length(2.0, -0.4), 0.0);
-        // a half-metre step with a wall 0.45 m ahead (0.25 m clear after the margin): the
+        // a half-metre step with a wall 0.45 m ahead (0.05 m clear after the margin): the
         // outside camera's metre minimum would let all of it through, the free camera's none
-        assert_eq!(held_length(0.25, 0.5, ARM_MIN), 0.5);
-        assert_eq!(flight_length(0.5, held_length(0.25, 0.5, 0.0)), 0.25);
+        assert_eq!(held_length(0.05, 0.5, ARM_MIN), 0.5);
+        assert_eq!(flight_length(0.5, held_length(0.05, 0.5, 0.0)), 0.05);
         assert_eq!(flight_length(0.5, held_length(-0.1, 0.5, 0.0)), 0.0);
         // flown into the street: back up over it; above it: where it was; no ground: as is
         let p = DVec3::new(1.0, 2.0, 99.8);
