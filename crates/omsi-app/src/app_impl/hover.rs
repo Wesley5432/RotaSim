@@ -29,7 +29,11 @@ impl App {
             .vr
             .as_ref()
             .and_then(|vr| vr.hand_ray())
-            .filter(|_| self.menus.game_menu.is_none() && self.menus.chooser.is_none())
+            .filter(|_| {
+                self.menus.game_menu.is_none()
+                    && self.menus.chooser.is_none()
+                    && matches!(self.view.as_str(), "driver" | "pax" | "foot")
+            })
         {
             return (o, d, HAND_SPREAD);
         }

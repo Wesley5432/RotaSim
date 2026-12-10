@@ -776,9 +776,14 @@ impl App {
     /// The left button (or a controller's trigger, `hand`) on what the cursor's ray meets in
     /// the world: the bus's switches, scenery pages and objects.
     fn left_in_cab(&mut self, pressed: bool, hand: bool) {
+        // the mouse let go leaves alone what a controller holds (a switch, a scenery object)
+        if !hand && !pressed && self.input.vr_hand_held {
+            return;
+        }
         // in another player's bus: a passenger, whose clicks work nothing of it (they
-        // went to the driver's game, which worked its switches for them)
-        if self.view == "foot" && self.net.inside_remote.is_some() {
+        // went to the driver's game, which worked its switches for them); a controller's
+        // release still lets go of what it took before boarding
+        if (pressed || !hand) && self.view == "foot" && self.net.inside_remote.is_some() {
             return;
         }
         // a page (`[htmltexture]`) on a scenery object: pressed and released like the bus's own
@@ -801,8 +806,7 @@ impl App {
             && self.menus.game_menu.is_none()
             && matches!(self.view.as_str(), "driver" | "pax")
         {
-            // (the mouse let go leaves alone a switch a controller holds)
-            if !pressed && !self.input.vr_hand_held {
+            if !pressed {
                 if let Some(player) = self.player.as_mut() {
                     player.release();
                 }

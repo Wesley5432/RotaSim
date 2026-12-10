@@ -569,9 +569,7 @@ impl Vr {
     /// views lost): what the pointing hand held is let go, and nothing points or walks until
     /// the next sample. A stale stick would otherwise keep the player walking.
     fn lose_hands(&mut self) {
-        let input = self
-            .hands
-            .update([Default::default(); 2], |_| (DVec3::ZERO, Vec3::NEG_Z));
+        let input = self.hands.lose();
         self.hand_trigger = [false; 2];
         let pending = &mut self.hand_input;
         pending.ray = None;

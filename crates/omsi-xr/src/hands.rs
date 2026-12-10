@@ -60,6 +60,10 @@ pub struct Hands {
     held: [bool; 2],
     /// The pointing hand's direction in the tracking space last frame, while it holds.
     last_dir: Option<Vec3>,
+    /// A hold broken by lost tracking: the trigger must be let go before it presses again,
+    /// so a trigger still squeezed when tracking comes back does not press where the hand
+    /// points now.
+    wait_release: [bool; 2],
 }
 
 impl Hands {
@@ -70,6 +74,16 @@ impl Hands {
         frames: [HandFrame; 2],
         to_world: impl Fn(HandPose) -> (DVec3, Vec3),
     ) -> HandInput {
+        let mut frames = frames;
+        for hand in [LEFT, RIGHT] {
+            if self.wait_release[hand] {
+                if frames[hand].trigger {
+                    frames[hand].trigger = false;
+                } else {
+                    self.wait_release[hand] = false;
+                }
+            }
+        }
         let mut input = HandInput::default();
         // the trigger pulled on the other hand makes it the pointer (a press, not a release)
         let before = self.held;
@@ -98,6 +112,9 @@ impl Hands {
             }
             // a hand that lost its tracking lets go
             let down = f.trigger && f.pose.is_some();
+            if f.trigger && f.pose.is_none() && self.held[p] {
+                self.wait_release[p] = true;
+            }
             if down != self.held[p] {
                 input.clicks.push(down);
                 self.held[p] = down;
@@ -123,6 +140,22 @@ impl Hands {
             RIGHT
         };
         input.walk = stick(frames[walk_hand].stick);
+        input
+    }
+
+    /// No sample at all this frame: what the pointing hand held is let go, and a trigger
+    /// still squeezed must be let go before it presses again.
+    pub fn lose(&mut self) -> HandInput {
+        let mut input = HandInput::default();
+        if let Some(p) = self.pointer.filter(|p| self.held[*p]) {
+            input.clicks.push(false);
+            self.wait_release[p] = true;
+        }
+        for hand in [LEFT, RIGHT] {
+            self.wait_release[hand] |= self.held[hand];
+        }
+        self.held = [false; 2];
+        self.last_dir = None;
         input
     }
 }
@@ -284,6 +317,33 @@ mod tests {
         assert_eq!(
             h.update([HandFrame::default(), lost], world).clicks,
             [false]
+        );
+        // tracked again with the trigger still squeezed: no press until it is let go
+        assert!(
+            h.update([HandFrame::default(), pulled], world)
+                .clicks
+                .is_empty()
+        );
+        assert!(
+            h.update([HandFrame::default(), idle], world)
+                .clicks
+                .is_empty()
+        );
+        assert_eq!(
+            h.update([HandFrame::default(), pulled], world).clicks,
+            [true]
+        );
+        // no sample at all: let go, and again no press until the trigger is let go
+        assert_eq!(h.lose().clicks, [false]);
+        assert!(
+            h.update([HandFrame::default(), pulled], world)
+                .clicks
+                .is_empty()
+        );
+        h.update([HandFrame::default(), idle], world);
+        assert_eq!(
+            h.update([HandFrame::default(), pulled], world).clicks,
+            [true]
         );
     }
 
