@@ -337,6 +337,24 @@ mod tests {
         );
         // no sample at all: let go, and again no press until the trigger is let go
         assert_eq!(h.lose().clicks, [false]);
+        // (an inactive trigger reads as an untracked hand: it says nothing of the finger)
+        let inactive = HandFrame::default();
+        assert!(
+            h.update([HandFrame::default(), inactive], world)
+                .clicks
+                .is_empty()
+        );
+        assert!(
+            h.update([HandFrame::default(), pulled], world)
+                .clicks
+                .is_empty()
+        );
+        h.update([HandFrame::default(), idle], world);
+        assert_eq!(
+            h.update([HandFrame::default(), pulled], world).clicks,
+            [true]
+        );
+        assert_eq!(h.lose().clicks, [false]);
         assert!(
             h.update([HandFrame::default(), pulled], world)
                 .clicks
