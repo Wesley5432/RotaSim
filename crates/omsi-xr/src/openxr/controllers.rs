@@ -143,15 +143,15 @@ impl Controllers {
                 });
             }
             let pull = self.trigger.state(session, path)?;
-            let value = if pull.is_active {
-                pull.current_state
+            frames[hand].trigger = if pull.is_active {
+                pull.current_state >= if held[hand] { RELEASE } else { PRESS }
             } else {
                 // (a trigger that reports nothing says nothing of the finger: the hand counts
-                // as untracked, so a trigger held through it is not taken as let go)
+                // as untracked and the trigger as it was, so a trigger held through it is
+                // neither taken as let go nor loses its release threshold)
                 frames[hand].pose = None;
-                0.0
+                held[hand]
             };
-            frames[hand].trigger = value >= if held[hand] { RELEASE } else { PRESS };
             let stick = self.stick.state(session, path)?;
             if stick.is_active {
                 frames[hand].stick = glam::Vec2::new(stick.current_state.x, stick.current_state.y);

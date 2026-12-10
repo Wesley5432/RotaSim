@@ -112,9 +112,10 @@ impl Hands {
             if let Some(pose) = f.pose {
                 input.ray = Some(to_world(pose));
             }
-            // a hand that lost its tracking lets go
+            // a hand that lost its tracking lets go, and must let its trigger go before it
+            // presses again: an untracked or inactive trigger says nothing of the finger
             let down = f.trigger && f.pose.is_some();
-            if f.trigger && f.pose.is_none() && self.held[p] {
+            if f.pose.is_none() && self.held[p] {
                 self.wait_release[p] = true;
             }
             if down != self.held[p] {
@@ -133,6 +134,9 @@ impl Hands {
         // the other hand's trigger only counts once it is the pointer
         for hand in [LEFT, RIGHT] {
             if Some(hand) != pointer {
+                if self.held[hand] && frames[hand].pose.is_none() {
+                    self.wait_release[hand] = true;
+                }
                 self.held[hand] = frames[hand].trigger;
             }
         }
@@ -355,6 +359,22 @@ mod tests {
             [true]
         );
         assert_eq!(h.lose().clicks, [false]);
+        assert!(
+            h.update([HandFrame::default(), pulled], world)
+                .clicks
+                .is_empty()
+        );
+        h.update([HandFrame::default(), idle], world);
+        assert_eq!(
+            h.update([HandFrame::default(), pulled], world).clicks,
+            [true]
+        );
+        // held, then the trigger action goes inactive (no pose, read as released): let go,
+        // and a trigger still squeezed when it comes back does not press again
+        assert_eq!(
+            h.update([HandFrame::default(), inactive], world).clicks,
+            [false]
+        );
         assert!(
             h.update([HandFrame::default(), pulled], world)
                 .clicks
