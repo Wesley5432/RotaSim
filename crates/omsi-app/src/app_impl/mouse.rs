@@ -299,9 +299,12 @@ impl App {
     /// switches as the left mouse button does, its wrist drags what it holds, and its stick
     /// walks. Made for a wheel and pedals: the hands are free for the cab while driving.
     #[cfg(windows)]
-    pub(crate) fn vr_hands(&mut self, event_loop: &ActiveEventLoop) {
+    pub(crate) fn vr_hands(&mut self) {
         let Some(vr) = self.xr.vr.as_mut() else {
+            // (the headset switched off or lost: what a controller held is let go)
             self.input.vr_walk = glam::Vec2::ZERO;
+            self.xr.vr_hand_ray = None;
+            self.vr_hand_release();
             return;
         };
         let hands = vr.take_hand_input();
@@ -309,30 +312,42 @@ impl App {
         let cab = hands.ray.is_some()
             && self.menus.game_menu.is_none()
             && self.menus.chooser.is_none()
+            && self.menus.placing.is_none()
             && self.xr.vr_nav_edit.is_none()
             && !self.shell_takes_mouse()
+            && !self.has_process_permission_prompt()
             && matches!(self.view.as_str(), "driver" | "pax" | "foot");
         if !cab {
             // (a switch held when a menu opened, or the controller put down, is let go)
-            if std::mem::take(&mut self.input.vr_hand_held) {
-                self.left_button(event_loop, false);
-            }
+            self.vr_hand_release();
             return;
         }
         if hands.ray != self.xr.vr_hand_ray {
             self.xr.vr_hand_ray = hands.ray;
             self.update_hover();
         }
+        // The trigger goes straight to the cab (`on_left`), not through `left_button`: the
+        // desktop cursor's panels (the developer tools, a mirror being placed) are not
+        // where the controller points.
         for pressed in hands.clicks {
             if pressed == self.input.vr_hand_held {
                 continue;
             }
             self.input.vr_hand_held = pressed;
-            self.left_button(event_loop, pressed);
+            self.on_left(pressed);
         }
         if self.input.dragging && self.input.vr_hand_held {
             self.input.drag_delta.0 += hands.drag.0;
             self.input.drag_delta.1 += hands.drag.1;
+        }
+    }
+
+    /// Lets go of the cab control a controller holds, in the cab itself: whatever has opened
+    /// since (a menu, the photo mode) does not get the release.
+    #[cfg(windows)]
+    fn vr_hand_release(&mut self) {
+        if std::mem::take(&mut self.input.vr_hand_held) {
+            self.on_left(false);
         }
     }
 
