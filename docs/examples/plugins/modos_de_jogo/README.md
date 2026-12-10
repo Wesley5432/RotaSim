@@ -47,7 +47,8 @@ E mais:
 
 ## A economia
 
-Nos três modos, rodar custa (a configuração **Economia** desliga tudo isso):
+Nos três modos, rodar custa (a configuração **Economia** desliga o diesel, o desgaste, a oficina
+e o seguro, e o modo Ônibus inteiro; as multas do Caminhoneiro continuam):
 
 | Despesa | Como é cobrada |
 | --- | --- |

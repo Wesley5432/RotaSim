@@ -233,7 +233,10 @@ local function entregar()
   E.lancar("fretes", valor, f.carga.nome .. " entregue")
   -- a experiência: os km, as toneladas, e mais pela entrega no prazo e com a carga inteira
   local nivel_antes = nivel(carreira.xp)
-  local xp = math.floor(f.km * 12 + f.toneladas * 4 + (atraso <= 0 and 30 or 0) + f.integridade / 5)
+  -- (a distância do XP é a que este jogo rodou, no máximo a do frete: num comboio, o
+  -- trajeto vem de outro jogador e não pode dar carreira sem estrada)
+  local km_xp = math.min(f.km, f.km_rodado / 1000)
+  local xp = math.floor(km_xp * 12 + f.toneladas * 4 + (atraso <= 0 and 30 or 0) + f.integridade / 5)
   carreira.xp = carreira.xp + xp
   local nivel_agora, nome_nivel = nivel(carreira.xp)
   notas[#notas + 1] = string.format("+%d XP", xp)
