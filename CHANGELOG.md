@@ -23,6 +23,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   players who have it see each other's mode and earnings in the mode menu, a ride offer also goes
   to the other app drivers near the pick-up (the first to accept gets it), and truckers can invite
   each other to a convoy (15 % more each when they deliver within 3 minutes of each other).
+- **An economy in all three game modes** - in the `modos_de_jogo` example plugin, driving costs
+  money: the diesel the tank uses (at a price per litre; estimated from the vehicle's weight
+  where its tank does not go down), wear and tyres by the km, the workshop's repair and wash from
+  the game menu, and the insurance excess of a heavy crash. Each mode's panel and the mode menu
+  show the day's statement (each income and cost, the result, the last entries and the career's
+  totals). The **bus** mode now pays too: by the km driven on a duty, a share of the tickets
+  sold, a bonus for each stop on time and for each trip done (more with good driving and
+  comfort); a skipped stop and a pedestrian hit cost. Without the economy (a setting) the plugin
+  stays quiet in the bus, as before.
+- **Trucker career levels** - each delivery gives experience; each level pays 4 % more and allows
+  heavier loads, fragile ones from level 2 and dangerous ones from level 3. The freight board
+  shows the estimated profit after diesel and wear; a load makes the truck use more diesel, a hard
+  corner shifts it, and with 10 t or more the speed cameras count 80 km/h.
 - **The game modes' menu moved to Ctrl+Shift+J** - Ctrl+Shift+M is the game's mirror panel
   editor in the cab, and it opened both.
 - **A phone with GPS in the game modes** - in both modes the navigator (Shift+N) becomes the

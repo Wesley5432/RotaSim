@@ -46,6 +46,8 @@ pub struct Game {
     pub ibis_holds: std::collections::BTreeSet<u64>,
     /// Where the navigator leads (`map.navigate`): x, y and the name.
     pub nav: Option<(f64, f64, String)>,
+    /// The tickets sold and the money taken (`bus.sales`); None: 4 tickets, 8.4.
+    pub sales: Option<(u32, f64)>,
 }
 
 impl Game {
@@ -398,7 +400,7 @@ impl PluginIo for Game {
         )
     }
     fn bus_sales(&self) -> Option<(u32, f64)> {
-        Some((4, 8.4))
+        self.sales.or(Some((4, 8.4)))
     }
     fn bus_wheels(&self) -> Vec<Wheel> {
         vec![Wheel {

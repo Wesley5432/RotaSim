@@ -293,16 +293,22 @@ fn the_passenger_log_runs() {
 /// The game modes' example in a fresh plugins folder, with places it knows already (kept per
 /// map) so that offers have somewhere to go; its data folder.
 fn load_modes(tag: &str) -> (Plugins, std::path::PathBuf) {
+    load_modes_as(tag, "uber")
+}
+
+/// [`load_modes`] with `mode` the mode chosen last time.
+fn load_modes_as(tag: &str, mode: &str) -> (Plugins, std::path::PathBuf) {
     let d = dir(tag);
     let data = d.join("modos_de_jogo/data");
     std::fs::create_dir_all(&data).unwrap();
     std::fs::write(
         data.join("storage.json"),
-        r#"{"modo": "uber", "lugares:Spandau": [
+        r#"{"modo": "MODE", "lugares:Spandau": [
             {"nome": "Praça", "x": 400, "y": 50, "z": 0, "heading": 0},
             {"nome": "Shopping", "x": 1400, "y": 50, "z": 0, "heading": 0},
             {"nome": "Porto", "x": 2400, "y": 50, "z": 0, "heading": 0}
-        ]}"#,
+        ]}"#
+        .replace("MODE", mode),
     )
     .unwrap();
     for f in std::fs::read_dir(examples().join("modos_de_jogo"))
@@ -473,7 +479,131 @@ fn the_game_modes_run_a_ride_and_a_freight_job() {
     let saved = std::fs::read_to_string(data.join("storage.json")).unwrap();
     assert!(saved.contains("\"corridas\": 1"), "{saved}");
     assert!(saved.contains("\"fretes\": 1"), "{saved}");
+    // the delivery gave the trucker experience
+    assert!(toasts.iter().any(|t| t.contains(" XP")), "{toasts:?}");
+    let json: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    assert!(json["caminhao"]["xp"].as_f64().unwrap() > 0.0, "{saved}");
+    assert!(
+        json["economia"]["totais"]["fretes"].as_f64().unwrap() > 0.0,
+        "{saved}"
+    );
+    assert!(
+        json["economia"]["totais"]["corridas"].as_f64().unwrap() > 0.0,
+        "{saved}"
+    );
     assert!(saved.contains("\"modo\": \"caminhao\""), "{saved}");
+}
+
+/// The bus mode's economy: on a duty the bus earns by the km, from the tickets sold, for a
+/// stop on time and a trip done, and pays for its diesel (as its tank goes down), wear, the
+/// workshop and a heavy crash; without the economy the plugin is quiet in the bus.
+#[test]
+fn the_bus_mode_earns_and_pays_its_way() {
+    use omsi_plugin::api::Value;
+    let (mut p, data) = load_modes_as("ex-modos-onibus", "onibus");
+    let mut g = Game::new();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut toasts: Vec<String> = Vec::new();
+    let mut step = |p: &mut Plugins, g: &mut Game, n: usize, toasts: &mut Vec<String>| {
+        for _ in 0..n {
+            p.frame(g);
+            for t in p.ui.borrow().toasts() {
+                if seen.insert(t.serial) {
+                    toasts.push(t.text.clone());
+                }
+            }
+        }
+    };
+    let post = |p: &Plugins, event: &'static str, args: Vec<Value>| {
+        p.post("modos_de_jogo", event, args);
+    };
+    step(&mut p, &mut g, 2, &mut toasts);
+    no_errors(&g);
+    // the bus's panel; the phone stays the game's navigator
+    assert_eq!(panel_ids(&p), ["onibus"]);
+    // 2 km at 72 km/h (10 m a frame), the tank going down 0.4 l a km
+    g.vars.insert("Velocity".into(), 72.0);
+    for _ in 0..200 {
+        let tank = g.vars["engine_tank_content"];
+        g.vars.insert("engine_tank_content".into(), tank - 0.004);
+        step(&mut p, &mut g, 1, &mut toasts);
+    }
+    g.vars.insert("Velocity".into(), 0.0);
+    // (what is left is charged within half a minute)
+    step(&mut p, &mut g, 70, &mut toasts);
+    // tickets sold, a stop on time, a trip done, the workshop and a heavy crash
+    g.sales = Some((6, 20.4));
+    step(&mut p, &mut g, 1, &mut toasts);
+    post(
+        &p,
+        "stop_arrive",
+        vec![
+            Value::Str("Markt".into()),
+            Value::Int(12),
+            Value::Int(2),
+            Value::Num(30.0),
+        ],
+    );
+    post(
+        &p,
+        "trip_done",
+        vec![
+            Value::Int(1),
+            Value::Str("arrived".into()),
+            Value::Num(90.0),
+            Value::Num(80.0),
+            Value::Num(100.0),
+        ],
+    );
+    post(
+        &p,
+        "service",
+        vec![
+            Value::Str("repair".into()),
+            Value::Str("player".into()),
+            Value::Num(30.0),
+        ],
+    );
+    post(&p, "crash", vec![Value::Num(120.0), Value::Num(40.0)]);
+    step(&mut p, &mut g, 2, &mut toasts);
+    no_errors(&g);
+    for start in [
+        "Viagem concluída: direção e conforto 85%",
+        "Oficina: conserto por R$",
+        "Batida grave: franquia do seguro de R$ 400,00",
+    ] {
+        assert!(
+            toasts.iter().any(|t| t.starts_with(start)),
+            "{start}: {toasts:?}"
+        );
+    }
+    p.finalize();
+    let saved: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(data.join("storage.json")).unwrap()).unwrap();
+    let total = |cat: &str| saved["economia"]["totais"][cat].as_f64().unwrap_or(0.0);
+    // 2 km on the duty at R$ 3.50
+    assert!((total("servico") - 7.0).abs() < 0.2, "{saved}");
+    assert!((total("passagens") - 12.0).abs() < 1e-6, "{saved}");
+    // R$ 1.50 for the stop, R$ 17 for the trip (20 at 85 %)
+    assert!((total("pontualidade") - 18.5).abs() < 1e-6, "{saved}");
+    // 0.8 l of diesel at R$ 6.20
+    assert!((total("combustivel") + 0.8 * 6.2).abs() < 0.05, "{saved}");
+    assert!(total("manutencao") < 0.0, "{saved}");
+    assert!(total("oficina") < -80.0, "{saved}");
+    assert!((total("seguro") + 400.0).abs() < 1e-6, "{saved}");
+    assert_eq!(saved["onibus"]["viagens"], 1, "{saved}");
+
+    // without the economy the bus mode is the game as ever: no panel, nothing paid
+    let (mut p, _) = load_modes_as("ex-modos-onibus-off", "onibus");
+    post(
+        &p,
+        "setting",
+        vec![Value::Str("economia".into()), Value::Bool(false)],
+    );
+    let mut g = Game::new();
+    step(&mut p, &mut g, 2, &mut toasts);
+    no_errors(&g);
+    assert!(panel_ids(&p).is_empty(), "{:?}", panel_ids(&p));
 }
 
 /// The game modes in a multiplayer session: Anna (player 2) is an app driver too. A ride
