@@ -789,7 +789,8 @@ impl App {
             return;
         }
         // on foot: the own bus's switches, doors and flaps from inside it or standing by it
-        if self.view == "foot" && !self.foot_reaches_bus() {
+        // (a controller's release still lets go of what it took, wherever the hand is now)
+        if (pressed || !hand) && self.view == "foot" && !self.foot_reaches_bus() {
             return;
         }
         // (mouse steering takes the mouse's clicks, not a controller's)
@@ -800,7 +801,8 @@ impl App {
             && self.menus.game_menu.is_none()
             && matches!(self.view.as_str(), "driver" | "pax")
         {
-            if !pressed {
+            // (the mouse let go leaves alone a switch a controller holds)
+            if !pressed && !self.input.vr_hand_held {
                 if let Some(player) = self.player.as_mut() {
                     player.release();
                 }
@@ -929,7 +931,8 @@ impl App {
                 if self.input.dragging && (dx != 0.0 || dy != 0.0) {
                     p.drag(dx, dy);
                 }
-                if self.input.dragging && self.input.buttons_held.1 {
+                // (both buttons latch a switch: the mouse's, not a controller's trigger)
+                if !hand && self.input.dragging && self.input.buttons_held.1 {
                     p.release_keeping();
                 } else if precise_release {
                     p.release_precise();
