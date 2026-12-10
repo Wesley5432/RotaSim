@@ -215,6 +215,12 @@ fn a_plugin_reads_the_destination_its_status_and_the_distance_left() {
     let first = n.destination_report().unwrap().serial;
     n.set_destination(DVec2::new(0.0, 150.0), Some("Pickup".into()));
     assert_ne!(n.destination_report().unwrap().serial, first);
+    // a navigator made anew does not count from the start again
+    let mut other = map();
+    other.set_destination(DVec2::new(0.0, 150.0), Some("Pickup".into()));
+    let serial = n.destination_report().unwrap().serial;
+    assert_ne!(other.destination_report().unwrap().serial, serial);
+    assert_ne!(other.destination_report().unwrap().serial, first);
     n.cancel_destination();
     assert_eq!(n.destination_report(), None);
 }

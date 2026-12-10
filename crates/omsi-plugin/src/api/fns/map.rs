@@ -361,7 +361,7 @@ pub static FNS: &[ApiFn] = &[
         "map",
         [],
         "boolean",
-        "Takes away the destination set with `map.navigate`; the navigator goes back to the duty's route. A destination the driver or another plugin chose since then stays, and so do the driver's waypoints. `true` when one was taken away.",
+        "Takes away the destination set with `map.navigate`: the navigator goes on to the next waypoint the driver added, or back to the duty's route when there is none. A destination the driver or another plugin chose since then stays. `true` when one was taken away.",
         "unreleased",
         WorldWrite,
         false,

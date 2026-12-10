@@ -39,7 +39,8 @@ pub struct DestinationReport {
     /// The route distance left (m), once there is a route.
     pub distance: Option<f64>,
     /// Which destination this is: a new one for every destination set or taken up (from
-    /// the waypoints), the same for as long as it leads there, even to the same point again.
+    /// the waypoints), the same for as long as it leads there, even to the same point again,
+    /// and never one that another navigator handed out.
     pub serial: u64,
 }
 
@@ -87,7 +88,10 @@ impl Navigator {
             ..Default::default()
         };
         self.destination = Some(destination);
-        self.destination_serial += 1;
+        // from one counter for every navigator, so that a navigator made anew (another
+        // room, another map) never hands out a serial a plugin still holds
+        static SERIALS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        self.destination_serial = SERIALS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.city.waypoint_hits.clear();
         self.city.waypoint_remove.clear();
         self.next_turn = None;
