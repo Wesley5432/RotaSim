@@ -308,12 +308,18 @@ impl App {
             return;
         };
         let hands = vr.take_hand_input();
-        self.input.vr_walk = hands.walk;
+        // (a dialog that takes the keyboard stops the stick too)
+        self.input.vr_walk = if self.has_process_permission_prompt() {
+            glam::Vec2::ZERO
+        } else {
+            hands.walk
+        };
         let cab = hands.ray.is_some()
             && self.menus.game_menu.is_none()
             && self.menus.chooser.is_none()
             && self.menus.placing.is_none()
             && self.xr.vr_nav_edit.is_none()
+            && !self.menus.navigator.as_ref().is_some_and(|n| n.map_open())
             && !self.shell_takes_mouse()
             && !self.has_process_permission_prompt()
             && matches!(self.view.as_str(), "driver" | "pax" | "foot");
@@ -326,15 +332,15 @@ impl App {
             self.xr.vr_hand_ray = hands.ray;
             self.update_hover();
         }
-        // The trigger goes straight to the cab (`on_left`), not through `left_button`: the
-        // desktop cursor's panels (the developer tools, a mirror being placed) are not
-        // where the controller points.
+        // The trigger goes straight to the cab (`hand_click`), not through `left_button`:
+        // the desktop cursor's panels (the developer tools, a mirror being placed, the
+        // MileZero card, the navigator) are not where the controller points.
         for pressed in hands.clicks {
             if pressed == self.input.vr_hand_held {
                 continue;
             }
             self.input.vr_hand_held = pressed;
-            self.on_left(pressed);
+            self.hand_click(pressed);
         }
         if self.input.dragging && self.input.vr_hand_held {
             self.input.drag_delta.0 += hands.drag.0;
@@ -347,7 +353,7 @@ impl App {
     #[cfg(windows)]
     fn vr_hand_release(&mut self) {
         if std::mem::take(&mut self.input.vr_hand_held) {
-            self.on_left(false);
+            self.hand_click(false);
         }
     }
 
@@ -755,6 +761,21 @@ impl App {
             // a click anywhere else leaves the line and goes on to the game
             self.net.remotes.chat.blur();
         }
+        self.left_in_cab(pressed, false);
+    }
+
+    /// A VR controller's trigger (see [`Self::vr_hands`]): straight to the cab where the
+    /// hand points, past everything the desktop cursor clicks (panels, cards, the map).
+    #[cfg(windows)]
+    fn hand_click(&mut self, pressed: bool) {
+        let sim = self.player_to_drawn_pose();
+        self.left_in_cab(pressed, true);
+        self.player_back_to_sim_pose(sim);
+    }
+
+    /// The left button (or a controller's trigger, `hand`) on what the cursor's ray meets in
+    /// the world: the bus's switches, scenery pages and objects.
+    fn left_in_cab(&mut self, pressed: bool, hand: bool) {
         // in another player's bus: a passenger, whose clicks work nothing of it (they
         // went to the driver's game, which worked its switches for them)
         if self.view == "foot" && self.net.inside_remote.is_some() {
@@ -771,8 +792,10 @@ impl App {
         if self.view == "foot" && !self.foot_reaches_bus() {
             return;
         }
+        // (mouse steering takes the mouse's clicks, not a controller's)
         #[cfg(windows)]
-        if self.xr.vr.is_some()
+        if !hand
+            && self.xr.vr.is_some()
             && self.input.mouse_drive
             && self.menus.game_menu.is_none()
             && matches!(self.view.as_str(), "driver" | "pax")
@@ -785,7 +808,9 @@ impl App {
             }
             return;
         }
-        let precise_release = self.vr_active() && matches!(self.view.as_str(), "driver" | "pax");
+        // (a controller let go after the headset went off still lets go where it is)
+        let precise_release =
+            (hand || self.vr_active()) && matches!(self.view.as_str(), "driver" | "pax");
         let ray = self
             .camera
             .as_ref()
