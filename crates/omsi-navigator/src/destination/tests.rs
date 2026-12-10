@@ -200,7 +200,10 @@ fn a_plugin_reads_the_destination_its_status_and_the_distance_left() {
     n.global = Some(std::sync::Arc::new(network()));
     n.set_destination(DVec2::new(0.0, 150.0), Some("Pickup".into()));
     let r = n.destination_report().unwrap();
-    assert_eq!((r.status, r.distance, r.name.as_str()), ("pending", None, "Pickup"));
+    assert_eq!(
+        (r.status, r.distance, r.name.as_str()),
+        ("pending", None, "Pickup")
+    );
     n.follow_destination(&frame(DVec3::new(0.0, 10.0, 0.0)));
     let r = n.destination_report().unwrap();
     assert_eq!(r.status, "navigating");

@@ -350,9 +350,7 @@ pub static FNS: &[ApiFn] = &[
         false,
         |c, a| {
             let (x, y, name) = (a.num(0)?, a.num(1)?, a.opt_str(2)?);
-            Ok::<_, ApiError>(
-                x.is_finite() && y.is_finite() && c.io().map_navigate(x, y, name),
-            )
+            Ok::<_, ApiError>(x.is_finite() && y.is_finite() && c.io().map_navigate(x, y, name))
         }
     ),
     def!(

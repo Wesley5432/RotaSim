@@ -420,10 +420,7 @@ pub fn free_flight(world: &World, from: DVec3, step: DVec3) -> DVec3 {
         let up = side.cross(dir).normalize();
         to = from + dir * flight_length(len, free_length(world, from, dir, side, up, len));
     }
-    over_ground(
-        to,
-        world.camera_ground(to.x, to.y, to.z + GROUND_CLEARANCE),
-    )
+    over_ground(to, world.camera_ground(to.x, to.y, to.z + GROUND_CLEARANCE))
 }
 
 /// The part of a move of `want` metres the free camera makes with `free` metres clear.
