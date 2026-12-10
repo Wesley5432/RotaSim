@@ -1388,7 +1388,7 @@ The speed limit (km/h) of the lane the player's bus drives on (`nil` off the lan
 
 `omsi.map.stop_navigating()` → boolean
 
-Takes away the destination set with `map.navigate`; the navigator goes back to the duty's route. A destination the driver chose since then stays. `true` when one was taken away.
+Takes away the destination set with `map.navigate`; the navigator goes back to the duty's route. A destination the driver or another plugin chose since then stays, and so do the driver's waypoints. `true` when one was taken away.
 
 *Since unreleased. Permission: `ui`.*
 

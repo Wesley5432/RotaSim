@@ -418,6 +418,8 @@ pub struct Navigator {
     destination: Option<destination::Destination>,
     /// The route distance left to the destination, worked out in the last navigator frame.
     destination_left: Option<f32>,
+    /// Counts the destinations set ([`DestinationReport::serial`]).
+    destination_serial: u64,
     waypoints: Vec<destination::Destination>,
     duty_route: Option<Route>,
     entries: Vec<destination::EntryMarker>,
@@ -655,6 +657,7 @@ impl Navigator {
             route: Route::default(),
             destination: None,
             destination_left: None,
+            destination_serial: 0,
             waypoints: Vec::new(),
             duty_route: None,
             entries: Vec::new(),

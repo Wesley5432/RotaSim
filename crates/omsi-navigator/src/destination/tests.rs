@@ -210,6 +210,11 @@ fn a_plugin_reads_the_destination_its_status_and_the_distance_left() {
     assert!((r.distance.unwrap() - 140.0).abs() < 0.5, "{r:?}");
     n.follow_destination(&frame(DVec3::new(0.0, 110.0, 0.0)));
     assert!((n.destination_report().unwrap().distance.unwrap() - 40.0).abs() < 0.5);
+    // the same destination keeps its serial as it is followed; set again, even at the same
+    // point, it is another one
+    let first = n.destination_report().unwrap().serial;
+    n.set_destination(DVec2::new(0.0, 150.0), Some("Pickup".into()));
+    assert_ne!(n.destination_report().unwrap().serial, first);
     n.cancel_destination();
     assert_eq!(n.destination_report(), None);
 }

@@ -636,11 +636,11 @@ impl PluginIo for Game {
     fn map_place_on_road(&mut self, _: f64, _: f64) -> bool {
         true
     }
-    fn map_navigate(&mut self, x: f64, y: f64, name: Option<String>) -> bool {
+    fn map_navigate(&mut self, _owner: u64, x: f64, y: f64, name: Option<String>) -> bool {
         self.nav = Some((x, y, name.unwrap_or_default()));
         true
     }
-    fn map_stop_navigating(&mut self) -> bool {
+    fn map_stop_navigating(&mut self, _owner: u64) -> bool {
         self.nav.take().is_some()
     }
     fn map_navigation(&self) -> Option<Navigation> {

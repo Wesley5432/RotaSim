@@ -38,6 +38,9 @@ pub struct DestinationReport {
     pub status: &'static str,
     /// The route distance left (m), once there is a route.
     pub distance: Option<f64>,
+    /// Which destination this is: a new one for every destination set or taken up (from
+    /// the waypoints), the same for as long as it leads there, even to the same point again.
+    pub serial: u64,
 }
 
 impl Navigator {
@@ -61,6 +64,7 @@ impl Navigator {
             name: d.name.clone(),
             status,
             distance,
+            serial: self.destination_serial,
         })
     }
 
@@ -83,6 +87,7 @@ impl Navigator {
             ..Default::default()
         };
         self.destination = Some(destination);
+        self.destination_serial += 1;
         self.city.waypoint_hits.clear();
         self.city.waypoint_remove.clear();
         self.next_turn = None;

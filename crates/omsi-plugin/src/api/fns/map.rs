@@ -350,7 +350,10 @@ pub static FNS: &[ApiFn] = &[
         false,
         |c, a| {
             let (x, y, name) = (a.num(0)?, a.num(1)?, a.opt_str(2)?);
-            Ok::<_, ApiError>(x.is_finite() && y.is_finite() && c.io().map_navigate(x, y, name))
+            let owner = c.state().owner;
+            Ok::<_, ApiError>(
+                x.is_finite() && y.is_finite() && c.io().map_navigate(owner, x, y, name),
+            )
         }
     ),
     def!(
@@ -358,11 +361,14 @@ pub static FNS: &[ApiFn] = &[
         "map",
         [],
         "boolean",
-        "Takes away the destination set with `map.navigate`; the navigator goes back to the duty's route. A destination the driver chose since then stays. `true` when one was taken away.",
+        "Takes away the destination set with `map.navigate`; the navigator goes back to the duty's route. A destination the driver or another plugin chose since then stays, and so do the driver's waypoints. `true` when one was taken away.",
         "unreleased",
         Ui,
         false,
-        |c, _a| Ok::<_, ApiError>(c.io().map_stop_navigating())
+        |c, _a| {
+            let owner = c.state().owner;
+            Ok::<_, ApiError>(c.io().map_stop_navigating(owner))
+        }
     ),
     def!(
         "map.navigation",

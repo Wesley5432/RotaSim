@@ -2831,7 +2831,7 @@
       "name": "map.stop_navigating",
       "group": "map",
       "since": "unreleased",
-      "doc": "Takes away the destination set with `map.navigate`; the navigator goes back to the duty's route. A destination the driver chose since then stays. `true` when one was taken away.",
+      "doc": "Takes away the destination set with `map.navigate`; the navigator goes back to the duty's route. A destination the driver or another plugin chose since then stays, and so do the driver's waypoints. `true` when one was taken away.",
       "params": [],
       "returns": "boolean",
       "multi": false,
