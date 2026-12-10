@@ -333,6 +333,8 @@ R.on("tk", function(de, f)
   if not corrida.remota or corrida.remota ~= de then return end
   if estado ~= "oferta" and estado ~= "confirmando" then return end
   if vencedor == R.eu() then
+    -- (só depois de o motorista aceitar: quem ofereceu não põe ninguém a buscar sem ele)
+    if estado ~= "confirmando" then return end
     comecar_busca()
   elseif vencedor == 0 then
     largar_oferta("A corrida já não está disponível.")

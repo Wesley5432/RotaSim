@@ -740,6 +740,21 @@ fn the_game_modes_ignore_hostile_messages() {
     // a real offer; a third player's "taken" does not take it away
     from(&p, 2, "MJ1;of;200007;400;50;0;1400;50;0;135;1200;1;3;10;47");
     step(&mut p, &mut g, 1, &mut toasts);
+    // its owner awarding it before the driver accepted sends nobody to the pickup
+    from(&p, 2, "MJ1;tk;200007;1");
+    step(&mut p, &mut g, 1, &mut toasts);
+    assert!(
+        !toasts.iter().any(|t| t.starts_with("Busque ")),
+        "{toasts:?}"
+    );
+    // (the phone still only shows the offer's pickup)
+    assert!(
+        g.nav
+            .as_ref()
+            .is_some_and(|n| n.2.starts_with("Embarque de ")),
+        "{:?}",
+        g.nav
+    );
     p.ui.borrow_mut().click(o, "uber", Some("aceitar"));
     step(&mut p, &mut g, 1, &mut toasts);
     from(&p, 3, "MJ1;tk;200007;0");
