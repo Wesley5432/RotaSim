@@ -29,7 +29,41 @@ pub(super) struct Destination {
     retry_in: f32,
 }
 
+/// Where the navigator is leading the driver, for a plugin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DestinationReport {
+    pub at: DVec2,
+    pub name: String,
+    /// `pending`, `navigating`, `rerouting`, `unreachable` or `arrived`.
+    pub status: &'static str,
+    /// The route distance left (m), once there is a route.
+    pub distance: Option<f64>,
+}
+
 impl Navigator {
+    /// The destination the navigator leads to now, if any.
+    pub fn destination_report(&self) -> Option<DestinationReport> {
+        let d = self.destination.as_ref()?;
+        let status = match d.status {
+            DestinationStatus::Pending => "pending",
+            DestinationStatus::Unreachable => "unreachable",
+            DestinationStatus::Arrived => "arrived",
+            DestinationStatus::Navigating if self.route.off_for > OFF_ROUTE_AFTER => "rerouting",
+            DestinationStatus::Navigating => "navigating",
+        };
+        let distance = match d.status {
+            DestinationStatus::Arrived => Some(0.0),
+            DestinationStatus::Navigating => self.destination_left.map(f64::from),
+            _ => None,
+        };
+        Some(DestinationReport {
+            at: d.at,
+            name: d.name.clone(),
+            status,
+            distance,
+        })
+    }
+
     /// Choose any finite world point, without changing the player's duty.
     pub fn set_destination(&mut self, at: DVec2, name: Option<String>) {
         if !at.is_finite() {

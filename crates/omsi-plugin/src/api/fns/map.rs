@@ -340,6 +340,57 @@ pub static FNS: &[ApiFn] = &[
         }
     ),
     def!(
+        "map.navigate",
+        "map",
+        [p("x", "number"), p("y", "number"), o("name", "string")],
+        "boolean",
+        "Leads the navigator to a map point, as a destination chosen on the city map: the route, the turns and the distance left, beside the player's duty. `name` (default: the place there) heads its card. A later call moves it; the driver can still choose another.",
+        "unreleased",
+        Ui,
+        false,
+        |c, a| {
+            let (x, y, name) = (a.num(0)?, a.num(1)?, a.opt_str(2)?);
+            Ok::<_, ApiError>(
+                x.is_finite() && y.is_finite() && c.io().map_navigate(x, y, name),
+            )
+        }
+    ),
+    def!(
+        "map.stop_navigating",
+        "map",
+        [],
+        "boolean",
+        "Takes away the destination set with `map.navigate`; the navigator goes back to the duty's route. A destination the driver chose since then stays. `true` when one was taken away.",
+        "unreleased",
+        Ui,
+        false,
+        |c, _a| Ok::<_, ApiError>(c.io().map_stop_navigating())
+    ),
+    def!(
+        "map.navigation",
+        "map",
+        [],
+        "table or nil",
+        "Where the navigator leads now (set by this plugin, another or the driver): `{x, y, name, status, distance}`. `status` is `pending` (working out the route), `navigating`, `rerouting` (off the route), `unreachable` or `arrived`; `distance` is the route's metres left, once there is a route.",
+        "unreleased",
+        None,
+        false,
+        |c, _a| {
+            Ok::<_, ApiError>(c.io().map_navigation().map(|n| {
+                let mut r = vec![
+                    ("x", Value::from(n.x)),
+                    ("y", Value::from(n.y)),
+                    ("name", n.name.into()),
+                    ("status", n.status.into()),
+                ];
+                if let Some(d) = n.distance {
+                    r.push(("distance", Value::from(d)));
+                }
+                rec(r)
+            }))
+        }
+    ),
+    def!(
         "map.tile",
         "map",
         [],

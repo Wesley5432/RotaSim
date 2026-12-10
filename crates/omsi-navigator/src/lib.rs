@@ -416,6 +416,8 @@ pub struct Navigator {
     route: Route,
     /// A free-drive destination temporarily owns `route`; timetable updates use `duty_route`.
     destination: Option<destination::Destination>,
+    /// The route distance left to the destination, worked out in the last navigator frame.
+    destination_left: Option<f32>,
     waypoints: Vec<destination::Destination>,
     duty_route: Option<Route>,
     entries: Vec<destination::EntryMarker>,
@@ -652,6 +654,7 @@ impl Navigator {
             roads: None,
             route: Route::default(),
             destination: None,
+            destination_left: None,
             waypoints: Vec::new(),
             duty_route: None,
             entries: Vec::new(),
@@ -1383,6 +1386,7 @@ pub use build::{Built, MapGround};
 mod city_map;
 mod cull;
 mod destination;
+pub use destination::DestinationReport;
 mod remote;
 pub use remote::RemoteNav;
 mod remote_picture;

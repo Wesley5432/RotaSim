@@ -589,6 +589,34 @@ function M.quadro(dt)
   end
 end
 
+--- Para o celular: o app (nome, ganhos de hoje, a situação em uma linha) e, quando há, o
+--- lugar aonde ir agora.
+function M.app()
+  local c = corrida
+  local linha = ({
+    offline = "Offline. Fique online para receber corridas.",
+    esperando = string.format("Procurando passageiros…  ·  dinâmico %.1fx", dinamica()),
+    confirmando = "Confirmando a corrida…",
+  })[estado]
+  local alvo
+  if c and (estado == "oferta") then
+    linha = string.format("Nova corrida: %s  ·  %s", c.nome, C.reais(c.estimativa * (1 - cfg.uber_taxa / 100)))
+    alvo = { lugar = c.origem, titulo = "Embarque de " .. c.nome, cor = "#1DB954" }
+  elseif c and (estado == "buscando" or estado == "embarque") then
+    linha = estado == "embarque" and "Embarcando…" or "Pare na coluna verde e abra a porta."
+    alvo = { lugar = c.origem, titulo = "Buscar " .. c.nome, cor = "#1DB954" }
+  elseif c and (estado == "viagem" or estado == "desembarque") then
+    linha = string.format("Conforto %.0f%%  %s", c.conforto, C.estrelas(c.conforto / 20))
+    alvo = { lugar = c.destino, titulo = "Levar " .. c.nome, cor = "#2F7DF6" }
+  end
+  return {
+    nome = "RotaSim Motorista", icone = M.icone, cor = M.cor, ganhos = hoje.ganhos,
+    linha = linha or "", alvo = alvo,
+    botoes = estado == "oferta" and { { "aceitar", "Aceitar", "check" }, { "recusar", "Recusar", "close" } }
+      or estado == "offline" and { { "online", "Ficar online", "power_settings_new" } } or nil,
+  }
+end
+
 function M.resumo()
   return string.format("%d corridas · nota %.2f · %s", carreira.corridas, nota_media(), C.reais(carreira.ganhos))
 end

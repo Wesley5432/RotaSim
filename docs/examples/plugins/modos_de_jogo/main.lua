@@ -17,9 +17,11 @@
 
 local C = require("comum")
 local R = require("rede")
+local celular = require("celular")
 local ui = omsi.ui
 
 local cfg = omsi.plugin.settings({
+  { key = "celular", type = "bool", label = "Celular com GPS no navegador (Shift+N)", default = true },
   { key = "marcadores", type = "bool", label = "Colunas de luz nos pontos de embarque e entrega", default = true },
   { key = "uber_intervalo", type = "number", label = "App: segundos entre pedidos (média)", default = 45, min = 10, max = 300, step = 5 },
   { key = "uber_tempo_aceite", type = "number", label = "App: segundos para aceitar", default = 20, min = 5, max = 60, step = 5 },
@@ -56,6 +58,7 @@ local seletor_aberto = false
 
 local function aplicar_cfg()
   C.marcadores_ligados = cfg.marcadores
+  celular.ligado = cfg.celular
   R.anunciar = cfg.anunciar_chat
   for _, m in pairs(modulos) do m.configurar(cfg) end
 end
@@ -82,6 +85,7 @@ local function parar()
     ativo.desativar()
     ativo = nil
   end
+  celular.atualizar(nil)
 end
 
 -- ---------------------------------------------------------------------------------------
@@ -182,8 +186,9 @@ omsi.on("ui_click", function(painel, elemento)
     if elemento == "fechar" then fechar_seletor()
     elseif elemento == "config" then fechar_seletor(); omsi.plugin.show_settings(true)
     elseif elemento and elemento:match("^modo_") then escolher(elemento:sub(6)) end
-  elseif ativo and painel == ativo.id then
+  elseif ativo and (painel == ativo.id or painel == celular.PAINEL) then
     ativo.clique(elemento)
+    celular.atualizar(ativo)
   end
 end)
 
@@ -222,6 +227,7 @@ end)
 omsi.on("setting", function(chave, valor)
   cfg[chave] = valor
   aplicar_cfg()
+  if chave == "celular" then celular.atualizar(ativo) end
   if chave == "marcadores" then
     for _, m in pairs(modulos) do m.remarcar() end
   end
@@ -231,6 +237,11 @@ omsi.on("frame", function(dt)
   if not ativo then return end
   ativo.quadro(dt) -- (segundos de jogo: andam mais rápido com o tempo acelerado)
   if ativo and ativo.fisica then ativo.fisica(dt) end
+end)
+
+-- o celular: duas vezes por segundo
+omsi.every(0.5, function()
+  celular.atualizar(ativo)
 end)
 
 omsi.every(5, function()

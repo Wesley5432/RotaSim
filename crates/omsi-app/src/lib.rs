@@ -846,6 +846,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             vehicle_about: std::collections::HashMap::new(),
             hud: None,
             navigator: None,
+            plugin_destination: None,
             menu: None,
             hover_key: None,
             hover: None,

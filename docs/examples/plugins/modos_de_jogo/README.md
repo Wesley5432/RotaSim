@@ -20,6 +20,23 @@ compilado.
 | **Motorista de App** | fique online e aceite corridas. Busque o passageiro na coluna de luz verde (pare e abra a porta), leve-o até a coluna azul. Freadas, curvas fortes, excesso de velocidade, porta aberta andando e batidas tiram conforto, e o conforto vira a nota de 1 a 5 estrelas. Cinco estrelas às vezes rendem gorjeta. O preço tem bandeirada, valor por km e por minuto, taxa do aplicativo e dinâmico no horário de pico, de madrugada e com chuva. Há passageiros comuns, com pressa (pagam mais se você chegar antes da estimativa), com bagagem (embarque demorado), exigentes e idosos (sentem mais os trancos). |
 | **Caminhoneiro** | escolha um dos fretes do quadro: carga, peso, origem, destino, prazo e pagamento. Pare na coluna laranja e puxe o freio de mão para carregar; descarregue na coluna roxa. Com carga, o veículo arranca e freia como um mais pesado. Carga **frágil** sofre com trancos, carga **perigosa** tem tolerância menor no radar e multa grave, carga **urgente** (refrigerada, encomendas) tem prazo curto e a fruta estraga depois do prazo. Batidas estragam qualquer carga; o pagamento cai com a carga danificada e com o atraso, e sobe 10 % na entrega adiantada. O tacógrafo segue a Lei 13.103: depois de 5h30 de direção é preciso parar 30 minutos, ou vem multa. |
 
+## O celular
+
+Nos dois modos o navegador do jogo (**Shift+N**) vira um **celular** com o app do modo: hora,
+sinal e bateria em cima, o nome do app com os ganhos do dia e o **mapa com as ruas**. Por cima do
+mapa ficam a seta para o lugar aonde ir, a distância, a velocidade e, embaixo, para quem é e o
+nome do lugar:
+
+- **Motorista de App**: o embarque do passageiro, depois o destino da corrida. Uma corrida
+  oferecida pode ser aceita ou recusada direto no celular.
+- **Caminhoneiro**: a coleta da carga, depois a entrega, com o prazo e o estado da carga.
+
+Num jogo que já tem `omsi.map.navigate`, o navegador também **traça a rota pelas ruas** até lá,
+com as curvas, e a distância é a do caminho. Num jogo mais antigo a seta e a distância são em
+linha reta, marcadas *(reta)*. O celular precisa da tela inteira do navegador para plugins
+(`omsi.ui.version` 6; os cartões por cima do mapa, 8). Ele pode ser desligado nas
+configurações.
+
 Os dois modos dividem a mesma **carteira**, guardada entre as sessões, e cada um tem a sua
 carreira (corridas, nota média, fretes, toneladas, multas).
 
@@ -65,6 +82,7 @@ Em **Plugins → Modos de jogo → Configurações** (ou no botão do menu de mo
 
 | Configuração | Padrão |
 | --- | --- |
+| Celular com GPS no navegador (Shift+N) | ligado |
 | Colunas de luz nos pontos de embarque e entrega | ligado |
 | App: segundos entre pedidos (média) | 45 |
 | App: segundos para aceitar | 20 |
@@ -82,6 +100,7 @@ Em **Plugins → Modos de jogo → Configurações** (ou no botão do menu de mo
 | `main.lua` | o menu de modos, as configurações, os atalhos e os eventos |
 | `uber.lua` | o modo Motorista de App |
 | `caminhao.lua` | o modo Caminhoneiro |
+| `celular.lua` | o celular no navegador: o app, o mapa, a seta e a rota até o lugar |
 | `comum.lua` | os pontos do mapa, as colunas de luz, a direção, a carteira |
 | `rede.lua` | o multiplayer: as mensagens entre os jogos, o status e o ranking |
 

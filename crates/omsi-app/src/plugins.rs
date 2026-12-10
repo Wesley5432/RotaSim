@@ -1255,6 +1255,50 @@ impl PluginIo for Io<'_> {
         self.app_mut()
             .is_some_and(|a| pduty::place_on_road(a, x, y))
     }
+    fn map_navigate(&mut self, x: f64, y: f64, name: Option<String>) -> bool {
+        let Some(app) = self.app_mut() else {
+            return false;
+        };
+        let Some(nav) = app.menus.navigator.as_mut() else {
+            return false;
+        };
+        let at = glam::DVec2::new(x, y);
+        let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+        let same = nav
+            .destination_report()
+            .is_some_and(|d| d.at == at && name.as_ref().is_none_or(|n| *n == d.name));
+        if !same {
+            nav.set_destination(at, name);
+        }
+        app.menus.plugin_destination = Some(at);
+        true
+    }
+    fn map_stop_navigating(&mut self) -> bool {
+        let Some(app) = self.app_mut() else {
+            return false;
+        };
+        let Some(at) = app.menus.plugin_destination.take() else {
+            return false;
+        };
+        let Some(nav) = app.menus.navigator.as_mut() else {
+            return false;
+        };
+        if nav.destination_report().is_some_and(|d| d.at == at) {
+            nav.cancel_destination();
+            return true;
+        }
+        false
+    }
+    fn map_navigation(&self) -> Option<op::Navigation> {
+        let d = self.app()?.menus.navigator.as_ref()?.destination_report()?;
+        Some(op::Navigation {
+            x: d.at.x,
+            y: d.at.y,
+            name: d.name,
+            status: d.status.to_string(),
+            distance: d.distance,
+        })
+    }
     fn map_lane(&self, x: f64, y: f64) -> Option<op::Lane> {
         pduty::lane(self.app()?, x, y)
     }

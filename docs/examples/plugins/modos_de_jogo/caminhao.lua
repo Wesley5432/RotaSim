@@ -618,6 +618,25 @@ function M.fisica(dt)
   peso_da_carga(dt)
 end
 
+--- Para o celular: o app (nome, ganhos de hoje, a situação em uma linha) e, quando há, o
+--- lugar aonde ir agora.
+function M.app()
+  local f, alvo, linha = frete, nil, nil
+  if estado == "livre" then
+    linha = #quadro > 0 and string.format("%d fretes no quadro. Escolha um no painel.", #quadro)
+      or "Nenhum frete ainda: dirija um pouco."
+  elseif f and (estado == "coleta" or estado == "carregando") then
+    linha = estado == "carregando" and "Carregando… (freio de mão puxado)" or "Pare na coluna laranja e puxe o freio de mão."
+    alvo = { lugar = f.origem, titulo = "Coleta: " .. f.carga.nome, cor = "#F57C00" }
+  elseif f then
+    local resta = f.prazo - f.decorrido
+    linha = estado == "descarregando" and "Descarregando…"
+      or string.format("Prazo %s  ·  carga %.0f%%", resta >= 0 and omsi.fmt.duration(resta) or ("atrasado " .. omsi.fmt.duration(-resta)), f.integridade)
+    alvo = { lugar = f.destino, titulo = "Entrega: " .. f.carga.nome, cor = "#A64DFF" }
+  end
+  return { nome = "RotaSim Fretes", icone = M.icone, cor = M.cor, ganhos = hoje.ganhos, linha = linha or "", alvo = alvo }
+end
+
 function M.resumo()
   return string.format("%d fretes · %.0f t · %s", carreira.fretes, carreira.toneladas, C.reais(carreira.ganhos))
 end

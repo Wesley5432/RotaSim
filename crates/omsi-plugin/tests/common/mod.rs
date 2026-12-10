@@ -44,6 +44,8 @@ pub struct Game {
     pub ticket_asks: Vec<TicketAsk>,
     /// The plugins (owner marks) that leave the IBIS to the driver.
     pub ibis_holds: std::collections::BTreeSet<u64>,
+    /// Where the navigator leads (`map.navigate`): x, y and the name.
+    pub nav: Option<(f64, f64, String)>,
 }
 
 impl Game {
@@ -633,6 +635,25 @@ impl PluginIo for Game {
     }
     fn map_place_on_road(&mut self, _: f64, _: f64) -> bool {
         true
+    }
+    fn map_navigate(&mut self, x: f64, y: f64, name: Option<String>) -> bool {
+        self.nav = Some((x, y, name.unwrap_or_default()));
+        true
+    }
+    fn map_stop_navigating(&mut self) -> bool {
+        self.nav.take().is_some()
+    }
+    fn map_navigation(&self) -> Option<Navigation> {
+        let (x, y, name) = self.nav.clone()?;
+        let d = ((x - self.pos[0]).powi(2) + (y - self.pos[1]).powi(2)).sqrt();
+        Some(Navigation {
+            x,
+            y,
+            name,
+            status: "navigating".into(),
+            // (the streets' way: a little longer than the straight line)
+            distance: Some(d * 1.25),
+        })
     }
     fn map_lane(&self, _: f64, _: f64) -> Option<Lane> {
         Some(Lane {

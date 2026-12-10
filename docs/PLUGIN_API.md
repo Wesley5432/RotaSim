@@ -1319,6 +1319,28 @@ The map's name (its folder's).
 
 *Since 0.2.22.*
 
+### omsi.map.navigate
+
+`omsi.map.navigate(x, y, [name])` → boolean
+
+Leads the navigator to a map point, as a destination chosen on the city map: the route, the turns and the distance left, beside the player's duty. `name` (default: the place there) heads its card. A later call moves it; the driver can still choose another.
+
+Parameters: `x` number; `y` number; `name` string (optional).
+
+*Since unreleased. Permission: `ui`.*
+
+```lua
+omsi.map.navigate(1840, -320, "Pickup: Ana")
+```
+
+### omsi.map.navigation
+
+`omsi.map.navigation()` → table or nil
+
+Where the navigator leads now (set by this plugin, another or the driver): `{x, y, name, status, distance}`. `status` is `pending` (working out the route), `navigating`, `rerouting` (off the route), `unreachable` or `arrived`; `distance` is the route's metres left, once there is a route.
+
+*Since unreleased.*
+
 ### omsi.map.object
 
 `omsi.map.object(id)` → x, y, z, heading
@@ -1361,6 +1383,14 @@ Parameters: `x` number; `y` number.
 The speed limit (km/h) of the lane the player's bus drives on (`nil` off the lanes).
 
 *Since 0.2.22.*
+
+### omsi.map.stop_navigating
+
+`omsi.map.stop_navigating()` → boolean
+
+Takes away the destination set with `map.navigate`; the navigator goes back to the duty's route. A destination the driver chose since then stays. `true` when one was taken away.
+
+*Since unreleased. Permission: `ui`.*
 
 ### omsi.map.stops
 

@@ -355,7 +355,9 @@ fn the_game_modes_run_a_ride_and_a_freight_job() {
     // the mode chosen last time comes back by itself
     step(&mut p, &mut g, 2, &mut toasts);
     no_errors(&g);
-    assert_eq!(panel_ids(&p), ["uber"]);
+    // the mode's panel, and the phone in the navigator
+    assert_eq!(panel_ids(&p), ["uber", "celular"]);
+    assert_eq!(g.nav, None);
     let o = owner(&p);
 
     // --- App driver: online, an offer, accepted, picked up, dropped off
@@ -366,7 +368,8 @@ fn the_game_modes_run_a_ride_and_a_freight_job() {
         toasts.iter().any(|t| t.starts_with("Nova corrida")),
         "{toasts:?}"
     );
-    p.ui.borrow_mut().click(o, "uber", Some("aceitar"));
+    // accepted on the phone: the navigator leads to the pick-up
+    p.ui.borrow_mut().click(o, "celular", Some("aceitar"));
     step(&mut p, &mut g, 1, &mut toasts);
     let pickup = toasts
         .iter()
@@ -376,6 +379,33 @@ fn the_game_modes_run_a_ride_and_a_freight_job() {
                 .map(|(_, b)| b.to_string())
         })
         .expect("no pickup");
+    let (x, y, name) = g.nav.clone().expect("the navigator leads nowhere");
+    assert_eq!([x, y], places[pickup.as_str()]);
+    assert!(
+        name.starts_with("Buscar ") && name.ends_with(&pickup),
+        "{name}"
+    );
+    {
+        use omsi_plugin::ui::{Anchor, Kind};
+        let ui = p.ui.borrow();
+        let phone = &ui
+            .panels()
+            .iter()
+            .find(|e| e.id == "celular")
+            .unwrap()
+            .panel;
+        assert!(phone.anchor == Anchor::Navigator && phone.frame);
+        let cards = phone
+            .children
+            .iter()
+            .find_map(|e| match &e.kind {
+                Kind::Map { overlay, .. } => Some(overlay.len()),
+                _ => None,
+            })
+            .expect("no map on the phone");
+        // the way to go, the speed and where to
+        assert_eq!(cards, 3);
+    }
     at(&mut g, &pickup);
     g.doors = vec![1.0, 0.0];
     step(&mut p, &mut g, 30, &mut toasts);
@@ -384,9 +414,13 @@ fn the_game_modes_run_a_ride_and_a_freight_job() {
         .iter()
         .find_map(|t| t.split_once("Destino: ").map(|(_, b)| b.to_string()))
         .unwrap_or_else(|| panic!("nobody boarded: {toasts:?}"));
+    let (x, y, _) = g.nav.clone().expect("no way to the destination");
+    assert_eq!([x, y], places[dest.as_str()]);
     at(&mut g, &dest);
     step(&mut p, &mut g, 10, &mut toasts);
     no_errors(&g);
+    // the ride paid: nowhere to go until the next one
+    assert_eq!(g.nav, None);
     assert!(
         toasts.iter().any(|t| t.contains("avaliou ★★★★★")),
         "{toasts:?}"
@@ -407,13 +441,16 @@ fn the_game_modes_run_a_ride_and_a_freight_job() {
     p.ui.borrow_mut().click(o, "seletor", Some("modo_caminhao"));
     step(&mut p, &mut g, 1, &mut toasts);
     no_errors(&g);
-    assert_eq!(panel_ids(&p), ["caminhao"]);
+    assert_eq!(panel_ids(&p), ["caminhao", "celular"]);
     p.ui.borrow_mut().click(o, "caminhao", Some("frete1"));
     step(&mut p, &mut g, 1, &mut toasts);
     let load_at = toasts
         .iter()
         .find_map(|t| t.split_once("Coleta em ").map(|(_, b)| b.to_string()))
         .unwrap_or_else(|| panic!("no freight job: {toasts:?}"));
+    let (x, y, name) = g.nav.clone().expect("no way to the load");
+    assert_eq!([x, y], places[load_at.as_str()]);
+    assert!(name.starts_with("Coleta: "), "{name}");
     at(&mut g, &load_at);
     step(&mut p, &mut g, 200, &mut toasts);
     no_errors(&g);
@@ -733,7 +770,7 @@ fn the_game_modes_ignore_hostile_messages() {
         step(&mut p, &mut g, 2, &mut toasts);
     }
     no_errors(&g);
-    assert_eq!(panel_ids(&p), ["caminhao"]);
+    assert_eq!(panel_ids(&p), ["caminhao", "celular"]);
     assert!(
         !toasts
             .iter()
