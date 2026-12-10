@@ -11,6 +11,8 @@ use windows::core::Interface;
 
 use omsi_render::{Camera, Lighting, Renderer, Scene};
 
+mod controllers;
+use controllers::Controllers;
 mod pointer;
 use pointer::HeadPointer;
 mod sync;
@@ -39,6 +41,15 @@ pub struct Vr {
     cursor_anchor: Option<UiAnchor>,
     cursor_surface_local: Option<Vec3>,
     head_pointer: HeadPointer,
+    /// The controllers (None: the runtime offered none of their bindings) and the hands
+    /// they are (`crate::hands`), with what they did since the game last took it.
+    controllers: Option<Controllers>,
+    hands: crate::hands::Hands,
+    hand_input: crate::hands::HandInput,
+    hand_trigger: [bool; 2],
+    /// Whether the game lets the controller point now (in the cab, no menu): else the
+    /// pointer is the head and mouse one, as without controllers.
+    hand_pointing: bool,
     cursor_menu_open: bool,
     zoom_from: f32,
     zoom_to: f32,
@@ -194,6 +205,9 @@ impl Vr {
         let space = session
             .create_reference_space(xr::ReferenceSpaceType::LOCAL, xr::Posef::IDENTITY)
             .context("create OpenXR local space")?;
+        let controllers = Controllers::new(&instance, &session)
+            .map_err(|e| log::warn!("OpenXR controllers unavailable ({e}): the mouse points"))
+            .ok();
         let view_type = xr::ViewConfigurationType::PRIMARY_STEREO;
         let views = instance.enumerate_view_configuration_views(system, view_type)?;
         if views.len() != 2 {
@@ -363,6 +377,11 @@ impl Vr {
             cursor_anchor: None,
             cursor_surface_local: None,
             head_pointer: HeadPointer::default(),
+            controllers,
+            hands: Default::default(),
+            hand_input: Default::default(),
+            hand_trigger: [false; 2],
+            hand_pointing: false,
             cursor_menu_open: false,
             zoom_from: 0.0,
             zoom_to: 0.0,
@@ -507,6 +526,68 @@ impl Vr {
         self.mirror_camera.map(|(camera, _)| camera)
     }
 
+    /// Where the pointing controller points now, in the world: it takes the mouse's place
+    /// as the cab's pointer while it is tracked.
+    pub fn hand_ray(&self) -> Option<(DVec3, Vec3)> {
+        self.hand_input.ray.filter(|_| self.hand_pointing)
+    }
+
+    /// The game says whether the controller points now (see `hand_pointing`), so the pointer
+    /// drawn and the ray picked with are always the same.
+    pub fn set_hand_pointing(&mut self, on: bool) {
+        self.hand_pointing = on;
+    }
+
+    /// What the controllers did since the last call: the trigger's presses and releases, the
+    /// wrist's drag and the walking stick (the ray stays, see [`Self::hand_ray`]).
+    pub fn take_hand_input(&mut self) -> crate::hands::HandInput {
+        let ray = self.hand_input.ray;
+        let walk = self.hand_input.walk;
+        let taken = std::mem::take(&mut self.hand_input);
+        self.hand_input.ray = ray;
+        self.hand_input.walk = walk;
+        taken
+    }
+
+    /// The controllers at the frame's display time, as world rays from the seated head
+    /// (`base`), added to what the game has not taken yet.
+    fn read_hands(&mut self, time: xr::Time, base: &Camera, origin: Vec3, origin_rotation: Quat) {
+        let Some(controllers) = self.controllers.as_ref() else {
+            return;
+        };
+        let frames = match controllers.frame(&self.session, &self.space, time, self.hand_trigger) {
+            Ok(frames) => frames,
+            Err(e) => {
+                log::warn!("OpenXR controllers: {e}");
+                self.lose_hands();
+                return;
+            }
+        };
+        self.hand_trigger = frames.map(|f| f.trigger);
+        let input = self.hands.update(frames, |pose| {
+            crate::hands::tracked_ray(base, origin, origin_rotation, pose)
+        });
+        let pending = &mut self.hand_input;
+        pending.ray = input.ray;
+        pending.walk = input.walk;
+        pending.clicks.extend(input.clicks);
+        pending.drag.0 += input.drag.0;
+        pending.drag.1 += input.drag.1;
+    }
+
+    /// No controller sample this frame (the headset off the head, the frame not shown, the
+    /// views lost): what the pointing hand held is let go, and nothing points or walks until
+    /// the next sample. A stale stick would otherwise keep the player walking.
+    fn lose_hands(&mut self) {
+        // (hand_trigger is kept: a squeezed trigger must fall below the release threshold,
+        // not just the press one, before it counts as let go)
+        let input = self.hands.lose();
+        let pending = &mut self.hand_input;
+        pending.ray = None;
+        pending.walk = glam::Vec2::ZERO;
+        pending.clicks.extend(input.clicks);
+    }
+
     pub fn render(
         &mut self,
         renderer: &mut Renderer,
@@ -532,6 +613,7 @@ impl Vr {
         }
         self.poll()?;
         if !self.running {
+            self.lose_hands();
             return Ok(false);
         }
         if self.stats_frames == 0 {
@@ -542,6 +624,7 @@ impl Vr {
         let wait_time = wait_start.elapsed();
         self.frame_stream.begin()?;
         if !frame.should_render {
+            self.lose_hands();
             self.frame_stream
                 .end(frame.predicted_display_time, self.blend, &[])?;
             return Ok(false);
@@ -552,6 +635,7 @@ impl Vr {
             &self.space,
         )?;
         if views.len() != 2 {
+            self.lose_hands();
             self.frame_stream
                 .end(frame.predicted_display_time, self.blend, &[])?;
             bail!("OpenXR stopped providing stereo views");
@@ -562,6 +646,7 @@ impl Vr {
         // still recenters the seated origin in poll().
         let valid = xr::ViewStateFlags::POSITION_VALID | xr::ViewStateFlags::ORIENTATION_VALID;
         if !view_state.contains(valid) {
+            self.lose_hands();
             self.frame_stream
                 .end(frame.predicted_display_time, self.blend, &[])?;
             return Ok(false);
@@ -635,6 +720,12 @@ impl Vr {
         // Driver cameras may look down at the dashboard by default. In VR the
         // headset supplies the player's pitch, so start from a level view.
         vr_base.pitch = 0.0;
+        self.read_hands(
+            frame.predicted_display_time,
+            &vr_base,
+            origin,
+            origin_rotation,
+        );
         let zoom = self.animated_zoom(zoom_active);
         let targets = [0, 1].map(|eye| {
             self.images[index].create_view(&wgpu::TextureViewDescriptor {
@@ -706,9 +797,11 @@ impl Vr {
                 .map(|anchor| anchor.transform(&ui_cameras[eye], ui_projections[eye]))
                 .unwrap_or(Mat4::IDENTITY)
         });
-        let cursor_visible = self
-            .head_pointer
-            .visible(menu_open || cockpit_pointer_enabled, Instant::now());
+        // (a controller in hand shows where it points for as long as it is tracked)
+        let cursor_visible = (!menu_open && cockpit_pointer_enabled && self.hand_ray().is_some())
+            || self
+                .head_pointer
+                .visible(menu_open || cockpit_pointer_enabled, Instant::now());
         let cursor_transforms = [0, 1].map(|eye| {
             self.cursor_anchor
                 .filter(|_| cursor_visible)
@@ -826,9 +919,21 @@ impl Vr {
             });
         } else {
             let camera = &eye_cameras[0];
-            let target =
-                self.cursor_target(cursor_position, desktop_size, camera, eye_projections[0]);
-            let direction = (target - camera.position).as_vec3().normalize_or_zero();
+            // The pointing controller's ray when one is tracked (the same ray the cab is
+            // picked with, see `hand_ray`), else the head and mouse ray.
+            let (from, direction, nearest) = match self.hand_ray() {
+                Some((origin, direction)) => (origin, direction, 0.05),
+                None => {
+                    let target = self.cursor_target(
+                        cursor_position,
+                        desktop_size,
+                        camera,
+                        eye_projections[0],
+                    );
+                    let direction = (target - camera.position).as_vec3().normalize_or_zero();
+                    (camera.position, direction, 0.3)
+                }
+            };
             // A recent surface hit supplies binocular depth, never the aim. Project
             // that depth onto the current ray so drawing and picking cannot diverge
             // while the headset or vehicle moves between hover updates.
@@ -837,14 +942,13 @@ impl Vr {
                 .zip(bus_pose)
                 .map(|(local, (position, rotation))| {
                     let hit = position + rotation.transform_point3(local).as_dvec3();
-                    (hit - camera.position)
-                        .as_vec3()
-                        .dot(direction)
-                        .clamp(0.3, 8.0)
+                    (hit - from).as_vec3().dot(direction).clamp(nearest, 8.0)
                 })
                 .unwrap_or(1.5);
-            let point = camera.position + (direction * distance).as_dvec3();
-            self.cursor_anchor = Some(UiAnchor::at(point, camera, fov, distance));
+            let point = from + (direction * distance).as_dvec3();
+            // (sized for how far it is from the eye, wherever the ray starts)
+            let seen = ((point - camera.position).length() as f32).max(0.05);
+            self.cursor_anchor = Some(UiAnchor::at(point, camera, fov, seen));
         }
         self.head_pointer
             .update(cursor_position, desktop_size, menu_open);

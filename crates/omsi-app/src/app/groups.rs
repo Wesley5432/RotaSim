@@ -41,6 +41,9 @@ pub(crate) struct VrState {
     /// Right mouse button toggles the headset picture zoom.
     #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) vr_zoom_active: bool,
+    /// The VR controller's ray the cab's hover was last worked out for.
+    #[cfg(windows)]
+    pub(crate) vr_hand_ray: Option<(glam::DVec3, glam::Vec3)>,
 }
 
 /// The bus path the host check last saw.
@@ -349,6 +352,12 @@ pub(crate) struct InputState {
     /// work nothing until it has the focus again (`App::input_lost` / `input_back`).
     pub(crate) input_away: bool,
     pub(crate) keys: hashbrown::HashSet<KeyCode>,
+    /// A VR controller's thumbstick, past its dead zone (x right, y forward, up to 1): it
+    /// walks as the WASD keys do, as far as it is pushed (`omsi_xr::hands`).
+    pub(crate) vr_walk: glam::Vec2,
+    /// The VR controller's trigger holds a switch (a press sent, its release not yet).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) vr_hand_held: bool,
     /// Door trigger groups currently held by the Shift+number shortcut. Keeping the
     /// release until physical key-up prevents latched button states and door chatter.
     pub(crate) door_key_triggers: hashbrown::HashMap<KeyCode, Vec<String>>,
