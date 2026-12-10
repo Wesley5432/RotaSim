@@ -781,17 +781,32 @@ fn the_game_modes_share_rides_and_convoys_in_multiplayer() {
             .any(|t| t.starts_with("Comboio completo! Bônus de R$")),
         "{toasts:?}"
     );
-    // an invitation of hers, taken from the freight board
+    // an invitation of hers with fragile cargo: a beginner's career does not carry it
     from_anna(&p, "MJ1;cv;200031;2;35;400;50;0;2400;50;0;900;1800;34");
     step(&mut p, &mut g, 1, &mut toasts);
     p.ui.borrow_mut().click(o, "caminhao", Some("conv1"));
     step(&mut p, &mut g, 1, &mut toasts);
     no_errors(&g);
-    assert!(sent(&g, "MJ1;cj;").contains(&(2, "MJ1;cj;200031".to_string())));
+    assert!(
+        sent(&g, "MJ1;cj;")
+            .iter()
+            .all(|(_, m)| m != "MJ1;cj;200031")
+    );
+    assert!(
+        toasts.iter().any(|t| t.starts_with("Carga frágil")),
+        "{toasts:?}"
+    );
+    // one the level allows, taken from the freight board
+    from_anna(&p, "MJ1;cv;200033;1;95;400;50;0;2400;50;0;900;1800;34");
+    step(&mut p, &mut g, 1, &mut toasts);
+    p.ui.borrow_mut().click(o, "caminhao", Some("conv1"));
+    step(&mut p, &mut g, 1, &mut toasts);
+    no_errors(&g);
+    assert!(sent(&g, "MJ1;cj;").contains(&(2, "MJ1;cj;200033".to_string())));
     assert!(
         toasts
             .iter()
-            .any(|t| t.starts_with("Comboio com Anna: 3.5 t de Eletrônicos")),
+            .any(|t| t.starts_with("Comboio com Anna: 9.5 t de Soja a granel")),
         "{toasts:?}"
     );
     p.finalize();

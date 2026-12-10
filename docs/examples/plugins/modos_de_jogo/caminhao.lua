@@ -425,9 +425,26 @@ R.on("en", function(de, c)
   end
 end)
 
+--- Por que a carreira deste jogo não deixa levar o frete `f` (nil: deixa).
+local function impedimento(f)
+  local n = nivel(carreira.xp)
+  if not pode_levar(f.carga, n) then
+    return f.carga.perigosa and "Carga perigosa: libera no nível 3." or "Carga frágil: libera no nível 2."
+  end
+  if f.toneladas > peso_maximo(n) then
+    return string.format("%.1f t: seu nível leva até %d t.", f.toneladas, peso_maximo(n))
+  end
+end
+
 local function aceitar_convite(i)
   local f = convites[i]
   if not f or estado ~= "livre" then return end
+  -- (o convite vem de outro jogo: a carreira de quem aceita é que decide)
+  local motivo = impedimento(f)
+  if motivo then
+    avisar(motivo, "lock", "#757575")
+    return
+  end
   table.remove(convites, i)
   frete = f
   mudar("coleta")
@@ -519,7 +536,8 @@ local function painel()
           { type = "text", text = "prazo " .. omsi.fmt.duration(f.prazo), size = 12, color = "#C8C8C8", grow = true },
           { type = "text", text = C.reais(f.valor), weight = "bold", color = "#81C784" },
         } },
-        { type = "button", id = "conv" .. i, text = "Entrar no comboio", icon = "group" },
+        impedimento(f) and { type = "text", text = impedimento(f), size = 12, color = "#E57373" }
+          or { type = "button", id = "conv" .. i, text = "Entrar no comboio", icon = "group" },
       } })
     end
     add({ type = "button", id = "atualizar", text = "Atualizar quadro", icon = "refresh" })
