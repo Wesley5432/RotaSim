@@ -273,6 +273,10 @@ omsi.on("setting", function(chave, valor)
   cfg[chave] = valor
   aplicar_cfg()
   if chave == "celular" then celular.atualizar(ativo) end
+  if chave == "economia" then
+    -- (na virada: o que rodou ligada é cobrado, e o tanque esquecido; ao religar, parte do zero)
+    E.trocou_veiculo()
+  end
   if chave == "economia" and modo == "onibus" then
     parar()
     iniciar()
@@ -305,7 +309,7 @@ end)
 
 omsi.on("stop", function()
   -- (o diesel e o desgaste ainda não cobrados entram no extrato antes de o plugin sair)
-  if E.ligada() then E.trocou_veiculo() end
+  E.trocou_veiculo()
   parar()
 end)
 
