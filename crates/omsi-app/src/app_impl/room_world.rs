@@ -214,6 +214,7 @@ impl App {
         self.gfx.route_arrows = Default::default();
         self.menus.editor = None;
         self.menus.navigator = None;
+        self.menus.plugin_destination = None;
         self.menus.pending_placement = None;
         self.menus.remote_added.clear();
         self.menus.placing = None;

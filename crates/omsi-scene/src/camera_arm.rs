@@ -403,10 +403,48 @@ pub fn lift_pivot(world: &World, pivot: DVec3) -> DVec3 {
     }
 }
 
+/// Where the free camera flies to from `from` when it is moved by `step`: no farther than the
+/// first wall, roof or slope in the way (the outside camera's rays of [`free_length`]), and
+/// never under the ground (at least [`GROUND_CLEARANCE`] over it). With nothing in the way
+/// it is `from + step`; moving away from a wall it touches is always free.
+pub fn free_flight(world: &World, from: DVec3, step: DVec3) -> DVec3 {
+    let len = step.length();
+    let mut to = from + step;
+    if len > 1e-6 {
+        let dir = step / len;
+        let side = if dir.z.abs() > 0.95 {
+            DVec3::X
+        } else {
+            dir.cross(DVec3::Z).normalize()
+        };
+        let up = side.cross(dir).normalize();
+        to = from + dir * flight_length(len, clear_length(world, from, dir, side, up, len, 0.0));
+    }
+    over_ground(to, world.camera_ground(to.x, to.y, to.z + GROUND_CLEARANCE))
+}
+
+/// The part of a move of `want` metres the free camera makes with `free` metres clear.
+fn flight_length(want: f64, free: f64) -> f64 {
+    want.min(free.max(0.0))
+}
+
+/// The clear length `free` held between `min` (or `want` when that is shorter) and `want`.
+fn held_length(free: f64, want: f64, min: f64) -> f64 {
+    free.clamp(min.min(want), want)
+}
+
+/// `p` raised to [`GROUND_CLEARANCE`] over the ground under it.
+fn over_ground(p: DVec3, ground: Option<f64>) -> DVec3 {
+    match ground {
+        Some(g) if p.z < g + GROUND_CLEARANCE => DVec3::new(p.x, p.y, g + GROUND_CLEARANCE),
+        _ => p,
+    }
+}
+
 /// How far the camera may go from `pivot` along the unit vector `dir` (at most `want`):
 /// the nearest hit of the five rays with scenery, less the margin, and the point where the
 /// middle ray comes within [`GROUND_CLEARANCE`] of the ground. `right`/`up` span the plane
-/// the side rays are spread in.
+/// the side rays are spread in. Never under [`ARM_MIN`] (or `want` when that is shorter).
 pub fn free_length(
     world: &World,
     pivot: DVec3,
@@ -414,6 +452,20 @@ pub fn free_length(
     right: DVec3,
     up: DVec3,
     want: f64,
+) -> f64 {
+    clear_length(world, pivot, dir, right, up, want, ARM_MIN.min(want))
+}
+
+/// [`free_length`] with its least length `min`: the free camera's moves are much shorter
+/// than the outside camera's arm, and a minimum of a metre let one through a wall.
+fn clear_length(
+    world: &World,
+    pivot: DVec3,
+    dir: DVec3,
+    right: DVec3,
+    up: DVec3,
+    want: f64,
+    min: f64,
 ) -> f64 {
     let reach = want + MARGIN;
     let offsets = [
@@ -514,7 +566,7 @@ pub fn free_length(
             t + step
         };
     }
-    let free = free.clamp(ARM_MIN.min(want), want);
+    let free = held_length(free, want, min);
     if debug() {
         static LAST: std::sync::Mutex<Option<(i64, String)>> = std::sync::Mutex::new(None);
         let key = (
@@ -602,6 +654,27 @@ mod tests {
             l = arm.update(want, free, DVec3::ZERO, 1.0 / 60.0);
         }
         l
+    }
+
+    #[test]
+    fn the_free_camera_stops_at_walls_and_stays_over_the_ground() {
+        // clear: the whole move; a wall 0.5 m ahead: half of it; touching one: none
+        assert_eq!(flight_length(2.0, 2.4), 2.0);
+        assert_eq!(flight_length(2.0, 0.5), 0.5);
+        assert_eq!(flight_length(2.0, -0.4), 0.0);
+        // a half-metre step with a wall 0.45 m ahead (0.05 m clear after the margin): the
+        // outside camera's metre minimum would let all of it through, the free camera's none
+        assert_eq!(held_length(0.05, 0.5, ARM_MIN), 0.5);
+        assert_eq!(flight_length(0.5, held_length(0.05, 0.5, 0.0)), 0.05);
+        assert_eq!(flight_length(0.5, held_length(-0.1, 0.5, 0.0)), 0.0);
+        // flown into the street: back up over it; above it: where it was; no ground: as is
+        let p = DVec3::new(1.0, 2.0, 99.8);
+        assert_eq!(
+            over_ground(p, Some(100.0)),
+            DVec3::new(1.0, 2.0, 100.0 + GROUND_CLEARANCE)
+        );
+        assert_eq!(over_ground(p, Some(90.0)), p);
+        assert_eq!(over_ground(p, None), p);
     }
 
     #[test]

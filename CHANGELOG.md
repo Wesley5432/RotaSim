@@ -12,7 +12,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **New ways to play: app driver and trucker** - an example plugin,
   [`docs/examples/plugins/modos_de_jogo`](docs/examples/plugins/modos_de_jogo/README.md), adds
-  *Modos de jogo* to the pause menu (or Ctrl+Shift+M). As an **app driver** you go online, accept
+  *Modos de jogo* to the pause menu (or Ctrl+Shift+J). As an **app driver** you go online, accept
   ride offers, pick passengers up at a green beacon and drop them at a blue one, and they rate the
   ride by how smoothly you drove (surge pricing at rush hour, at night and in the rain; tips for
   five stars). As a **trucker** you take a job from the freight board, load and unload with the
@@ -23,6 +23,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   players who have it see each other's mode and earnings in the mode menu, a ride offer also goes
   to the other app drivers near the pick-up (the first to accept gets it), and truckers can invite
   each other to a convoy (15 % more each when they deliver within 3 minutes of each other).
+- **The game modes' menu moved to Ctrl+Shift+J** - Ctrl+Shift+M is the game's mirror panel
+  editor in the cab, and it opened both.
+- **A phone with GPS in the game modes** - in both modes the navigator (Shift+N) becomes the
+  driver's phone: the mode's app with the day's earnings, the navigator's map, and over it the
+  turn, the distance and who and where to (the passenger's pick-up and then the destination; the
+  load and then the delivery). A ride offer can be accepted or declined on the phone.
+- **Plugins can lead the navigator** - `omsi.map.navigate(x, y, name)` gives the navigator a
+  destination as if chosen on the city map (the route along the streets, the turns, the distance
+  left), `omsi.map.stop_navigating()` takes it away again and `omsi.map.navigation()` reads where
+  it leads, its status and the route distance left.
 
 ## 0.1.1 (RotaSim, 2026-12-07)
 

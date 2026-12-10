@@ -194,6 +194,38 @@ fn frame(bus: DVec3) -> NavFrame<'static> {
 }
 
 #[test]
+fn a_plugin_reads_the_destination_its_status_and_the_distance_left() {
+    let mut n = map();
+    assert_eq!(n.destination_report(), None);
+    n.global = Some(std::sync::Arc::new(network()));
+    n.set_destination(DVec2::new(0.0, 150.0), Some("Pickup".into()));
+    let r = n.destination_report().unwrap();
+    assert_eq!(
+        (r.status, r.distance, r.name.as_str()),
+        ("pending", None, "Pickup")
+    );
+    n.follow_destination(&frame(DVec3::new(0.0, 10.0, 0.0)));
+    let r = n.destination_report().unwrap();
+    assert_eq!(r.status, "navigating");
+    assert!((r.distance.unwrap() - 140.0).abs() < 0.5, "{r:?}");
+    n.follow_destination(&frame(DVec3::new(0.0, 110.0, 0.0)));
+    assert!((n.destination_report().unwrap().distance.unwrap() - 40.0).abs() < 0.5);
+    // the same destination keeps its serial as it is followed; set again, even at the same
+    // point, it is another one
+    let first = n.destination_report().unwrap().serial;
+    n.set_destination(DVec2::new(0.0, 150.0), Some("Pickup".into()));
+    assert_ne!(n.destination_report().unwrap().serial, first);
+    // a navigator made anew does not count from the start again
+    let mut other = map();
+    other.set_destination(DVec2::new(0.0, 150.0), Some("Pickup".into()));
+    let serial = n.destination_report().unwrap().serial;
+    assert_ne!(other.destination_report().unwrap().serial, serial);
+    assert_ne!(other.destination_report().unwrap().serial, first);
+    n.cancel_destination();
+    assert_eq!(n.destination_report(), None);
+}
+
+#[test]
 fn destination_progress_and_arrival_use_the_road_endpoint() {
     let mut n = map();
     n.global = Some(std::sync::Arc::new(network()));

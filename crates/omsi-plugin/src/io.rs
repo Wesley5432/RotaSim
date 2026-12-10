@@ -521,6 +521,20 @@ pub trait PluginIo {
     fn map_place_on_road(&mut self, _x: f64, _y: f64) -> bool {
         false
     }
+    /// Lead the navigator to a map point, as a destination chosen on the city map, for the
+    /// plugin `owner` (its [`crate::api::PluginState::owner`]).
+    fn map_navigate(&mut self, _owner: u64, _x: f64, _y: f64, _name: Option<String>) -> bool {
+        false
+    }
+    /// Stop leading to the destination the plugin `owner` set, if the navigator still leads
+    /// there (one the driver or another plugin chose since stays, and so do the waypoints).
+    fn map_stop_navigating(&mut self, _owner: u64) -> bool {
+        false
+    }
+    /// Where the navigator leads now.
+    fn map_navigation(&self) -> Option<Navigation> {
+        None
+    }
     /// The traffic lane nearest to x, y.
     fn map_lane(&self, _x: f64, _y: f64) -> Option<Lane> {
         None
@@ -1156,6 +1170,18 @@ pub struct MapStop {
     pub id: i64,
     pub name: String,
     pub pos: [f64; 4],
+}
+
+/// The navigator's destination (`map.navigation`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Navigation {
+    pub x: f64,
+    pub y: f64,
+    pub name: String,
+    /// `pending`, `navigating`, `rerouting`, `unreachable` or `arrived`.
+    pub status: String,
+    /// The route distance left (m), once there is a route.
+    pub distance: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

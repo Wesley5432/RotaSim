@@ -1,6 +1,6 @@
 -- plugins/modos_de_jogo/main.lua: novas maneiras de jogar o RotaSim (e o openOMSI).
 --
--- Escolha o modo no menu de pausa (Esc → "Modos de jogo") ou com Ctrl+Shift+M:
+-- Escolha o modo no menu de pausa (Esc → "Modos de jogo") ou com Ctrl+Shift+J:
 --
 --   Ônibus              o jogo de sempre: o plugin fica quieto
 --   Motorista de App    corridas por aplicativo, com nota, preço dinâmico e gorjeta (uber.lua)
@@ -17,9 +17,11 @@
 
 local C = require("comum")
 local R = require("rede")
+local celular = require("celular")
 local ui = omsi.ui
 
 local cfg = omsi.plugin.settings({
+  { key = "celular", type = "bool", label = "Celular com GPS no navegador (Shift+N)", default = true },
   { key = "marcadores", type = "bool", label = "Colunas de luz nos pontos de embarque e entrega", default = true },
   { key = "uber_intervalo", type = "number", label = "App: segundos entre pedidos (média)", default = 45, min = 10, max = 300, step = 5 },
   { key = "uber_tempo_aceite", type = "number", label = "App: segundos para aceitar", default = 20, min = 5, max = 60, step = 5 },
@@ -56,6 +58,7 @@ local seletor_aberto = false
 
 local function aplicar_cfg()
   C.marcadores_ligados = cfg.marcadores
+  celular.ligado = cfg.celular
   R.anunciar = cfg.anunciar_chat
   for _, m in pairs(modulos) do m.configurar(cfg) end
 end
@@ -82,6 +85,7 @@ local function parar()
     ativo.desativar()
     ativo = nil
   end
+  celular.atualizar(nil)
 end
 
 -- ---------------------------------------------------------------------------------------
@@ -131,7 +135,7 @@ local function seletor()
     { type = "button", id = "config", text = "Configurações", icon = "settings", grow = true },
     { type = "button", id = "fechar", text = "Fechar", icon = "close", grow = true },
   } }
-  filhos[#filhos + 1] = { type = "text", text = "Ctrl+Shift+M abre este menu · Ctrl+Shift+A aceita · Ctrl+Shift+X recusa", size = 11, color = "#9E9E9E", align = "center" }
+  filhos[#filhos + 1] = { type = "text", text = "Ctrl+Shift+J abre este menu · Ctrl+Shift+A aceita · Ctrl+Shift+X recusa", size = 11, color = "#9E9E9E", align = "center" }
   return { anchor = "center", width = 460, accent = "#F47F30", children = filhos }
 end
 
@@ -171,7 +175,7 @@ omsi.on("menu_item", function(id)
   if id == "modos" then abrir_seletor() end
 end)
 
-omsi.input.hotkey("Ctrl+Shift+KeyM", function()
+omsi.input.hotkey("Ctrl+Shift+KeyJ", function()
   if seletor_aberto then fechar_seletor() else abrir_seletor() end
 end)
 omsi.input.hotkey("Ctrl+Shift+KeyA", function() if ativo then ativo.atalho("sim") end end)
@@ -182,8 +186,9 @@ omsi.on("ui_click", function(painel, elemento)
     if elemento == "fechar" then fechar_seletor()
     elseif elemento == "config" then fechar_seletor(); omsi.plugin.show_settings(true)
     elseif elemento and elemento:match("^modo_") then escolher(elemento:sub(6)) end
-  elseif ativo and painel == ativo.id then
+  elseif ativo and (painel == ativo.id or painel == celular.PAINEL) then
     ativo.clique(elemento)
+    celular.atualizar(ativo)
   end
 end)
 
@@ -222,6 +227,7 @@ end)
 omsi.on("setting", function(chave, valor)
   cfg[chave] = valor
   aplicar_cfg()
+  if chave == "celular" then celular.atualizar(ativo) end
   if chave == "marcadores" then
     for _, m in pairs(modulos) do m.remarcar() end
   end
@@ -231,6 +237,11 @@ omsi.on("frame", function(dt)
   if not ativo then return end
   ativo.quadro(dt) -- (segundos de jogo: andam mais rápido com o tempo acelerado)
   if ativo and ativo.fisica then ativo.fisica(dt) end
+end)
+
+-- o celular: duas vezes por segundo
+omsi.every(0.5, function()
+  celular.atualizar(ativo)
 end)
 
 omsi.every(5, function()
@@ -250,7 +261,7 @@ end)
 if modo ~= "onibus" then
   iniciar()
   if ativo then
-    ui.toast("Modo " .. ativo.nome .. ". Ctrl+Shift+M troca de modo.", { title = "Modos de jogo", icon = "sports_esports", color = ativo.cor })
+    ui.toast("Modo " .. ativo.nome .. ". Ctrl+Shift+J troca de modo.", { title = "Modos de jogo", icon = "sports_esports", color = ativo.cor })
   end
 end
 

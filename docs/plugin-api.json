@@ -2719,6 +2719,42 @@
       "permission": null
     },
     {
+      "name": "map.navigate",
+      "group": "map",
+      "since": "unreleased",
+      "doc": "Leads the navigator to a map point, as a destination chosen on the city map: the route, the turns and the distance left, beside the player's duty. `name` (default: the place there) heads its card. A later call moves it; the driver can still choose another.",
+      "params": [
+        {
+          "name": "x",
+          "type": "number",
+          "optional": false
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "optional": false
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "world_write"
+    },
+    {
+      "name": "map.navigation",
+      "group": "map",
+      "since": "unreleased",
+      "doc": "Where the navigator leads now (set by this plugin, another or the driver): `{x, y, name, status, distance}`. `status` is `pending` (working out the route), `navigating`, `rerouting` (off the route), `unreachable` or `arrived`; `distance` is the route's metres left, once there is a route.",
+      "params": [],
+      "returns": "table or nil",
+      "multi": false,
+      "permission": null
+    },
+    {
       "name": "map.object",
       "group": "map",
       "since": "0.2.22",
@@ -2790,6 +2826,16 @@
       "returns": "number or nil",
       "multi": false,
       "permission": null
+    },
+    {
+      "name": "map.stop_navigating",
+      "group": "map",
+      "since": "unreleased",
+      "doc": "Takes away the destination set with `map.navigate`: the navigator goes on to the next waypoint the driver added, or back to the duty's route when there is none. A destination the driver or another plugin chose since then stays. `true` when one was taken away.",
+      "params": [],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "world_write"
     },
     {
       "name": "map.stops",

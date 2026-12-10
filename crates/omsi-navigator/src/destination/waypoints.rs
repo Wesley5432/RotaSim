@@ -105,6 +105,11 @@ impl Navigator {
             self.follow_active_destination(f);
         }
         self.plan_waypoint_paths(f);
+        self.destination_left = self
+            .global
+            .as_deref()
+            .or(f.traffic.map(|t| &t.net))
+            .and_then(|n| self.destination_distance(n));
     }
 
     fn plan_waypoint_paths(&mut self, f: &NavFrame) {

@@ -630,7 +630,7 @@ Scenery objects can also have Lua scripts, named with `[lua_script]` in the `.sc
 | `storage` | `omsi.storage` and `omsi.files` |
 | `vehicle_write` | driving the player's bus: variables, triggers, doors, IBIS |
 | `traffic_write` | changing AI traffic, people and other vehicles |
-| `world_write` | time, weather, duty, teleport, game commands |
+| `world_write` | time, weather, duty, teleport, game commands, the navigator's destination |
 | `camera` | moving the camera |
 | `audio` | playing sounds |
 | `network_local` | `omsi.send` (UDP to this computer) |
@@ -1293,5 +1293,5 @@ Complete plugins to start from. Each one runs in the game's tests against a stan
 | [`telemetry_hud.lua`](examples/plugins/telemetry_hud.lua) | a HUD with speed chart, gear, rpm, fuel, passengers, speed limit and the light ahead; a red-light warning; the values as JSON over UDP |
 | [`passenger_log.lua`](examples/plugins/passenger_log.lua) | every boarding passenger in `game.log`: age, stops, the ticket they will ask for |
 | [`reduced_tickets.lua`](examples/plugins/reduced_tickets.lua) | every adult asks for the reduced fare |
-| [`modos_de_jogo/`](examples/plugins/modos_de_jogo/README.md) | new ways to play, chosen from the pause menu: an app driver mode (ride offers, pick-up and drop-off beacons, comfort rating, surge pricing, tips) and a trucker mode (a freight board, loading with the parking brake, cargo weight felt by the vehicle, fragile and dangerous loads, deadlines, speed cameras, a tachograph); a folder plugin split into modules with `require`, 3D beacons and lights, storage shared by both modes; in multiplayer, `omsi.lan.send` messages for a shared ride market decided by whoever offered the ride, convoys and a ranking |
+| [`modos_de_jogo/`](examples/plugins/modos_de_jogo/README.md) | new ways to play, chosen from the pause menu: an app driver mode (ride offers, pick-up and drop-off beacons, comfort rating, surge pricing, tips) and a trucker mode (a freight board, loading with the parking brake, cargo weight felt by the vehicle, fragile and dangerous loads, deadlines, speed cameras, a tachograph); a folder plugin split into modules with `require`, 3D beacons and lights, storage shared by both modes; in multiplayer, `omsi.lan.send` messages for a shared ride market decided by whoever offered the ride, convoys and a ranking; a phone in the navigator frame (`map` element with `overlay` cards) that leads the navigator to the pick-up or the load with `omsi.map.navigate` |
 | [`weather_controller.lua`](examples/plugins/weather_controller.lua) | weather files as tabs, sliders for temperature, visibility and rain, snow cover, clock buttons, a day cycle |

@@ -492,6 +492,9 @@ pub(crate) struct MenuState {
     pub(crate) hud: Option<hud::Hud>,
     /// The route navigator (ETS2-style map in a corner).
     pub(crate) navigator: Option<navigator::Navigator>,
+    /// The navigator destination a plugin set (`map.navigate`), to take away again: the
+    /// plugin's owner mark and the destination's serial.
+    pub(crate) plugin_destination: Option<(u64, u64)>,
     pub(crate) menu: Option<menu::Menu>,
     /// Cursor and view the hover was last worked out for (see the redraw).
     pub(crate) hover_key: Option<(i32, i32, i32, i32)>,

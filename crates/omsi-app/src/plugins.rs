@@ -1255,6 +1255,68 @@ impl PluginIo for Io<'_> {
         self.app_mut()
             .is_some_and(|a| pduty::place_on_road(a, x, y))
     }
+    fn map_navigate(&mut self, owner: u64, x: f64, y: f64, name: Option<String>) -> bool {
+        let Some(app) = self.app_mut() else {
+            return false;
+        };
+        let Some(nav) = app.menus.navigator.as_mut() else {
+            return false;
+        };
+        let at = glam::DVec2::new(x, y);
+        let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+        // the destination this plugin set and the navigator still leads to: left as it is
+        // (its route), however often the plugin asks again
+        let mine = app.menus.plugin_destination;
+        let kept = nav.destination_report().filter(|d| {
+            mine == Some((owner, d.serial))
+                && d.at == at
+                && name.as_ref().is_none_or(|n| *n == d.name)
+        });
+        let serial = match kept {
+            Some(d) => d.serial,
+            None => {
+                nav.set_destination(at, name);
+                match nav.destination_report() {
+                    Some(d) => d.serial,
+                    None => return false,
+                }
+            }
+        };
+        app.menus.plugin_destination = Some((owner, serial));
+        true
+    }
+    fn map_stop_navigating(&mut self, owner: u64) -> bool {
+        let Some(app) = self.app_mut() else {
+            return false;
+        };
+        let Some((by, serial)) = app.menus.plugin_destination else {
+            return false;
+        };
+        if by != owner {
+            return false;
+        }
+        app.menus.plugin_destination = None;
+        let Some(nav) = app.menus.navigator.as_mut() else {
+            return false;
+        };
+        // only that destination: not one chosen since (even at the same point), and the
+        // driver's waypoints after it stay (the next of them is taken up)
+        if nav.destination_report().is_some_and(|d| d.serial == serial) {
+            nav.remove_destination(0);
+            return true;
+        }
+        false
+    }
+    fn map_navigation(&self) -> Option<op::Navigation> {
+        let d = self.app()?.menus.navigator.as_ref()?.destination_report()?;
+        Some(op::Navigation {
+            x: d.at.x,
+            y: d.at.y,
+            name: d.name,
+            status: d.status.to_string(),
+            distance: d.distance,
+        })
+    }
     fn map_lane(&self, x: f64, y: f64) -> Option<op::Lane> {
         pduty::lane(self.app()?, x, y)
     }
