@@ -46,15 +46,6 @@ local function navegar(alvo)
   end
 end
 
---- A distância pelo caminho, quando o navegador segue a rota que este plugin pediu.
-local function pelo_caminho(l)
-  if not (tem_rota and rota and rota.x == l.x and rota.y == l.y) then return nil end
-  local ok, n = pcall(omsi.map.navigation)
-  if not (ok and n and math.abs((n.x or 0) - l.x) < 1 and math.abs((n.y or 0) - l.y) < 1) then
-    return nil
-  end
-  return n.distance, n.status
-end
 
 local function cartao(place, filhos, largura)
   return { place = place, width = largura, background = "#14161AE6", children = filhos }
@@ -63,16 +54,14 @@ end
 --- O bloco "para onde ir": seta, distância, o que fazer lá e o nome do lugar.
 local function rumo(alvo)
   local l = alvo.lugar
-  local d, icone, texto = C.rumo(l)
+  local d, icone, texto, pela_rua = C.rumo(l)
   if not d then return nil end
-  local rua, situacao = pelo_caminho(l)
-  if situacao == "rerouting" then
-    texto = "Recalculando rota…"
-  elseif situacao == "unreachable" then
+  local _, situacao = C.pela_rota(l)
+  if situacao == "unreachable" then
     texto = "Sem rota pelas ruas: siga a seta"
   end
-  local quanto = omsi.fmt.distance(rua or d) .. (rua and "" or " (reta)")
-  if d < 25 then quanto = "Chegou" end
+  local quanto = omsi.fmt.distance(d) .. (pela_rua and "" or " (reta)")
+  if icone == "location_on" then quanto = "Chegou" end
   return {
     seta = { type = "row", gap = 8, children = {
       { type = "icon", name = icone, size = 30, color = alvo.cor },

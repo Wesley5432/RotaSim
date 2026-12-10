@@ -1,7 +1,7 @@
-# Modos de jogo: Motorista de App e Caminhoneiro
+# Modos de jogo: Ônibus, Motorista de App e Caminhoneiro
 
-Um plugin Lua que acrescenta duas novas maneiras de jogar o RotaSim (e o openOMSI) sem mudar
-nada no jogo: ele funciona no Windows, no macOS, no Linux e no Android, e não precisa ser
+Um plugin Lua que acrescenta duas novas maneiras de jogar o RotaSim (e o openOMSI), e uma
+economia aos três modos, sem mudar nada no jogo: ele funciona no Windows, no macOS, no Linux e no Android, e não precisa ser
 compilado.
 
 ## Instalar
@@ -16,14 +16,58 @@ compilado.
 
 | Modo | Como se joga |
 | --- | --- |
-| **Ônibus** | o jogo de sempre: o plugin fica quieto |
+| **Ônibus** | as linhas e os horários do jogo, com economia: pegue uma linha e uma tabela no menu do jogo e ganhe **por km rodado em serviço** (como a remuneração por quilômetro das concessões), com a sua parte das **passagens vendidas**, R$ 1,50 por **parada no horário** (de 1 min adiantado a 3 min atrasado) e um bônus por **viagem concluída**, maior com boa direção e conforto. Parada pulada custa R$ 10, atropelamento R$ 1.500. Sem a economia, o plugin fica quieto no ônibus. |
 | **Motorista de App** | fique online e aceite corridas. Busque o passageiro na coluna de luz verde (pare e abra a porta), leve-o até a coluna azul. Freadas, curvas fortes, excesso de velocidade, porta aberta andando e batidas tiram conforto, e o conforto vira a nota de 1 a 5 estrelas. Cinco estrelas às vezes rendem gorjeta. O preço tem bandeirada, valor por km e por minuto, taxa do aplicativo e dinâmico no horário de pico, de madrugada e com chuva. Há passageiros comuns, com pressa (pagam mais se você chegar antes da estimativa), com bagagem (embarque demorado), exigentes e idosos (sentem mais os trancos). |
-| **Caminhoneiro** | escolha um dos fretes do quadro: carga, peso, origem, destino, prazo e pagamento. Pare na coluna laranja e puxe o freio de mão para carregar; descarregue na coluna roxa. Com carga, o veículo arranca e freia como um mais pesado. Carga **frágil** sofre com trancos, carga **perigosa** tem tolerância menor no radar e multa grave, carga **urgente** (refrigerada, encomendas) tem prazo curto e a fruta estraga depois do prazo. Batidas estragam qualquer carga; o pagamento cai com a carga danificada e com o atraso, e sobe 10 % na entrega adiantada. O tacógrafo segue a Lei 13.103: depois de 5h30 de direção é preciso parar 30 minutos, ou vem multa. |
+| **Caminhoneiro** | escolha um dos fretes do quadro: carga, peso, origem, destino, prazo e pagamento. Pare na coluna laranja e puxe o freio de mão para carregar; descarregue na coluna roxa. Com carga, o veículo arranca e freia como um mais pesado. Carga **frágil** sofre com trancos, carga **perigosa** tem tolerância menor no radar e multa grave, carga **urgente** (refrigerada, encomendas) tem prazo curto e a fruta estraga depois do prazo. Batidas estragam qualquer carga; o pagamento cai com a carga danificada e com o atraso, e sobe 10 % na entrega adiantada. O tacógrafo segue a Lei 13.103: depois de 5h30 de direção é preciso parar 30 minutos, ou vem multa. A carreira tem **níveis** (veja abaixo). |
+
+### A carreira de caminhoneiro
+
+Cada entrega dá experiência (XP): pelos km, pelas toneladas, pela entrega no prazo e pela carga
+inteira. Cada nível paga 4 % a mais por frete e deixa levar mais peso:
+
+| Nível | XP | O que libera |
+| --- | --- | --- |
+| 1. Iniciante | 0 | cargas comuns, até 11 t |
+| 2. Motorista | 300 | cargas **frágeis**, até 14 t |
+| 3. Experiente | 900 | cargas **perigosas** (o curso MOPP), até 17 t |
+| 4. Veterano | 2.000 | até 20 t |
+| 5. Mestre da estrada | 4.000 | até 23 t |
+| 6. Lenda do asfalto | 7.000 | até 26 t |
+
+E mais:
+
+- **Lucro estimado** no quadro: o pagamento menos o diesel e o desgaste da viagem, a ida até a
+  coleta vazio e a entrega carregado. Um frete bem pago e longe pode render menos que um perto.
+- **A carga gasta diesel**: carregado, o caminhão consome e desgasta mais, na proporção da carga
+  para o peso dele.
+- **Amarração**: curva forte faz a carga correr na carroceria e estraga um pouco qualquer carga
+  (a frágil já sofre com qualquer tranco).
+- **Limite de caminhão carregado**: com 10 t ou mais, o radar conta 80 km/h mesmo numa via mais
+  rápida.
+
+## A economia
+
+Nos três modos, rodar custa (a configuração **Economia** desliga o diesel, o desgaste, a oficina
+e o seguro, e o modo Ônibus inteiro; as multas do Caminhoneiro continuam):
+
+| Despesa | Como é cobrada |
+| --- | --- |
+| **Diesel** | o que o tanque do veículo gasta, ao preço do litro (R$ 6,20); num veículo cujo tanque não baixa, uma estimativa pelo peso dele e pelos km |
+| **Desgaste e pneus** | por km, maior num veículo mais pesado |
+| **Oficina** | o conserto pedido no menu do jogo (pelos minutos que levou) e a lavagem (R$ 35) |
+| **Seguro** | a franquia de uma batida grave, acima de 50 kJ (R$ 400) |
+| **Multas** | radar, tacógrafo, frete abandonado, parada pulada, atropelamento |
+
+O **extrato de hoje** (desta sessão de jogo) aparece no painel do modo e no menu de modos
+(Ctrl+Shift+J), com cada entrada e saída, o resultado do dia, os últimos lançamentos e os
+totais da carreira. O celular mostra o resultado do dia. A carteira pode ficar negativa: aí é
+trabalhar para pagar as contas.
 
 ## O celular
 
-Nos dois modos o navegador do jogo (**Shift+N**) vira um **celular** com o app do modo: hora,
-sinal e bateria em cima, o nome do app com os ganhos do dia e o **mapa com as ruas**. Por cima do
+Nos modos de app e de caminhão o navegador do jogo (**Shift+N**) vira um **celular** com o app do
+modo (no Ônibus ele continua o navegador do jogo): hora, sinal e bateria em cima, o nome do app
+com o resultado do dia e o **mapa com as ruas**. Por cima do
 mapa ficam a seta para o lugar aonde ir, a distância, a velocidade e, embaixo, para quem é e o
 nome do lugar:
 
@@ -37,8 +81,8 @@ linha reta, marcadas *(reta)*. O celular precisa da tela inteira do navegador pa
 (`omsi.ui.version` 6; os cartões por cima do mapa, 8). Ele pode ser desligado nas
 configurações.
 
-Os dois modos dividem a mesma **carteira**, guardada entre as sessões, e cada um tem a sua
-carreira (corridas, nota média, fretes, toneladas, multas).
+Os três modos dividem a mesma **carteira**, guardada entre as sessões, e cada um tem a sua
+carreira (viagens e km em serviço; corridas e nota média; fretes, toneladas, nível e multas).
 
 ## Multiplayer
 
@@ -92,12 +136,21 @@ Em **Plugins → Modos de jogo → Configurações** (ou no botão do menu de mo
 | Fretes: valor base / por km | R$ 120 / R$ 9 |
 | Multa média / grave | R$ 130,16 / R$ 195,23 |
 | Multiplayer: anunciar corridas e entregas no chat | desligado |
+| Economia: diesel, desgaste, oficina e seguro custam | ligado |
+| Economia: diesel (R$ por litro) | R$ 6,20 |
+| Economia: desgaste e pneus | 100 % |
+| Economia: franquia do seguro | R$ 400 |
+| Ônibus: por km em serviço | R$ 3,50 |
+| Ônibus: sua parte das passagens vendidas | 100 % |
+| Ônibus: bônus por parada no horário / por viagem | R$ 1,50 / R$ 20 |
 
 ## Arquivos
 
 | Arquivo | O que tem |
 | --- | --- |
 | `main.lua` | o menu de modos, as configurações, os atalhos e os eventos |
+| `economia.lua` | a economia: os lançamentos, o diesel, o desgaste, a oficina, o seguro e o extrato |
+| `onibus.lua` | o modo Ônibus: km em serviço, passagens, pontualidade |
 | `uber.lua` | o modo Motorista de App |
 | `caminhao.lua` | o modo Caminhoneiro |
 | `celular.lua` | o celular no navegador: o app, o mapa, a seta e a rota até o lugar |

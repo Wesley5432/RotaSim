@@ -7,11 +7,18 @@
 -- correr, batidas estragam qualquer carga, e a fiscalização multa quem passa do limite.
 -- O tacógrafo conta as horas ao volante: depois de 5h30 seguidas é preciso parar 30 min.
 --
+-- A carreira tem níveis: cada entrega dá experiência, e cada nível paga um pouco mais e
+-- libera cargas mais pesadas, as frágeis (nível 2) e as perigosas (nível 3, o curso MOPP).
+-- O quadro mostra o lucro estimado (o pagamento menos o diesel e o desgaste da viagem com a
+-- carga). Carregado, o caminhão gasta mais diesel; curva forte faz a carga correr na
+-- carroceria; com 10 t ou mais o limite é de 80 km/h mesmo numa via mais rápida.
+--
 -- No multiplayer, "Convidar para comboio" manda o seu frete aos outros caminhoneiros da
 -- sessão: quem aceitar leva a mesma carga ao mesmo destino, e se vocês entregarem com até
 -- 3 minutos de diferença, cada um ganha 15 % a mais.
 
 local C = require("comum")
+local E = require("economia")
 local R = require("rede")
 local ui = omsi.ui
 
@@ -38,6 +45,7 @@ local CARGAS = {
 
 local cfg = {}
 local carreira = omsi.storage.get("caminhao") or { fretes = 0, ganhos = 0, km = 0, toneladas = 0, multas = 0, atrasos = 0 }
+carreira.xp = carreira.xp or 0
 local hoje = { fretes = 0, ganhos = 0 }
 
 local estado = "livre" -- livre, coleta, carregando, entrega, descarregando
@@ -57,6 +65,36 @@ local entregas = {}
 local ligado = false -- o modo está rodando (as mensagens da rede chegam sempre)
 local JANELA_COMBOIO = 180
 local BONUS_COMBOIO = 0.15
+local LIMITE_CARREGADO = 80 -- km/h, com 10 t ou mais
+local ultima_amarracao = -math.huge
+
+-- Os níveis da carreira: a experiência a partir da qual valem e o nome.
+local NIVEIS = {
+  { 0, "Iniciante" }, { 300, "Motorista" }, { 900, "Experiente" },
+  { 2000, "Veterano" }, { 4000, "Mestre da estrada" }, { 7000, "Lenda do asfalto" },
+}
+
+--- O nível (1..6) de `xp`, o nome dele e quanto falta para o próximo (nil no último).
+local function nivel(xp)
+  local n = 1
+  for i, v in ipairs(NIVEIS) do
+    if xp >= v[1] then n = i end
+  end
+  local proximo = NIVEIS[n + 1]
+  return n, NIVEIS[n][2], proximo and proximo[1] or nil, NIVEIS[n][1]
+end
+
+--- O que o nível de agora libera: a carga que pode levar.
+local function pode_levar(carga, n)
+  if carga.perigosa and n < 3 then return false end
+  if carga.fragil and n < 2 then return false end
+  return true
+end
+
+--- As toneladas que o nível deixa levar (11 t no 1, até 26 t).
+local function peso_maximo(n)
+  return 8 + n * 3
+end
 
 local function salvar()
   omsi.storage.set("caminhao", carreira)
@@ -79,7 +117,16 @@ end
 -- O quadro de fretes
 
 local function valor_do_frete(carga, toneladas, km)
-  return (cfg.frete_base + km * cfg.frete_por_km * (1 + toneladas / 12)) * carga.taxa
+  local n = nivel(carreira.xp)
+  return (cfg.frete_base + km * cfg.frete_por_km * (1 + toneladas / 12)) * carga.taxa * (1 + (n - 1) * 0.04)
+end
+
+--- O pagamento menos o diesel e o desgaste da viagem (a ida até a coleta vazio e a entrega
+--- com a carga); nil com a economia desligada.
+local function lucro_estimado(f)
+  if not E.ligada() then return nil end
+  local ate = f.ate_coleta or 0
+  return f.valor - E.custo_estimado(ate, 0) - E.custo_estimado(f.km, f.toneladas)
 end
 
 --- O registro do comboio `jid` (criado vazio na primeira vez).
@@ -95,13 +142,19 @@ end
 local function gerar_frete()
   local x, y = omsi.position()
   if not x then return nil end
-  local carga_i = omsi.util.random(1, #CARGAS)
+  local n = nivel(carreira.xp)
+  local possiveis = {}
+  for i, c in ipairs(CARGAS) do
+    if pode_levar(c, n) then possiveis[#possiveis + 1] = i end
+  end
+  local carga_i = possiveis[omsi.util.random(1, #possiveis)]
   local carga = CARGAS[carga_i]
   local origem = C.escolher_lugar(x, y, 100, 2500, nil, 40)
   if not origem then return nil end
   local destino = C.escolher_lugar(origem.x, origem.y, 1500, 8000, origem, 200)
   if not destino then return nil end
-  local toneladas = omsi.util.random(carga.peso[1] * 10, carga.peso[2] * 10) / 10
+  local maximo = math.max(carga.peso[1], math.min(carga.peso[2], peso_maximo(n)))
+  local toneladas = omsi.util.random(carga.peso[1] * 10, maximo * 10) / 10
   local km = C.dist(destino, origem.x, origem.y) * 1.35 / 1000
   local valor = valor_do_frete(carga, toneladas, km)
   local carregar = 20 + toneladas * 4
@@ -110,7 +163,7 @@ local function gerar_frete()
   local prazo = ((km + ate_coleta) / 35 * 3600 * 1.6 + carregar * 2 + 600) * (carga.prazo or 1)
   return {
     carga = carga, carga_i = carga_i, toneladas = toneladas, origem = origem, destino = destino, km = km,
-    valor = valor, prazo = prazo, carregar = carregar,
+    valor = valor, prazo = prazo, carregar = carregar, ate_coleta = ate_coleta,
     integridade = 100, multas = 0, km_rodado = 0, decorrido = 0,
   }
 end
@@ -139,7 +192,7 @@ local function abandonar()
   if not frete then return end
   local multa = (estado == "entrega" or estado == "descarregando") and frete.valor * 0.25 or 0
   if multa > 0 then
-    C.pagar(-multa)
+    E.multa(multa, "Frete abandonado")
     avisar("Frete abandonado. Multa contratual: " .. C.reais(multa), "warning", "#C62828")
   else
     avisar("Frete cancelado.", "close", "#757575")
@@ -177,7 +230,16 @@ local function entregar()
       notas[#notas + 1] = "comboio completo (+15%)"
     end
   end
-  C.pagar(valor)
+  E.lancar("fretes", valor, f.carga.nome .. " entregue")
+  -- a experiência: os km, as toneladas, e mais pela entrega no prazo e com a carga inteira
+  local nivel_antes = nivel(carreira.xp)
+  -- (a distância do XP é a que este jogo rodou, no máximo a do frete: num comboio, o
+  -- trajeto vem de outro jogador e não pode dar carreira sem estrada)
+  local km_xp = math.min(f.km, f.km_rodado / 1000)
+  local xp = math.floor(km_xp * 12 + f.toneladas * 4 + (atraso <= 0 and 30 or 0) + f.integridade / 5)
+  carreira.xp = carreira.xp + xp
+  local nivel_agora, nome_nivel = nivel(carreira.xp)
+  notas[#notas + 1] = string.format("+%d XP", xp)
   carreira.fretes = carreira.fretes + 1
   carreira.ganhos = carreira.ganhos + valor
   carreira.km = carreira.km + f.km_rodado / 1000
@@ -187,6 +249,12 @@ local function entregar()
   local texto = string.format("%s entregue em %s: +%s", f.carga.nome, f.destino.nome, C.reais(valor))
   if #notas > 0 then texto = texto .. "\n" .. table.concat(notas, ", ") end
   avisar(texto, "emoji_events", "#2E7D32", 8)
+  if nivel_agora > nivel_antes then
+    local libera = nivel_agora == 2 and " Agora você leva cargas frágeis."
+      or nivel_agora == 3 and " Curso MOPP concluído: cargas perigosas liberadas."
+      or string.format(" Fretes de até %d t e pagamento maior.", peso_maximo(nivel_agora))
+    avisar(string.format("Nível %d: %s!%s", nivel_agora, nome_nivel, libera), "military_tech", "#F9A825", 8)
+  end
   R.chat(string.format("[Fretes] %s entregue em %s: %s", f.carga.nome, f.destino.nome, C.reais(valor)))
   omsi.log(string.format("frete %s %.1f t: %.2f km, integridade %.0f, %.2f", f.carga.nome, f.toneladas, f.km_rodado / 1000, f.integridade, valor))
   limpar_marcadores()
@@ -235,7 +303,7 @@ local function tacografo_passo(dt)
   end
   if tacografo.direcao > DIRECAO_MAX and kmh > 3 and agora - ultima_multa_tacografo > 600 then
     ultima_multa_tacografo = agora
-    C.pagar(-cfg.multa_grave)
+    E.multa(cfg.multa_grave, "Tacógrafo: sem descanso")
     carreira.multas = carreira.multas + 1
     salvar()
     avisar("Multa: direção acima de 5h30 sem descanso. -" .. C.reais(cfg.multa_grave), "warning", "#C62828", 8)
@@ -245,6 +313,8 @@ end
 local function fiscalizacao(dt)
   local limite = omsi.map.speed_limit()
   if not limite then excesso = 0 return end
+  local carregado = frete and frete.toneladas >= 10 and (estado == "entrega" or estado == "descarregando")
+  if carregado and limite > LIMITE_CARREGADO then limite = LIMITE_CARREGADO end
   local kmh = omsi.speed()
   local tolerancia = (frete and frete.carga.perigosa) and 3 or 10
   if kmh > limite + tolerancia then
@@ -255,7 +325,7 @@ local function fiscalizacao(dt)
   if excesso > 3 and agora - ultima_multa_radar > 60 then
     ultima_multa_radar, excesso = agora, 0
     local valor = (frete and frete.carga.perigosa) and cfg.multa_grave or cfg.multa_media
-    C.pagar(-valor)
+    E.multa(valor, "Radar")
     carreira.multas = carreira.multas + 1
     if frete then frete.multas = frete.multas + valor end
     salvar()
@@ -350,7 +420,7 @@ R.on("en", function(de, c)
   if e.minha and t - e.minha <= JANELA_COMBOIO and not e.bonus then
     e.bonus = true
     local extra = (e.valor or 0) * BONUS_COMBOIO
-    C.pagar(extra)
+    E.lancar("bonus", extra, "Bônus de comboio")
     carreira.ganhos = carreira.ganhos + extra
     hoje.ganhos = hoje.ganhos + extra
     salvar()
@@ -358,9 +428,26 @@ R.on("en", function(de, c)
   end
 end)
 
+--- Por que a carreira deste jogo não deixa levar o frete `f` (nil: deixa).
+local function impedimento(f)
+  local n = nivel(carreira.xp)
+  if not pode_levar(f.carga, n) then
+    return f.carga.perigosa and "Carga perigosa: libera no nível 3." or "Carga frágil: libera no nível 2."
+  end
+  if f.toneladas > peso_maximo(n) then
+    return string.format("%.1f t: seu nível leva até %d t.", f.toneladas, peso_maximo(n))
+  end
+end
+
 local function aceitar_convite(i)
   local f = convites[i]
   if not f or estado ~= "livre" then return end
+  -- (o convite vem de outro jogo: a carreira de quem aceita é que decide)
+  local motivo = impedimento(f)
+  if motivo then
+    avisar(motivo, "lock", "#757575")
+    return
+  end
   table.remove(convites, i)
   frete = f
   mudar("coleta")
@@ -418,6 +505,13 @@ local function painel()
   }
   local function add(e) filhos[#filhos + 1] = e end
   if estado == "livre" then
+    local n, nome_nivel, proximo, base = nivel(carreira.xp)
+    add(linha("Nível " .. n, nome_nivel, "#FFD54F"))
+    if proximo then
+      add({ type = "bar", id = "xp", value = (carreira.xp - base) / (proximo - base), color = "#FFD54F" })
+      add({ type = "text", text = string.format("%d / %d XP  ·  até %d t%s", carreira.xp, proximo, peso_maximo(n),
+        n < 3 and "  ·  perigosas no nível 3" or ""), size = 11, color = "#9E9E9E" })
+    end
     if #quadro == 0 then
       add({ type = "text", text = "Nenhum frete por aqui ainda. Dirija um pouco: as paradas por onde você passa viram pontos de carga.", color = "#C8C8C8" })
     end
@@ -433,6 +527,7 @@ local function painel()
           { type = "text", text = string.format("%.1f km  ·  prazo %s", f.km, omsi.fmt.duration(f.prazo)), size = 12, color = "#C8C8C8", grow = true },
           { type = "text", text = C.reais(f.valor), weight = "bold", color = "#81C784" },
         } },
+        lucro_estimado(f) and { type = "text", text = "Lucro estimado (menos diesel e desgaste): " .. C.reais(lucro_estimado(f)), size = 12, color = lucro_estimado(f) >= 0 and "#A5D6A7" or "#E57373" } or { type = "space", size = 0 },
         { type = "button", id = "frete" .. i, text = "Aceitar este frete", icon = "check" },
       } })
     end
@@ -444,7 +539,8 @@ local function painel()
           { type = "text", text = "prazo " .. omsi.fmt.duration(f.prazo), size = 12, color = "#C8C8C8", grow = true },
           { type = "text", text = C.reais(f.valor), weight = "bold", color = "#81C784" },
         } },
-        { type = "button", id = "conv" .. i, text = "Entrar no comboio", icon = "group" },
+        impedimento(f) and { type = "text", text = impedimento(f), size = 12, color = "#E57373" }
+          or { type = "button", id = "conv" .. i, text = "Entrar no comboio", icon = "group" },
       } })
     end
     add({ type = "button", id = "atualizar", text = "Atualizar quadro", icon = "refresh" })
@@ -484,7 +580,11 @@ local function painel()
   add({ type = "divider" })
   local resta = DIRECAO_MAX - tacografo.direcao
   add(linha("Tacógrafo", string.format("%s de direção", omsi.fmt.duration(tacografo.direcao)), resta < 900 and "#E57373" or nil))
-  add(linha("Carteira", C.reais(C.saldo()), "#81C784"))
+  if E.ligada() then
+    add(linha("Despesas hoje", C.reais(-E.despesas()), "#E57373"))
+    add(linha("Resultado de hoje", C.reais(E.liquido()), E.liquido() >= 0 and "#81C784" or "#E57373"))
+  end
+  add(linha("Carteira", C.reais(C.saldo()), C.saldo() >= 0 and "#81C784" or "#E57373"))
   return { anchor = "right", x = 16, y = 0, width = 360, accent = M.cor, draggable = true, grab = true, children = filhos }
 end
 
@@ -588,10 +688,17 @@ function M.quadro(dt)
     end
   elseif estado == "entrega" then
     f.km_rodado = f.km_rodado + omsi.speed() / 3.6 * dt
+    local lado, frente = omsi.bus.acceleration()
     if f.carga.fragil then
-      local lado, frente = omsi.bus.acceleration()
       local tranco = math.max(math.abs(lado or 0), math.abs(frente or 0))
       if tranco > 3 then f.integridade = math.max(0, f.integridade - (tranco - 3) * 2 * dt) end
+    elseif math.abs(lado or 0) > 4 then
+      -- curva forte: a carga corre na carroceria (a frágil já sofre com qualquer tranco)
+      f.integridade = math.max(0, f.integridade - (math.abs(lado) - 4) * dt)
+      if agora - ultima_amarracao > 20 then
+        ultima_amarracao = agora
+        avisar("Curva forte: a carga correu na carroceria.", "warning", "#FB8C00")
+      end
     end
     if f.carga.prazo and f.decorrido > f.prazo then
       f.integridade = math.max(0, f.integridade - dt / 60) -- a fruta passa do ponto
@@ -611,6 +718,13 @@ function M.quadro(dt)
     acumulado = 0
     M.mostrar()
   end
+end
+
+--- O consumo e o desgaste a mais com a carga (1 sem carga).
+function M.fator_consumo()
+  if not (frete and (estado == "entrega" or estado == "descarregando")) then return 1 end
+  local massa = (omsi.bus.mass() or 12000) / 1000
+  return 1 + frete.toneladas / massa * 0.6
 end
 
 --- Cada quadro, também fora dos meio segundos: o peso precisa de todos.
@@ -634,11 +748,12 @@ function M.app()
       or string.format("Prazo %s  ·  carga %.0f%%", resta >= 0 and omsi.fmt.duration(resta) or ("atrasado " .. omsi.fmt.duration(-resta)), f.integridade)
     alvo = { lugar = f.destino, titulo = "Entrega: " .. f.carga.nome, cor = "#A64DFF" }
   end
-  return { nome = "RotaSim Fretes", icone = M.icone, cor = M.cor, ganhos = hoje.ganhos, linha = linha or "", alvo = alvo }
+  return { nome = "RotaSim Fretes", icone = M.icone, cor = M.cor, ganhos = E.ligada() and E.liquido() or hoje.ganhos, linha = linha or "", alvo = alvo }
 end
 
 function M.resumo()
-  return string.format("%d fretes · %.0f t · %s", carreira.fretes, carreira.toneladas, C.reais(carreira.ganhos))
+  local n, nome_nivel = nivel(carreira.xp)
+  return string.format("Nível %d (%s) · %d fretes · %.0f t · %s", n, nome_nivel, carreira.fretes, carreira.toneladas, C.reais(carreira.ganhos))
 end
 
 function M.estado()

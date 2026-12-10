@@ -11,6 +11,7 @@
 -- recebeu o pedido primeiro decide), e os outros veem "a corrida ficou com Fulano".
 
 local C = require("comum")
+local E = require("economia")
 local R = require("rede")
 local ui = omsi.ui
 
@@ -215,7 +216,7 @@ local function terminar()
     extras[#extras + 1] = "gorjeta " .. C.reais(gorjeta)
   end
   local ganho = valor * (1 - cfg.uber_taxa / 100) + gorjeta
-  C.pagar(ganho)
+  E.lancar("corridas", ganho, "Corrida de " .. c.nome)
   carreira.corridas = carreira.corridas + 1
   carreira.ganhos = carreira.ganhos + ganho
   carreira.estrelas = carreira.estrelas + estrelas
@@ -431,7 +432,11 @@ local function painel()
   end
   add({ type = "divider" })
   add(linha("Nota", string.format("%.2f  ·  %d corridas", nota_media(), carreira.corridas)))
-  add(linha("Carteira", C.reais(C.saldo()), "#81C784"))
+  if E.ligada() then
+    add(linha("Despesas hoje", C.reais(-E.despesas()), "#E57373"))
+    add(linha("Resultado de hoje", C.reais(E.liquido()), E.liquido() >= 0 and "#81C784" or "#E57373"))
+  end
+  add(linha("Carteira", C.reais(C.saldo()), C.saldo() >= 0 and "#81C784" or "#E57373"))
   return { anchor = "right", x = 16, y = 0, width = 330, accent = M.cor, draggable = true, grab = true, children = filhos }
 end
 
@@ -612,7 +617,7 @@ function M.app()
     alvo = { lugar = c.destino, titulo = "Levar " .. c.nome, cor = "#2F7DF6" }
   end
   return {
-    nome = "RotaSim Motorista", icone = M.icone, cor = M.cor, ganhos = hoje.ganhos,
+    nome = "RotaSim Motorista", icone = M.icone, cor = M.cor, ganhos = E.ligada() and E.liquido() or hoje.ganhos,
     linha = linha or "", alvo = alvo,
     botoes = estado == "oferta" and { { "aceitar", "Aceitar", "check" }, { "recusar", "Recusar", "close" } }
       or estado == "offline" and { { "online", "Ficar online", "power_settings_new" } } or nil,
