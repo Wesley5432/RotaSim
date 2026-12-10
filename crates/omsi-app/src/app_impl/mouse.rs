@@ -295,6 +295,47 @@ impl App {
         }
     }
 
+    /// The VR controllers (`omsi_xr::hands`): the pointing hand's trigger presses the cab's
+    /// switches as the left mouse button does, its wrist drags what it holds, and its stick
+    /// walks. Made for a wheel and pedals: the hands are free for the cab while driving.
+    #[cfg(windows)]
+    pub(crate) fn vr_hands(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(vr) = self.xr.vr.as_mut() else {
+            self.input.vr_walk = glam::Vec2::ZERO;
+            return;
+        };
+        let hands = vr.take_hand_input();
+        self.input.vr_walk = hands.walk;
+        let cab = hands.ray.is_some()
+            && self.menus.game_menu.is_none()
+            && self.menus.chooser.is_none()
+            && self.xr.vr_nav_edit.is_none()
+            && !self.shell_takes_mouse()
+            && matches!(self.view.as_str(), "driver" | "pax" | "foot");
+        if !cab {
+            // (a switch held when a menu opened, or the controller put down, is let go)
+            if std::mem::take(&mut self.input.vr_hand_held) {
+                self.left_button(event_loop, false);
+            }
+            return;
+        }
+        if hands.ray != self.xr.vr_hand_ray {
+            self.xr.vr_hand_ray = hands.ray;
+            self.update_hover();
+        }
+        for pressed in hands.clicks {
+            if pressed == self.input.vr_hand_held {
+                continue;
+            }
+            self.input.vr_hand_held = pressed;
+            self.left_button(event_loop, pressed);
+        }
+        if self.input.dragging && self.input.vr_hand_held {
+            self.input.drag_delta.0 += hands.drag.0;
+            self.input.drag_delta.1 += hands.drag.1;
+        }
+    }
+
     #[cfg(windows)]
     pub(crate) fn poll_vr_cursor_position(&mut self) {
         if self.xr.vr_nav_edit.is_some() {

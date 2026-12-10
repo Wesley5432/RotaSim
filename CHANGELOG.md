@@ -10,6 +10,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased (RotaSim)
 
+- **VR controllers in the cab**: point a controller at a switch, door button or lever and pull
+  the trigger to work it, as the mouse does; held, the wrist turns a knob or a lever. Made for
+  driving with a wheel and pedals in the headset, the hands free for the cab. The other hand
+  takes over when its trigger is pulled; menus are still worked with the mouse. On foot, the
+  left thumbstick walks (the right one when only it is in hand), as far as it is pushed.
+  Bindings for Oculus/Meta Touch, Valve Index, Windows Mixed Reality, HP Reverb, Vive wands and
+  the simple controller. Not tested on a headset yet.
 - **New ways to play: app driver and trucker** - an example plugin,
   [`docs/examples/plugins/modos_de_jogo`](docs/examples/plugins/modos_de_jogo/README.md), adds
   *Modos de jogo* to the pause menu (or Ctrl+Shift+M). As an **app driver** you go online, accept

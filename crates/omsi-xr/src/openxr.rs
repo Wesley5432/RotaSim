@@ -11,6 +11,8 @@ use windows::core::Interface;
 
 use omsi_render::{Camera, Lighting, Renderer, Scene};
 
+mod controllers;
+use controllers::Controllers;
 mod pointer;
 use pointer::HeadPointer;
 mod sync;
@@ -39,6 +41,12 @@ pub struct Vr {
     cursor_anchor: Option<UiAnchor>,
     cursor_surface_local: Option<Vec3>,
     head_pointer: HeadPointer,
+    /// The controllers (None: the runtime offered none of their bindings) and the hands
+    /// they are (`crate::hands`), with what they did since the game last took it.
+    controllers: Option<Controllers>,
+    hands: crate::hands::Hands,
+    hand_input: crate::hands::HandInput,
+    hand_trigger: [bool; 2],
     cursor_menu_open: bool,
     zoom_from: f32,
     zoom_to: f32,
@@ -194,6 +202,9 @@ impl Vr {
         let space = session
             .create_reference_space(xr::ReferenceSpaceType::LOCAL, xr::Posef::IDENTITY)
             .context("create OpenXR local space")?;
+        let controllers = Controllers::new(&instance, &session)
+            .map_err(|e| log::warn!("OpenXR controllers unavailable ({e}): the mouse points"))
+            .ok();
         let view_type = xr::ViewConfigurationType::PRIMARY_STEREO;
         let views = instance.enumerate_view_configuration_views(system, view_type)?;
         if views.len() != 2 {
@@ -363,6 +374,10 @@ impl Vr {
             cursor_anchor: None,
             cursor_surface_local: None,
             head_pointer: HeadPointer::default(),
+            controllers,
+            hands: Default::default(),
+            hand_input: Default::default(),
+            hand_trigger: [false; 2],
             cursor_menu_open: false,
             zoom_from: 0.0,
             zoom_to: 0.0,
@@ -507,6 +522,48 @@ impl Vr {
         self.mirror_camera.map(|(camera, _)| camera)
     }
 
+    /// Where the pointing controller points now, in the world: it takes the mouse's place
+    /// as the cab's pointer while it is tracked.
+    pub fn hand_ray(&self) -> Option<(DVec3, Vec3)> {
+        self.hand_input.ray
+    }
+
+    /// What the controllers did since the last call: the trigger's presses and releases, the
+    /// wrist's drag and the walking stick (the ray stays, see [`Self::hand_ray`]).
+    pub fn take_hand_input(&mut self) -> crate::hands::HandInput {
+        let ray = self.hand_input.ray;
+        let walk = self.hand_input.walk;
+        let taken = std::mem::take(&mut self.hand_input);
+        self.hand_input.ray = ray;
+        self.hand_input.walk = walk;
+        taken
+    }
+
+    /// The controllers at the frame's display time, as world rays from the seated head
+    /// (`base`), added to what the game has not taken yet.
+    fn read_hands(&mut self, time: xr::Time, base: &Camera, origin: Vec3, origin_rotation: Quat) {
+        let Some(controllers) = self.controllers.as_ref() else {
+            return;
+        };
+        let frames = match controllers.frame(&self.session, &self.space, time, self.hand_trigger) {
+            Ok(frames) => frames,
+            Err(e) => {
+                log::warn!("OpenXR controllers: {e}");
+                return;
+            }
+        };
+        self.hand_trigger = frames.map(|f| f.trigger);
+        let input = self.hands.update(frames, |pose| {
+            crate::hands::tracked_ray(base, origin, origin_rotation, pose)
+        });
+        let pending = &mut self.hand_input;
+        pending.ray = input.ray;
+        pending.walk = input.walk;
+        pending.clicks.extend(input.clicks);
+        pending.drag.0 += input.drag.0;
+        pending.drag.1 += input.drag.1;
+    }
+
     pub fn render(
         &mut self,
         renderer: &mut Renderer,
@@ -635,6 +692,12 @@ impl Vr {
         // Driver cameras may look down at the dashboard by default. In VR the
         // headset supplies the player's pitch, so start from a level view.
         vr_base.pitch = 0.0;
+        self.read_hands(
+            frame.predicted_display_time,
+            &vr_base,
+            origin,
+            origin_rotation,
+        );
         let zoom = self.animated_zoom(zoom_active);
         let targets = [0, 1].map(|eye| {
             self.images[index].create_view(&wgpu::TextureViewDescriptor {

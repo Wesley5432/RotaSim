@@ -24,6 +24,8 @@ impl App {
         }
         #[cfg(windows)]
         self.poll_vr_cursor_position();
+        #[cfg(windows)]
+        self.vr_hands(event_loop);
         // OMSI's autosave of the last situation: every five minutes of play
         if !self.paused
             && self.player.is_some()

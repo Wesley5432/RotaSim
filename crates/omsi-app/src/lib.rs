@@ -787,6 +787,8 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             vr_cursor_physical: None,
             vr_cursor_warp_pending: None,
             vr_zoom_active: false,
+            #[cfg(windows)]
+            vr_hand_ray: None,
         },
         scene: None,
         camera: None,
@@ -940,6 +942,8 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             window_focused: false,
             input_away: false,
             keys: Default::default(),
+            vr_walk: glam::Vec2::ZERO,
+            vr_hand_held: false,
             door_key_triggers: Default::default(),
             headlight_flash_scan: None,
             headlight_flash_active: false,
