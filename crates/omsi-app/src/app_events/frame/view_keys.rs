@@ -340,7 +340,13 @@ fn free_camera(cx: &mut ViewKeysCx, dt: f32) {
             let pushed = cx.input.touch.stick_analog();
             let by_finger = (f * -pushed.y + r * pushed.x).normalize_or_zero() * pushed.length().min(1.0).powi(2);
             let speed = cx.view.cam.speed;
-            cam.position += ((v.normalize_or_zero() * boost + by_finger) * speed * dt).as_dvec3();
+            let step = ((v.normalize_or_zero() * boost + by_finger) * speed * dt).as_dvec3();
+            // (Settings → Camera collision: the free camera stops at walls and stays over the
+            // ground as the outside camera does; it flew into houses and under the street)
+            match cx.world.world.as_ref().filter(|_| cx.common.settings.camera_collision) {
+                Some(w) => cam.position = camera_arm::free_flight(w, cam.position, step),
+                None => cam.position += step,
+            }
         }
         if held(KeyCode::ArrowLeft) {
             cam.yaw -= 60.0 * dt;

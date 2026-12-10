@@ -10,7 +10,7 @@ compilado.
    página **Plugins** do launcher abre ela).
 2. Em **Configurações → Geral**, desligue **Desativar plugins**.
 3. Abra um mapa com um veículo. No menu de pausa (**Esc**) aparece **Modos de jogo**; o atalho
-   **Ctrl+Shift+M** abre o mesmo menu.
+   **Ctrl+Shift+J** abre o mesmo menu.
 
 ## Os modos
 
@@ -64,7 +64,7 @@ A carteira e a carreira continuam sendo de cada jogador, no próprio computador.
 
 | Tecla | O que faz |
 | --- | --- |
-| Ctrl+Shift+M | abre e fecha o menu de modos |
+| Ctrl+Shift+J | abre e fecha o menu de modos |
 | Ctrl+Shift+A | fica online / aceita a corrida; no Caminhoneiro, aceita o primeiro frete do quadro |
 | Ctrl+Shift+X | recusa ou cancela a corrida; abandona o frete |
 | F10 | dá o mouse aos painéis (os botões também respondem a um clique sem ele) |

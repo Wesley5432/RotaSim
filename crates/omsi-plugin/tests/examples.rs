@@ -426,10 +426,10 @@ fn the_game_modes_run_a_ride_and_a_freight_job() {
         "{toasts:?}"
     );
 
-    // --- Trucker: the mode menu (Ctrl+Shift+M), a freight job, loaded, delivered
+    // --- Trucker: the mode menu (Ctrl+Shift+J), a freight job, loaded, delivered
     g.doors = vec![0.0, 0.0];
     g.held = vec!["ControlLeft".into(), "ShiftLeft".into()];
-    g.keys = vec![("KeyM".into(), true)];
+    g.keys = vec![("KeyJ".into(), true)];
     step(&mut p, &mut g, 1, &mut toasts);
     g.keys.clear();
     g.held.clear();
@@ -579,7 +579,7 @@ fn the_game_modes_share_rides_and_convoys_in_multiplayer() {
     // --- trucks: the ranking in the mode menu, a convoy and its bonus
     from_anna(&p, "MJ1;st;caminhao;livre;480;35000;4;2");
     g.held = vec!["ControlLeft".into(), "ShiftLeft".into()];
-    g.keys = vec![("KeyM".into(), true)];
+    g.keys = vec![("KeyJ".into(), true)];
     step(&mut p, &mut g, 1, &mut toasts);
     g.keys.clear();
     g.held.clear();
@@ -700,7 +700,7 @@ fn the_game_modes_ignore_hostile_messages() {
     let o = p.ui.borrow().panels()[0].owner;
     // statuses that would break the ranking, with the mode menu open
     g.held = vec!["ControlLeft".into(), "ShiftLeft".into()];
-    g.keys = vec![("KeyM".into(), true)];
+    g.keys = vec![("KeyJ".into(), true)];
     step(&mut p, &mut g, 1, &mut toasts);
     g.keys.clear();
     g.held.clear();
@@ -757,7 +757,7 @@ fn the_game_modes_ignore_hostile_messages() {
 
     // trucks: a broken invitation is dropped, a stranger's delivery pays nothing
     g.held = vec!["ControlLeft".into(), "ShiftLeft".into()];
-    g.keys = vec![("KeyM".into(), true)];
+    g.keys = vec![("KeyJ".into(), true)];
     step(&mut p, &mut g, 1, &mut toasts);
     g.keys.clear();
     g.held.clear();

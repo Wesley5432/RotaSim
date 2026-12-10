@@ -1,6 +1,6 @@
 -- plugins/modos_de_jogo/main.lua: novas maneiras de jogar o RotaSim (e o openOMSI).
 --
--- Escolha o modo no menu de pausa (Esc → "Modos de jogo") ou com Ctrl+Shift+M:
+-- Escolha o modo no menu de pausa (Esc → "Modos de jogo") ou com Ctrl+Shift+J:
 --
 --   Ônibus              o jogo de sempre: o plugin fica quieto
 --   Motorista de App    corridas por aplicativo, com nota, preço dinâmico e gorjeta (uber.lua)
@@ -135,7 +135,7 @@ local function seletor()
     { type = "button", id = "config", text = "Configurações", icon = "settings", grow = true },
     { type = "button", id = "fechar", text = "Fechar", icon = "close", grow = true },
   } }
-  filhos[#filhos + 1] = { type = "text", text = "Ctrl+Shift+M abre este menu · Ctrl+Shift+A aceita · Ctrl+Shift+X recusa", size = 11, color = "#9E9E9E", align = "center" }
+  filhos[#filhos + 1] = { type = "text", text = "Ctrl+Shift+J abre este menu · Ctrl+Shift+A aceita · Ctrl+Shift+X recusa", size = 11, color = "#9E9E9E", align = "center" }
   return { anchor = "center", width = 460, accent = "#F47F30", children = filhos }
 end
 
@@ -175,7 +175,7 @@ omsi.on("menu_item", function(id)
   if id == "modos" then abrir_seletor() end
 end)
 
-omsi.input.hotkey("Ctrl+Shift+KeyM", function()
+omsi.input.hotkey("Ctrl+Shift+KeyJ", function()
   if seletor_aberto then fechar_seletor() else abrir_seletor() end
 end)
 omsi.input.hotkey("Ctrl+Shift+KeyA", function() if ativo then ativo.atalho("sim") end end)
@@ -261,7 +261,7 @@ end)
 if modo ~= "onibus" then
   iniciar()
   if ativo then
-    ui.toast("Modo " .. ativo.nome .. ". Ctrl+Shift+M troca de modo.", { title = "Modos de jogo", icon = "sports_esports", color = ativo.cor })
+    ui.toast("Modo " .. ativo.nome .. ". Ctrl+Shift+J troca de modo.", { title = "Modos de jogo", icon = "sports_esports", color = ativo.cor })
   end
 end
 
