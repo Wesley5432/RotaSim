@@ -2742,7 +2742,7 @@
       ],
       "returns": "boolean",
       "multi": false,
-      "permission": "ui"
+      "permission": "world_write"
     },
     {
       "name": "map.navigation",
@@ -2835,7 +2835,7 @@
       "params": [],
       "returns": "boolean",
       "multi": false,
-      "permission": "ui"
+      "permission": "world_write"
     },
     {
       "name": "map.stops",

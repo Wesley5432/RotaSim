@@ -346,7 +346,7 @@ pub static FNS: &[ApiFn] = &[
         "boolean",
         "Leads the navigator to a map point, as a destination chosen on the city map: the route, the turns and the distance left, beside the player's duty. `name` (default: the place there) heads its card. A later call moves it; the driver can still choose another.",
         "unreleased",
-        Ui,
+        WorldWrite,
         false,
         |c, a| {
             let (x, y, name) = (a.num(0)?, a.num(1)?, a.opt_str(2)?);
@@ -363,7 +363,7 @@ pub static FNS: &[ApiFn] = &[
         "boolean",
         "Takes away the destination set with `map.navigate`; the navigator goes back to the duty's route. A destination the driver or another plugin chose since then stays, and so do the driver's waypoints. `true` when one was taken away.",
         "unreleased",
-        Ui,
+        WorldWrite,
         false,
         |c, _a| {
             let owner = c.state().owner;

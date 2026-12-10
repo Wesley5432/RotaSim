@@ -1327,7 +1327,7 @@ Leads the navigator to a map point, as a destination chosen on the city map: the
 
 Parameters: `x` number; `y` number; `name` string (optional).
 
-*Since unreleased. Permission: `ui`.*
+*Since unreleased. Permission: `world_write`.*
 
 ```lua
 omsi.map.navigate(1840, -320, "Pickup: Ana")
@@ -1390,7 +1390,7 @@ The speed limit (km/h) of the lane the player's bus drives on (`nil` off the lan
 
 Takes away the destination set with `map.navigate`; the navigator goes back to the duty's route. A destination the driver or another plugin chose since then stays, and so do the driver's waypoints. `true` when one was taken away.
 
-*Since unreleased. Permission: `ui`.*
+*Since unreleased. Permission: `world_write`.*
 
 ### omsi.map.stops
 

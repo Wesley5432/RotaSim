@@ -630,7 +630,7 @@ Scenery objects can also have Lua scripts, named with `[lua_script]` in the `.sc
 | `storage` | `omsi.storage` and `omsi.files` |
 | `vehicle_write` | driving the player's bus: variables, triggers, doors, IBIS |
 | `traffic_write` | changing AI traffic, people and other vehicles |
-| `world_write` | time, weather, duty, teleport, game commands |
+| `world_write` | time, weather, duty, teleport, game commands, the navigator's destination |
 | `camera` | moving the camera |
 | `audio` | playing sounds |
 | `network_local` | `omsi.send` (UDP to this computer) |
