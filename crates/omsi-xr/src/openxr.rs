@@ -47,6 +47,9 @@ pub struct Vr {
     hands: crate::hands::Hands,
     hand_input: crate::hands::HandInput,
     hand_trigger: [bool; 2],
+    /// Whether the game lets the controller point now (in the cab, no menu): else the
+    /// pointer is the head and mouse one, as without controllers.
+    hand_pointing: bool,
     cursor_menu_open: bool,
     zoom_from: f32,
     zoom_to: f32,
@@ -378,6 +381,7 @@ impl Vr {
             hands: Default::default(),
             hand_input: Default::default(),
             hand_trigger: [false; 2],
+            hand_pointing: false,
             cursor_menu_open: false,
             zoom_from: 0.0,
             zoom_to: 0.0,
@@ -525,7 +529,13 @@ impl Vr {
     /// Where the pointing controller points now, in the world: it takes the mouse's place
     /// as the cab's pointer while it is tracked.
     pub fn hand_ray(&self) -> Option<(DVec3, Vec3)> {
-        self.hand_input.ray
+        self.hand_input.ray.filter(|_| self.hand_pointing)
+    }
+
+    /// The game says whether the controller points now (see `hand_pointing`), so the pointer
+    /// drawn and the ray picked with are always the same.
+    pub fn set_hand_pointing(&mut self, on: bool) {
+        self.hand_pointing = on;
     }
 
     /// What the controllers did since the last call: the trigger's presses and releases, the
@@ -569,8 +579,9 @@ impl Vr {
     /// views lost): what the pointing hand held is let go, and nothing points or walks until
     /// the next sample. A stale stick would otherwise keep the player walking.
     fn lose_hands(&mut self) {
+        // (hand_trigger is kept: a squeezed trigger must fall below the release threshold,
+        // not just the press one, before it counts as let go)
         let input = self.hands.lose();
-        self.hand_trigger = [false; 2];
         let pending = &mut self.hand_input;
         pending.ray = None;
         pending.walk = glam::Vec2::ZERO;
@@ -787,11 +798,10 @@ impl Vr {
                 .unwrap_or(Mat4::IDENTITY)
         });
         // (a controller in hand shows where it points for as long as it is tracked)
-        let cursor_visible =
-            (!menu_open && cockpit_pointer_enabled && self.hand_input.ray.is_some())
-                || self
-                    .head_pointer
-                    .visible(menu_open || cockpit_pointer_enabled, Instant::now());
+        let cursor_visible = (!menu_open && cockpit_pointer_enabled && self.hand_ray().is_some())
+            || self
+                .head_pointer
+                .visible(menu_open || cockpit_pointer_enabled, Instant::now());
         let cursor_transforms = [0, 1].map(|eye| {
             self.cursor_anchor
                 .filter(|_| cursor_visible)
@@ -911,7 +921,7 @@ impl Vr {
             let camera = &eye_cameras[0];
             // The pointing controller's ray when one is tracked (the same ray the cab is
             // picked with, see `hand_ray`), else the head and mouse ray.
-            let (from, direction, nearest) = match self.hand_input.ray {
+            let (from, direction, nearest) = match self.hand_ray() {
                 Some((origin, direction)) => (origin, direction, 0.05),
                 None => {
                     let target = self.cursor_target(

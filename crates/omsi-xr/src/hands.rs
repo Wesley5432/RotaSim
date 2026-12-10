@@ -79,7 +79,9 @@ impl Hands {
             if self.wait_release[hand] {
                 if frames[hand].trigger {
                     frames[hand].trigger = false;
-                } else {
+                } else if frames[hand].pose.is_some() {
+                    // (only a tracked controller says its trigger is let go: an inactive
+                    // one reads as released whatever the finger does)
                     self.wait_release[hand] = false;
                 }
             }

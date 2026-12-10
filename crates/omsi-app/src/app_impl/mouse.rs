@@ -323,6 +323,9 @@ impl App {
             && !self.shell_takes_mouse()
             && !self.has_process_permission_prompt()
             && matches!(self.view.as_str(), "driver" | "pax" | "foot");
+        if let Some(vr) = self.xr.vr.as_mut() {
+            vr.set_hand_pointing(cab);
+        }
         if !cab {
             // (a switch held when a menu opened, or the controller put down, is let go)
             self.vr_hand_release();
@@ -337,6 +340,10 @@ impl App {
         // MileZero card, the navigator) are not where the controller points.
         for pressed in hands.clicks {
             if pressed == self.input.vr_hand_held {
+                continue;
+            }
+            // (one hand on the cab at a time: the mouse holding something keeps it)
+            if pressed && self.input.buttons_held.0 {
                 continue;
             }
             self.input.vr_hand_held = pressed;
@@ -776,8 +783,9 @@ impl App {
     /// The left button (or a controller's trigger, `hand`) on what the cursor's ray meets in
     /// the world: the bus's switches, scenery pages and objects.
     fn left_in_cab(&mut self, pressed: bool, hand: bool) {
-        // the mouse let go leaves alone what a controller holds (a switch, a scenery object)
-        if !hand && !pressed && self.input.vr_hand_held {
+        // the mouse neither presses nor lets go anything while a controller holds something
+        // (a switch, a scenery object): one owner at a time
+        if !hand && self.input.vr_hand_held {
             return;
         }
         // in another player's bus: a passenger, whose clicks work nothing of it (they
@@ -815,8 +823,9 @@ impl App {
             return;
         }
         // (a controller let go after the headset went off still lets go where it is)
+        // (a controller's always: the view may have changed while it held)
         let precise_release =
-            (hand || self.vr_active()) && matches!(self.view.as_str(), "driver" | "pax");
+            hand || (self.vr_active() && matches!(self.view.as_str(), "driver" | "pax"));
         let ray = self
             .camera
             .as_ref()
