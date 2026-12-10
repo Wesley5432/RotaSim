@@ -304,6 +304,8 @@ omsi.every(20, function()
 end)
 
 omsi.on("stop", function()
+  -- (o diesel e o desgaste ainda não cobrados entram no extrato antes de o plugin sair)
+  if E.ligada() then E.trocou_veiculo() end
   parar()
 end)
 
