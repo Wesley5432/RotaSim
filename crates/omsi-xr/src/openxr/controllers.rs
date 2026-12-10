@@ -146,6 +146,9 @@ impl Controllers {
             let value = if pull.is_active {
                 pull.current_state
             } else {
+                // (a trigger that reports nothing says nothing of the finger: the hand counts
+                // as untracked, so a trigger held through it is not taken as let go)
+                frames[hand].pose = None;
                 0.0
             };
             frames[hand].trigger = value >= if held[hand] { RELEASE } else { PRESS };
