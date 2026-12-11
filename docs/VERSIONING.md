@@ -166,7 +166,11 @@ openssl pkey -in update-signing-key.pem -pubout -outform DER | tail -c 32 | xxd 
 
 The second command prints the public key for `UPDATE_KEY`; the PEM file's text goes into the
 secret `OPENOMSI_UPDATE_SIGNING_KEY` (Settings, Secrets and variables, Actions). Keep the
-private key out of the repository.
+private key out of the repository. A secret pasted without its line breaks (for example
+from a phone) is normalized back to PEM by `scripts/release/write-signing-key.py`, and a
+manual release run checks the secret against `UPDATE_KEY` in a fast `signing-key` job, in
+parallel with the builds, so a missing or wrong key fails in about a minute instead of
+after every platform has built.
 
 Before any update replaces the program, the new one must pass `rotasim --self-test` (it
 starts, prints its version and exits). A release that cannot even load on a computer is
