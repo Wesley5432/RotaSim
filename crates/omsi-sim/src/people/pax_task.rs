@@ -589,8 +589,13 @@ impl PeopleSim {
                             self.short_rides_stand && short_ride(p.dest.as_deref(), p.ride_km);
                         // (RotaSim: a wheelchair user only at a standing place by an entry)
                         let chair = self.people[i].wheelchair;
+                        // (RotaSim: reduced mobility takes the preferential seat by a
+                        // door, never stands by choice on a short ride)
+                        let reduced = !chair && self.pax(i).is_some_and(|x| x.reduced_mobility);
                         let place = if chair {
                             self.reserve_chair_place(bn, &off, side)
+                        } else if reduced {
+                            self.reserve_priority_place(bn, &off, side)
                         } else if short {
                             self.reserve_by_a_door(bn.id, &bn.cabin.seats, &off, &bn.cabin.exits)
                         } else {

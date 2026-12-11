@@ -220,6 +220,7 @@ mod tests {
             low: 0.0,
             goal: Default::default(),
             warned: false,
+            warned_at: 0.0,
             rolling: false,
             door_shut: false,
             own_driven: false,

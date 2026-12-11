@@ -475,6 +475,21 @@ fn wheelchair_percent_reads_and_writes_back() {
     assert_eq!(Settings::from_text(&s.to_text()), s);
 }
 
+/// RotaSim: the share of reduced-mobility passengers, 8 % when the file says
+/// nothing, 0..100.
+#[test]
+fn reduced_mobility_percent_reads_and_writes_back() {
+    assert_eq!(Settings::from_text("version=4\n").pax_reduced_mobility_percent, 8.0);
+    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=0\n").pax_reduced_mobility_percent, 0.0);
+    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=250\n").pax_reduced_mobility_percent, 100.0);
+    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=x\n").pax_reduced_mobility_percent, 8.0);
+    let s = Settings {
+        pax_reduced_mobility_percent: 12.0,
+        ..Default::default()
+    };
+    assert_eq!(Settings::from_text(&s.to_text()), s);
+}
+
 #[test]
 fn wheelchair_lift_is_on_unless_turned_off() {
     assert!(Settings::from_text("version=4\n").pax_wheelchair_lift);

@@ -90,6 +90,35 @@ fn the_lift_moves_only_with_the_bus_still_and_its_door_open() {
 }
 
 #[test]
+fn shutting_the_door_on_the_lift_out_warns_and_rolling_repeats_it() {
+    let (mut h, mut bus) = lift_bus("warns");
+    h.lift_command();
+    run(&mut h, &bus, 1.0, &mut |_| {});
+    assert!(!h.lift_now().unwrap().stowed());
+    let _ = h.take_wheelchair_note();
+    // the door shut on the platform still out: told before the bus moves at all
+    bus.exit_open[0] = false;
+    run(&mut h, &bus, 0.5, &mut |_| {});
+    assert_eq!(h.take_wheelchair_note(), Some(WheelchairNote::LiftOut));
+    run(&mut h, &bus, 0.5, &mut |_| {});
+    assert_eq!(h.take_wheelchair_note(), None, "not every frame");
+    // rolling with it out: said again every few seconds, never just once
+    bus.speed = 5.0;
+    run(&mut h, &bus, LIFT_WARN_EVERY as f32, &mut |_| {});
+    assert_eq!(h.take_wheelchair_note(), Some(WheelchairNote::LiftOut));
+    run(&mut h, &bus, LIFT_WARN_EVERY as f32, &mut |_| {});
+    assert_eq!(h.take_wheelchair_note(), Some(WheelchairNote::LiftOut));
+    // standing with the door open again: dealing with it, the warning re-arms
+    bus.speed = 0.0;
+    bus.exit_open[0] = true;
+    run(&mut h, &bus, 0.5, &mut |_| {});
+    assert_eq!(h.take_wheelchair_note(), None);
+    bus.exit_open[0] = false;
+    run(&mut h, &bus, 0.5, &mut |_| {});
+    assert_eq!(h.take_wheelchair_note(), Some(WheelchairNote::LiftOut));
+}
+
+#[test]
 fn the_lift_is_at_the_door_nearest_the_middle() {
     let (h, bus) = lift_bus("door");
     let lift = h.lift_now().unwrap();

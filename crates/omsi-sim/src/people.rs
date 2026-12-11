@@ -128,6 +128,9 @@ mod lift_tests;
 pub mod own_lift;
 #[cfg(test)]
 mod own_lift_tests;
+pub mod reduced_mobility;
+#[cfg(test)]
+mod reduced_mobility_tests;
 pub mod wheelchair;
 #[cfg(test)]
 mod wheelchair_tests;

@@ -475,6 +475,10 @@ pub struct PeopleSim {
     /// (`pax_wheelchair_percent` in the settings; see `wheelchair`). None by default here: the
     /// app sets it.
     pub wheelchair_share: f32,
+    /// RotaSim: the share (0..1) of the adults waiting at the stops with reduced
+    /// mobility (`pax_reduced_mobility_percent` in the settings; see
+    /// `reduced_mobility`). None by default here: the app sets it.
+    pub reduced_mobility_share: f32,
     /// RotaSim: the wheelchair spaces of the player's bus (0: not known yet, taken as one).
     pub player_chair_spaces: usize,
     /// RotaSim: what the driver of the player's bus is to be told about a wheelchair passenger,

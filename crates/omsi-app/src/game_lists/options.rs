@@ -70,6 +70,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "pax" => s.pax_density,
         "passenger_transfer_percent" => s.passenger_transfer_percent,
         "pax_wheelchair_percent" => s.pax_wheelchair_percent,
+        "pax_reduced_mobility_percent" => s.pax_reduced_mobility_percent,
         "passenger_weight_kg" => s.passenger_weight_kg,
         "announce_approach_m" => s.announce_approach_m,
         "volume" => s.volume,
@@ -240,6 +241,7 @@ pub(super) fn option_set(
         }
         "passenger_transfer_percent" => set_connection_percent(app, v),
         "pax_wheelchair_percent" => crate::humans::set_wheelchair_percent(app, v),
+        "pax_reduced_mobility_percent" => crate::humans::set_reduced_mobility_percent(app, v),
         "passenger_weight_kg" => {
             app.settings.passenger_weight_kg = v.clamp(20.0, 200.0);
             Some((
