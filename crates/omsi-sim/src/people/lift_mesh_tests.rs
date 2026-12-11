@@ -106,6 +106,8 @@ fn the_bus_keeps_the_posts_and_gets_the_platform_as_a_mesh_of_its_own() {
     // out past the bus side (1.22 from the middle), then down to the road
     let out = shift(1.0, 1.22, s.inner, s.bottom, 1.0, 0.0);
     assert!(s.inner + out.x > 1.22 && out.z == 0.0);
+    let halfway = shift(1.0, 1.22, s.inner, s.bottom, 0.25, 0.0);
+    assert!((halfway.x - out.x * 0.15625).abs() < 1e-5, "eased mesh travel");
     let down = shift(1.0, 1.22, s.inner, s.bottom, 1.0, 1.0);
     assert!((down.z + 0.365).abs() < 1e-5);
     assert_eq!(shift(-1.0, 1.22, s.inner, s.bottom, 0.0, 0.0), Vec3::ZERO);
