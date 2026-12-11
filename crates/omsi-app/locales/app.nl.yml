@@ -3939,3 +3939,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Rolstoellift: gevraagd aan de bus waarvan je conducteur bent"
 "Conductor:": "Conducteur:"
 "Get into the bus to work its lift": "Stap in de bus om de lift te bedienen"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "Reizigersinformatie: lijn {line} rijdt naar {terminus}; deze reiziger stapt uit bij halte {stop}."
