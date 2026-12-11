@@ -6,7 +6,8 @@ if output=$(rustfmt --check --files-with-diff -- "$file"); then
     echo "$file is properly formatted. No further action needed."
 else
     if grep -Fxq -- "$file" <<< "$output"; then
-        echo "$file is not formatted properly."
+        echo "$file is not formatted properly. rustfmt diff follows:"
+        rustfmt --check -- "$file" || true
         exit 1
     else
         echo "$file is properly formatted, although its children are not. Skipping."
