@@ -217,6 +217,10 @@ pub struct Pax {
     /// RotaSim: parked in the bus's wheelchair space facing the rear, belted in (see
     /// `chair_bay`).
     pub belted: bool,
+    /// RotaSim: reduced mobility (see `reduced_mobility`): an older passenger, or one
+    /// with a disability, pregnancy or an injury who walks and boards more slowly,
+    /// boards with priority and takes the seat nearest a door.
+    pub reduced_mobility: bool,
 }
 
 impl Pax {
@@ -294,6 +298,7 @@ impl Pax {
             chair_told: 0,
             on_lift: false,
             belted: false,
+            reduced_mobility: false,
         }
     }
 
@@ -314,7 +319,12 @@ impl Pax {
             }
             // Keep a nonzero random interval even when the stops are close together.
             let late = (distance * 0.5).min(100.0);
-            let request_m = late + (distance - late) * self.stop_request_random;
+            let mut request_m = late + (distance - late) * self.stop_request_random;
+            // (RotaSim: reduced mobility gets up and asks earlier, so the slower walk
+            // to the exit is not all done with the bus already at the stop)
+            if self.reduced_mobility {
+                request_m = (request_m * 1.5).min(distance);
+            }
             self.stop_request_at = Some((stop.id, request_m));
         }
         distance <= self.stop_request_at.unwrap().1

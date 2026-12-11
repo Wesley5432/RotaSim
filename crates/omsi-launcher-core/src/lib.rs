@@ -3513,6 +3513,8 @@ fn passenger_defaults(v: &mut Value) {
     v["passenger_transfer_percent"] = json!(20.0);
     // (RotaSim: adults at the stops who come in a wheelchair, %)
     v["pax_wheelchair_percent"] = json!(3.0);
+    // (RotaSim: adults at the stops with reduced mobility, %)
+    v["pax_reduced_mobility_percent"] = json!(8.0);
     // (RotaSim: the player's bus has a wheelchair lift the driver works)
     v["pax_wheelchair_lift"] = json!(true);
     v["passenger_hailing"] = json!(false);
@@ -4124,6 +4126,15 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .ok()
                         .filter(|x| x.is_finite())
                         .unwrap_or(3.0)
+                        .clamp(0.0, 100.0)
+                )
+            }
+            "pax_reduced_mobility_percent" => {
+                v[&k] = json!(
+                    val.parse::<f64>()
+                        .ok()
+                        .filter(|x| x.is_finite())
+                        .unwrap_or(8.0)
                         .clamp(0.0, 100.0)
                 )
             }
@@ -5503,8 +5514,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("passenger_transfer_percent", 20.0).clamp(0.0, 100.0)
     ));
     text.push_str(&format!(
-        "pax_wheelchair_percent={}\npax_wheelchair_lift={}\n",
+        "pax_wheelchair_percent={}\npax_reduced_mobility_percent={}\npax_wheelchair_lift={}\n",
         f("pax_wheelchair_percent", 3.0).clamp(0.0, 100.0),
+        f("pax_reduced_mobility_percent", 8.0).clamp(0.0, 100.0),
         b("pax_wheelchair_lift", true)
     ));
     text.push_str(&format!(

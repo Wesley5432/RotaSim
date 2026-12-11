@@ -26,6 +26,9 @@ pub const OUT_SECONDS: f32 = 3.0;
 pub const DOWN_SECONDS: f32 = 5.0;
 /// Slower than this (m/s) the bus stands still for the lift.
 const LIFT_STILL: f64 = 0.3;
+/// Seconds between warnings while the bus rolls with the lift still out: the driver
+/// is told again and again, not once and then left to forget the platform.
+pub const LIFT_WARN_EVERY: f64 = 5.0;
 /// How far under the floor the stowed platform lies (m).
 const STOWED_BELOW: f32 = 0.12;
 
@@ -98,8 +101,11 @@ pub struct Lift {
     /// 0 at the floor .. 1 down at the kerb.
     pub low: f32,
     pub goal: LiftGoal,
-    /// The driver was told the lift is still out as the bus moved off.
+    /// The driver was told the lift is still out (the door shut on it, or the bus
+    /// moved off with it out), and when (`PeopleSim::time`): while the bus rolls it
+    /// is said again every `LIFT_WARN_EVERY` seconds.
     pub warned: bool,
+    pub warned_at: f64,
     /// Last frame: the bus was rolling, its door was shut (the lift held still).
     pub rolling: bool,
     pub door_shut: bool,
@@ -147,6 +153,7 @@ impl Lift {
             low: 0.0,
             goal: LiftGoal::Stowed,
             warned: false,
+            warned_at: 0.0,
             rolling: false,
             door_shut: false,
             own_driven: false,
@@ -312,11 +319,18 @@ impl PeopleSim {
         if !lift.mirrored {
             lift.step(dt, still && open);
         }
-        if !still && !lift.stowed() && !lift.warned {
-            lift.warned = true;
-            self.wheelchair_note = Some(WheelchairNote::LiftOut);
-        } else if lift.stowed() {
+        // (RotaSim: no interlock holds the player's bus - its script may make one of
+        // `RotaSim_Lift_Interlock` - so the warning comes early and keeps coming:
+        // as the door shuts on the platform still out, before the bus moves at all,
+        // and again every few seconds while it rolls with it out. Standing with the
+        // door open is the driver dealing with it: the warning is armed afresh)
+        let now = self.time;
+        if lift.stowed() || (still && open) {
             lift.warned = false;
+        } else if !lift.warned || (!still && now - lift.warned_at >= LIFT_WARN_EVERY) {
+            lift.warned = true;
+            lift.warned_at = now;
+            self.wheelchair_note = Some(WheelchairNote::LiftOut);
         }
     }
 

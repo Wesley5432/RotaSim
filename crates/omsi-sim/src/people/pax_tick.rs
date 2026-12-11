@@ -59,7 +59,12 @@ impl PeopleSim {
         // (everybody by where they stand, for the looks round each passenger)
         self.scratch.file_blockers(&self.people);
         let mut marked = 0;
-        for i in 0..self.people.len() {
+        // (RotaSim: priority boarding and alighting - wheelchair users first, then
+        // reduced mobility, then everybody else, each in their own order: they reserve
+        // their place and set off for the doors before the crowd does)
+        let mut order: Vec<usize> = (0..self.people.len()).collect();
+        order.sort_by_key(|&i| super::reduced_mobility::priority_rank(self, i));
+        for i in order {
             for &r in &remove[marked..] {
                 if let Some(g) = gone.get_mut(r) {
                     *g = true;

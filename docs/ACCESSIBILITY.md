@@ -1,6 +1,21 @@
 # Accessibility file (`rotasim_acessibilidade.cfg`)
 
-RotaSim carries wheelchair passengers and, in multiplayer, a conductor (cobrador). For each bus it works out by itself:
+RotaSim carries wheelchair passengers, passengers with reduced mobility and, in multiplayer, a conductor (cobrador).
+
+## Passengers
+
+- **Wheelchair passengers** (`pax_wheelchair_percent`, 3 % of the adults at the stops by default): they wait at the kerb, board by the ramp or the lift into the wheelchair space, ride free, and ask for the pram and wheelchair space when they get off.
+- **Reduced-mobility passengers** (`pax_reduced_mobility_percent`, 8 % by default; older passengers, pregnancy, an injury, a visual impairment): they walk and board more slowly, board and alight with priority (wheelchair users first), take the preferential seat — the free seat nearest a door, never a standing place by choice and never a wheelchair space — and ask for their stop earlier, so the slower walk to the exit is not all done with the bus already standing there. They pay as anybody does; the ticket pack's age ranges price an older passenger's ticket. A timetable bus waits for them as for anybody boarding, and no longer: that hold is capped, so a slow passenger never keeps a bus at its stop for good. Set either share to 0 % for OMSI 2's passengers.
+
+## The lift, and leaving with it out
+
+The bus you drive has a lift at the door nearest the middle (or its own lift or ramp; `pax_wheelchair_lift`, Alt+L). It moves only with the bus stopped and that door open. There is no interlock holding your bus — a bus script may make one: `RotaSim_Lift_Interlock` is 1 while the platform is not stowed (with `RotaSim_Lift_Out`, `RotaSim_Lift_Low` and `RotaSim_Lift_Goal` beside it), so a script can hold its stop brake until the lift is away. Without one, the warning comes early and keeps coming: as the door shuts on the platform still out, before the bus moves at all, and again every few seconds while it rolls with it out.
+
+## Station elevators (prepared, not built)
+
+Accessibility today is the vehicle's: the ramp, the lift and the wheelchair space. There is no station or bus-terminal (rodoviária) elevator yet, and no map object is read as one. The design it would follow, so maps and mods can prepare: a scenery object marked as a station lift would give a step-free path between the platform and the street for wheelchair and reduced-mobility passengers waiting there — they would arrive at the platform by it instead of appearing at the waiting place, and a rider getting off would leave by it — worked by itself like a timetable bus's ramp (a fixed ride time, nobody held for good: the same capped hold as boarding). Until that exists, waiting places on a platform are reached as they always were.
+
+For each bus RotaSim works out by itself:
 
 - the bus's own wheelchair lift or ramp: its meshes and the variables that move it (`elevador`, `elev`, `pcd`, `acessibilidade`, `plataforma`, `rampa`, `Rampe`, `Hublift`, `ascensor`, `lift` in their names), whether a variable runs the wrong way round, and a lift modelled as one mesh (`TS_Elevador.o3d`); a lift the mod does not animate, or animates by variables none of its scripts has, is animated by RotaSim itself;
 - the wheelchair spaces (*box do cadeirante*): the places under a `passengercabin.cfg` heading such as `Passageiros em Pe Cadeirante`, or else an open floor space across from the lift door;

@@ -369,8 +369,17 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             }
             h.write_pax_vars(&mut p.vehicle);
             // (RotaSim: the lift's state for a bus that models its own lift)
-            let lift = h.lift_now().map_or([0.0; 3], |l| [l.out, l.low, l.goal.number()]);
-            for (name, v) in ["RotaSim_Lift_Out", "RotaSim_Lift_Low", "RotaSim_Lift_Goal"]
+            // (`RotaSim_Lift_Interlock`: 1 while the platform is not stowed, for a
+            // bus script that holds its stop brake until the lift is away)
+            let lift = h.lift_now().map_or([0.0; 4], |l| {
+                [l.out, l.low, l.goal.number(), f32::from(!l.stowed())]
+            });
+            for (name, v) in [
+                "RotaSim_Lift_Out",
+                "RotaSim_Lift_Low",
+                "RotaSim_Lift_Goal",
+                "RotaSim_Lift_Interlock",
+            ]
                 .into_iter()
                 .zip(lift)
             {
