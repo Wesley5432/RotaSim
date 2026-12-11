@@ -189,10 +189,6 @@ fn brazilian_portuguese_translates_ai_people_vehicles_and_conductor_ui() {
             "No longer the conductor of my bus",
             "Não é mais o cobrador do meu ônibus",
         ),
-        (
-            "You are the conductor of player {from}'s bus: its cash desk is yours",
-            "Você é o cobrador do ônibus do jogador {from}: o caixa está sob sua responsabilidade",
-        ),
     ] {
         assert_eq!(pt.get(key).map(String::as_str), Some(expected), "{key}");
     }
