@@ -446,7 +446,8 @@ impl App {
                     let said = format!("{} {text}", omsi_ui::tr("Conductor:"));
                     self.service_msg = Some((said, 3.0));
                     if let Some(l) = self.net.lan.as_mut() {
-                        l.command(from, &format!("crew-lift-said {text}"));
+                        let english = omsi_ui::english(&text);
+                        l.command(from, &format!("crew-lift-said {english}"));
                     }
                 } else {
                     log::info!(
@@ -480,7 +481,7 @@ impl App {
                     .get(&from)
                     .is_some_and(|c| self.net.lan.as_ref().is_some_and(|l| l.my_id == *c))
                 {
-                    self.service_msg = Some((text, 3.0));
+                    self.service_msg = Some((omsi_ui::tr(&text).into_owned(), 3.0));
                 }
             }
             // who serves another player's bus: its driver tells the session (#2859)
@@ -489,17 +490,22 @@ impl App {
                     log::info!("LAN: player {id} is the conductor of player {from}'s bus");
                     self.net.conductors.insert(from, id);
                     if self.net.lan.as_ref().is_some_and(|l| l.my_id == id) {
-                        self.service_msg = Some((
-                            format!(
-                                "You are the conductor of player {from}'s bus: its cash desk is yours"
-                            ),
-                            5.0,
-                        ));
+                        let message = omsi_ui::i18n::tr_fill(
+                            "You are the conductor of player {from}'s bus: its cash desk is yours",
+                            &[("{from}", &from)],
+                        );
+                        self.service_msg = Some((message, 5.0));
                     }
                 }
                 None => {
-                    if self.net.conductors.remove(&from).is_some() {
+                    if let Some(id) = self.net.conductors.remove(&from) {
                         log::info!("LAN: player {from}'s bus has no conductor now");
+                        if self.net.lan.as_ref().is_some_and(|l| l.my_id == id) {
+                            self.service_msg = Some((
+                                omsi_ui::tr("No longer the conductor of my bus").into_owned(),
+                                5.0,
+                            ));
+                        }
                     }
                 }
             },
