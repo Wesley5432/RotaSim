@@ -13,6 +13,7 @@ pub mod brake;
 pub mod chain;
 pub mod class;
 pub mod dynamics;
+pub mod station;
 pub mod track;
 pub mod trail;
 
@@ -27,5 +28,6 @@ pub fn realistic() -> bool {
 pub use body::{Body, BodyOut, BodyParams, ROLL_SHOWN};
 pub use class::{RailClass, TrackClass, TrackFacts};
 pub use dynamics::{Conditions, Consist, Forces, Outcome, step};
+pub use station::{PassengerExchange, RailPassenger, RailTrainStop, StationPlatform};
 pub use track::{RailMapConfig, TrackInfo, TrackRule, classify};
 pub use trail::Trail;
