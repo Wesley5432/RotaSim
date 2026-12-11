@@ -345,7 +345,7 @@ pub(crate) fn conducted_bus(app: &crate::App) -> Option<u32> {
 /// The localised lift feedback and its English multiplayer message.
 pub(crate) struct LiftFeedback {
     pub(crate) text: String,
-    /// Language-neutral payload for the other player in a multiplayer crew.
+    /// Canonical English message sent to the other player in a multiplayer crew.
     pub(crate) wire: String,
 }
 
