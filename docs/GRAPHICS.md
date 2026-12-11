@@ -229,7 +229,8 @@ setting is called **Puddles**, or **Real-Time Reflections** in Enhanced (`puddle
 
 From inside the bus they are seen through the windows, dimmed by the glass and the rain on it.
 Dry and snowy roads and the mirrors draw none. On OpenGL the puddles show the sky only. Enhanced
-also shades shallow rain ripples.
+also shades shallow rain ripples, with wave height following rain intensity so drizzle stays subtle
+and heavy rain disturbs standing water more strongly.
 
 ### Vehicle smoke
 
