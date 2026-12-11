@@ -65,6 +65,7 @@ use omsi_scene::wheel_surface;
 use omsi_vehicle::cam_approach;
 #[rustfmt::skip]
 mod duty_book;
+mod economy;
 #[rustfmt::skip]
 mod first_graphics;
 #[rustfmt::skip]
@@ -1000,6 +1001,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             plugin_voices: Vec::new(),
             plugin_seen: Default::default(),
             plugin_command: false,
+            economy: Default::default(),
             plugin_panels: Default::default(),
             discord: None,
             discord_t: 0.0, discord_max: Default::default(),

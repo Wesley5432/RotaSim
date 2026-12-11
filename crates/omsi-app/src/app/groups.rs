@@ -116,6 +116,8 @@ pub(crate) struct Integrations {
     /// A plugin's `omsi.command` is running: what it does is the plugin's (the `service`
     /// event's `by`).
     pub(crate) plugin_command: bool,
+    /// RotaSim: the native economy's book and panel (see `crate::economy`).
+    pub(crate) economy: crate::economy::NativeEconomy,
     /// The Lua plugins' panels and notifications on the screen (`omsi.ui`).
     pub(crate) plugin_panels: crate::plugin_ui::PluginPanels,
     /// Discord's "Playing openOMSI" status, and when it was last brought up to date.

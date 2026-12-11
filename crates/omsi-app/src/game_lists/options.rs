@@ -764,6 +764,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "notes_script" => s.notes_script,
         "notes_trip" => s.notes_trip,
         "notes_tickets" => s.notes_tickets,
+        "economy" => s.economy,
         "chat" => s.chat,
         "name_tags" => s.name_tags,
         "voice_enabled" => s.voice_enabled,
@@ -1392,6 +1393,10 @@ fn toggle_set_graphics_and_controls(
         "notes_tickets" => {
             app.settings.notes_tickets = on;
             Some(("notes_tickets", bit))
+        }
+        "economy" => {
+            app.settings.economy = on;
+            Some(("economy", bit))
         }
         "chat" => {
             app.settings.chat = on;

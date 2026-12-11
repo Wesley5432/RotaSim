@@ -414,6 +414,10 @@ impl App {
         }
         match id {
             "resume" => self.close_game_menu(),
+            "economy" => {
+                self.integrations.economy.panel = !self.integrations.economy.panel;
+                self.close_game_menu();
+            }
             "options" => self.open_list(crate::game_lists::ListKind::Options(0)),
             "controls" => self.open_list(crate::game_lists::ListKind::Controls),
             "camera" => {
@@ -776,6 +780,15 @@ impl crate::App {
                 .unwrap_or(v.len())
                 .max(at);
             v.insert(before_quit, ("admin", "Administration...".into(), None));
+        }
+        // RotaSim: the native economy's statement (Esc -> Economia)
+        if self.settings.economy && !self.integrations.economy.plugin_active {
+            let before = v
+                .iter()
+                .position(|x| matches!(x.0, "save" | "admin" | "quit"))
+                .unwrap_or(v.len())
+                .max(at);
+            v.insert(before, ("economy", "Economia".into(), None));
         }
         // the plugins' lines, a group of their own before saving (or the way out)
         let lines = self.plugin_menu_lines();
