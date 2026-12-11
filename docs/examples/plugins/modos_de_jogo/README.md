@@ -42,8 +42,12 @@ experiência, reputação e extrato financeiro são usados pelo Motorista de App
 Concluir corridas e fretes concede XP; a avaliação do passageiro, o prazo e a integridade da carga
 influenciam a reputação. A tela **Carreira / Economia**, no seletor de modos, mostra nível,
 progresso, saldo, receitas, despesas, resultado acumulado, estatísticas das duas profissões e os
-oito últimos movimentos. Multas e pagamentos também entram no extrato. O histórico mantém os
-40 movimentos mais recentes, sem apagar os totais acumulados.
+oito últimos movimentos. Multas, receitas e custos operacionais também entram no extrato. Cada corrida desconta
+combustível/manutenção estimados por km (R$ 0,65/km por padrão); cada frete desconta R$ 2,20/km.
+Os dois valores podem ser ajustados em **Plugins → Modos de jogo → Configurações**. O painel
+mostra o resultado líquido, não apenas o faturamento bruto. O histórico mantém os 40 movimentos
+mais recentes, sem apagar os totais acumulados. O saldo antigo é preservado; os totais de
+receitas, despesas, experiência e reputação começam a ser contabilizados a partir desta versão.
 
 ## Multiplayer
 
@@ -93,6 +97,8 @@ Em **Plugins → Modos de jogo → Configurações** (ou no botão do menu de mo
 | App: segundos para aceitar | 20 |
 | App: tarifa base / por km / por minuto | R$ 4,00 / R$ 1,80 / R$ 0,35 |
 | App: taxa do aplicativo | 25 % |
+| Economia: custo operacional estimado do App | R$ 0,65/km |
+| Economia: custo operacional estimado do caminhão | R$ 2,20/km |
 | Fretes: a carga pesa no veículo | ligado |
 | Fretes: valor base / por km | R$ 120 / R$ 9 |
 | Multa média / grave | R$ 130,16 / R$ 195,23 |
