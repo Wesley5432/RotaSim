@@ -121,6 +121,7 @@ is shown; anything else reads *Custom*.
 | **Extra** | Enhanced | 4x MSAA, 512 mirrors, cloud shadows, glow of lights, street light Auto, full puddles |
 | **Max** | Enhanced | 16x anisotropic, 4096 shadows, every light casts shadows, mirrors as the picture, 2000 m view and 1500 m objects, street light On |
 | **Ultra** | Enhanced | Max plus Real-Time Ray Tracing |
+| **Photorealistic** | Enhanced | Ultra plus the ray-traced bounce light, the ground's relief, road dirt, lights in the rain, frosted windows, the sun's shadows and the smoke and spray in the mirrors, and scenery drawn farther |
 
 The video memory is left as it is. **Sun shadows** can be changed after any preset: Low starts
 with them off, the others with them on.

@@ -179,6 +179,22 @@ pub static FNS: &[ApiFn] = &[
         }
     ),
     def!(
+        "vehicle_transport",
+        "vehicle",
+        [],
+        "list of strings or nil",
+        "The transport modes of the player's vehicle: a list holding any of `\"bus\"`, `\"tram\"`, `\"railway\"`, `\"metro\"` and `\"trolleybus\"`, as its file declares them (`[tram_transport]` and the like) or as its shape says when it declares none; more than one for a dual-mode vehicle (a trolleybus counts as bus and trolleybus). `nil` on foot.",
+        NEW,
+        None,
+        false,
+        |c, a| {
+            let io = c.io();
+            io.vehicle_transport()
+                .filter(|_| io.has_vehicle())
+                .map(|modes| Value::List(modes.into_iter().map(Value::Str).collect()))
+        }
+    ),
+    def!(
         "var",
         "vehicle",
         [p("name", "string")],

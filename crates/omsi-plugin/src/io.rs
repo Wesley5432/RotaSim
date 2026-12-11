@@ -88,6 +88,12 @@ pub trait PluginIo {
     fn vehicle_manufacturer_model(&self) -> Option<(String, String)> {
         None
     }
+    /// The player's vehicle's transport modes (`"bus"`, `"tram"`, `"railway"`, `"metro"`,
+    /// `"trolleybus"`), as its file declares them or as its shape says (see
+    /// docs/TRANSPORT_MODES.md); more than one for a dual-mode vehicle.
+    fn vehicle_transport(&self) -> Option<Vec<String>> {
+        None
+    }
     /// The player's vehicle: x, y, z and heading in degrees.
     fn position(&self) -> Option<[f64; 4]> {
         None

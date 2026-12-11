@@ -27,10 +27,15 @@ function C.saldo()
   return carteira.saldo
 end
 
---- Põe (ou tira, com valor negativo) dinheiro da carteira e guarda.
-function C.pagar(valor)
+--- Põe (ou tira, com valor negativo) dinheiro da carteira e guarda. `modo` ("uber" ou
+--- "caminhao") diz de onde veio o movimento: o plugin economia, se estiver instalado,
+--- ouve o aviso e lança o mesmo valor no livro-caixa dele, sem contar duas vezes.
+function C.pagar(valor, modo)
   carteira.saldo = carteira.saldo + valor
   omsi.storage.set("carteira", carteira)
+  if modo and omsi.plugin and omsi.plugin.broadcast then
+    pcall(omsi.plugin.broadcast, "economia_movimento", { valor = valor, modo = modo })
+  end
 end
 
 -- ---------------------------------------------------------------------------------------

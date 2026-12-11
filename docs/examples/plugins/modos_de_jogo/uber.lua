@@ -215,7 +215,7 @@ local function terminar()
     extras[#extras + 1] = "gorjeta " .. C.reais(gorjeta)
   end
   local ganho = valor * (1 - cfg.uber_taxa / 100) + gorjeta
-  C.pagar(ganho)
+  C.pagar(ganho, "uber")
   carreira.corridas = carreira.corridas + 1
   carreira.ganhos = carreira.ganhos + ganho
   carreira.estrelas = carreira.estrelas + estrelas

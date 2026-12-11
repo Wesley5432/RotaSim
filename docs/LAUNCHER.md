@@ -342,8 +342,8 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Bus mirror refresh (`mirror_refresh`) | None (frozen), Economical, Full, Every frame | Full |
 | Mirror quality (`mirror_quality`) | Enhanced: Standard, or As the picture | Standard |
 | Mirror panels every frame (`mirror_hud_every_frame`) | the panels' mirrors drawn every frame | off |
-| Shadows in the mirrors (`mirror_shadows`) | | off |
-| Smoke and spray in the mirrors (`mirror_particles`) | | off |
+| Shadows in the mirrors (`mirror_shadows`) | | off (Photorealistic on) |
+| Smoke and spray in the mirrors (`mirror_particles`) | | off (Photorealistic on) |
 | Video memory (`video_memory`) | Automatic (nine tenths of the card), or 1 to 16 GB | Automatic |
 | Compress textures on loading (`texture_compression`) | | on |
 | DXT/BC textures stay compressed on the GPU (`gpu_texture_compression`) | off: for a driver that mishandles them, at 4–8 times the memory | on |

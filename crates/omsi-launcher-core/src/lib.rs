@@ -3228,7 +3228,8 @@ pub fn effective_mode(v: &Value) -> &'static str {
 ///
 /// RotaSim: Photorealistic is Ultra and everything Enhanced draws for a picture closer to a
 /// photograph - the ray-traced bounce light, the ground's relief, road dirt where it lands, the
-/// lights in the rain and frosted windows, and more of the far scenery - for a
+/// lights in the rain, frosted windows, the sun's shadows and the smoke and spray in the
+/// mirrors, and more of the far scenery - for a
 /// strong graphics card; Low stays the one for an old PC. (Snow on the roads stays the
 /// player's own choice, as with every preset.)
 pub fn graphics_presets() -> [(&'static str, Value); 7] {
@@ -3280,6 +3281,10 @@ pub fn graphics_presets() -> [(&'static str, Value); 7] {
                 ("procedural_dirt", json!(true)),
                 ("rain_lights", json!(true)),
                 ("window_frost", json!(true)),
+                // (and the mirrors drawn like the picture: the sun's shadows and the
+                // smoke and spray in them, which no lower preset switches on)
+                ("mirror_shadows", json!(true)),
+                ("mirror_particles", json!(true)),
             ] {
                 preset[k] = x;
             }
