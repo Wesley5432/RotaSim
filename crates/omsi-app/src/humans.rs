@@ -363,7 +363,8 @@ pub(crate) fn translate_lift_feedback(message: &str) -> String {
         "ground" => "Wheelchair lift: out and down to the kerb",
         "level" => "Wheelchair lift: up to the floor",
         "stowed" => "Wheelchair lift: stowed away",
-        _ => return message.to_string(),
+        "denied" => "Get into the bus to work its lift",
+        _ => return tr(message).into_owned(),
     };
     let mut text = tr(key).into_owned();
     if condition == "stop" {
@@ -379,6 +380,37 @@ pub(crate) fn translate_lift_feedback(message: &str) -> String {
 
 /// Work our bus's wheelchair lift - for our own key or for our conductor.
 /// The network payload is a stable code, so each player receives feedback in their own language.
+#[cfg(test)]
+mod lift_feedback_tests {
+    use super::translate_lift_feedback;
+
+    #[test]
+    fn multiplayer_lift_feedback_codes_cover_actions_and_conditions() {
+        let _language = omsi_ui::i18n::LanguageGuard::capture();
+        omsi_ui::i18n::set_language("en");
+        assert_eq!(
+            translate_lift_feedback("level|"),
+            "Wheelchair lift: up to the floor"
+        );
+        assert_eq!(
+            translate_lift_feedback("ground|stop"),
+            "Wheelchair lift: out and down to the kerb - stop the bus first"
+        );
+        assert_eq!(
+            translate_lift_feedback("ground|door:3"),
+            "Wheelchair lift: out and down to the kerb - open door 3"
+        );
+        assert_eq!(
+            translate_lift_feedback("denied|"),
+            "Get into the bus to work its lift"
+        );
+        assert_eq!(
+            translate_lift_feedback("unknown|"),
+            "unknown|"
+        );
+    }
+}
+
 pub(crate) fn work_lift(app: &mut crate::App) -> LiftFeedback {
     use omsi_sim::people::lift::LiftGoal;
     let goal = app.session.humans.as_mut().and_then(|h| h.lift_command());
