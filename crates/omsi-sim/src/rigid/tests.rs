@@ -1758,6 +1758,148 @@ fn a_bus_understeers_as_it_speeds_up() {
     }
 }
 
+/// One steady bend measured whole: yaw against the geometry's, the time to 90 % of it,
+/// the side slip at the turning line, the sideways speed of the body and the roll.
+fn bend(kmh: f32, steer: f32, realistic: bool) -> (f32, f32, f32, f32, f32) {
+    let mut rb = RigidBody::from_definition(&bus(), &[]);
+    rb.realistic = realistic;
+    rb.place(DVec3::ZERO, 0.0);
+    let g = road(1e9, 0.0);
+    run(&mut rb, 2.0, 0.0, 0.0, &g);
+    let v = kmh / 3.6;
+    rb.velocity = rb.orientation.mul_vec3(Vec3::Y) * v;
+    for w in rb.wheels.iter_mut() {
+        w.spin = v / w.radius;
+    }
+    let radius = rb.wheels.iter().find(|w| w.driven).unwrap().radius;
+    let dt = 1.0 / 60.0;
+    let n = (8.0 / dt) as usize;
+    let (mut yaw, mut slip, mut lat, mut roll) = (0.0, 0.0, 0.0, 0.0);
+    let mut trace = Vec::with_capacity(n);
+    for i in 0..n {
+        let torque = ((v - rb.forward_speed()) * rb.mass * 2.0
+            + rb.rolling_resistance
+            + if realistic {
+                0.36 * rb.forward_speed().powi(2) * (rb.mass / 2200.0).clamp(2.0, 8.5)
+            } else {
+                0.0
+            })
+            * radius;
+        rb.step(dt, torque, &[0.0; 4], steer, &g);
+        trace.push(rb.omega.z.abs());
+        if i + 60 >= n {
+            let vb = rb.orientation.inverse().mul_vec3(rb.velocity);
+            yaw += rb.omega.z.abs() / 60.0;
+            let x_at = vb.x - rb.omega.z * (bus().rot_pnt_long - rb.cog.y);
+            slip += x_at.atan2(vb.y).to_degrees().abs() / 60.0;
+            lat += vb.x.abs() / 60.0;
+            roll += rb.heading_pitch_bank().2.abs() / 60.0;
+        }
+    }
+    let t90 = trace
+        .iter()
+        .position(|y| *y >= 0.9 * yaw)
+        .map(|i| i as f32 * dt)
+        .unwrap_or(f32::NAN);
+    (
+        yaw / (rb.forward_speed() * steer * rb.inv_min_turn_radius).max(1e-6),
+        t90,
+        slip,
+        lat,
+        roll,
+    )
+}
+
+/// A bus in a bend, not a tram on rails and not a sledge: the slip-angle tyres (the
+/// default) build their side force over a few tenths of a second, run at a slip angle
+/// that grows with speed, and give the grip up progressively past it. OMSI 2's model -
+/// still selectable - follows its wheels exactly (yaw 1.00, no slip) and answers the
+/// wheel at once, which is the abrupt breakaway the default used to have.
+#[test]
+fn a_bus_corners_on_its_tyres_not_on_rails() {
+    for kmh in [20.0, 30.0, 40.0, 50.0] {
+        let (yaw, t90, slip, lat, roll) = bend(kmh, 0.25, true);
+        eprintln!("bend {kmh} km/h: yaw {yaw:.2} t90 {t90:.2}s slip {slip:.2} lat {lat:.2} roll {roll:.2}");
+        assert!(yaw > 0.9 && yaw <= 1.0, "{kmh} km/h yaw {yaw}");
+        assert!(t90 > 0.08 && t90 < 0.6, "{kmh} km/h t90 {t90}");
+        assert!(roll > 0.3 && roll < 4.0, "{kmh} km/h roll {roll}");
+        let (cyaw, ct90, cslip, _, _) = bend(kmh, 0.25, false);
+        assert!(cyaw > 0.99 && cslip < 0.2, "classic {kmh}: {cyaw} {cslip}");
+        assert!(ct90 < t90, "classic answers at once: {ct90} against {t90}");
+    }
+    // the slip angle grows with speed, and the body slides sideways less than the
+    // classic model's constraint lets it
+    let (_, _, slip20, _, _) = bend(20.0, 0.25, true);
+    let (_, _, slip50, lat50, _) = bend(50.0, 0.25, true);
+    let (_, _, _, clat50, _) = bend(50.0, 0.25, false);
+    assert!(slip50 > slip20 * 2.0 && slip50 < 5.0, "{slip20} {slip50}");
+    assert!(lat50 < clat50 * 0.6, "lat {lat50} against classic {clat50}");
+    // past the grip (a 19 m bend at 50-60 km/h asks more than the road gives) the bus
+    // runs wide progressively - less yaw the faster, never a spin or a sudden slide -
+    // and straightening the wheel at an urban speed settles it again
+    let (yaw40, ..) = bend(40.0, 0.4, true);
+    let (yaw50, ..) = bend(50.0, 0.4, true);
+    let (yaw60, ..) = bend(60.0, 0.4, true);
+    assert!(
+        yaw40 > yaw50 && yaw50 > yaw60 && yaw60 > 0.3,
+        "{yaw40} {yaw50} {yaw60}"
+    );
+}
+
+/// A lane change at 50 km/h: the yaw dies away once the wheel is straight again (no
+/// lingering swing for a coupled rear section to follow), and the body rolls less
+/// than on the classic model.
+#[test]
+fn a_lane_change_settles_without_swinging() {
+    let lane = |realistic: bool| {
+        let mut rb = RigidBody::from_definition(&bus(), &[]);
+        rb.realistic = realistic;
+        rb.place(DVec3::ZERO, 0.0);
+        let g = road(1e9, 0.0);
+        run(&mut rb, 2.0, 0.0, 0.0, &g);
+        let v = 50.0 / 3.6;
+        rb.velocity = rb.orientation.mul_vec3(Vec3::Y) * v;
+        for w in rb.wheels.iter_mut() {
+            w.spin = v / w.radius;
+        }
+        let radius = rb.wheels.iter().find(|w| w.driven).unwrap().radius;
+        let dt = 1.0 / 60.0;
+        let (mut yaw_after, mut lat_peak, mut roll_peak) = (0.0f32, 0.0f32, 0.0f32);
+        for i in 0..(6.0 / dt) as usize {
+            let t = i as f32 * dt;
+            let steer = if t < 1.2 {
+                0.25
+            } else if t < 2.4 {
+                -0.25
+            } else {
+                0.0
+            };
+            let torque = ((v - rb.forward_speed()) * rb.mass * 2.0
+                + rb.rolling_resistance
+                + if realistic {
+                    0.36 * rb.forward_speed().powi(2) * (rb.mass / 2200.0).clamp(2.0, 8.5)
+                } else {
+                    0.0
+                })
+                * radius;
+            rb.step(dt, torque, &[0.0; 4], steer, &g);
+            let vb = rb.orientation.inverse().mul_vec3(rb.velocity);
+            lat_peak = lat_peak.max(vb.x.abs());
+            roll_peak = roll_peak.max(rb.heading_pitch_bank().2.abs());
+            if t > 3.4 {
+                yaw_after = yaw_after.max(rb.omega.z.abs());
+            }
+        }
+        (yaw_after, lat_peak, roll_peak)
+    };
+    let (yaw, lat, roll) = lane(true);
+    let (_, clat, croll) = lane(false);
+    eprintln!("lane change 50 km/h: yaw after {yaw:.3} lat {lat:.2} (classic {clat:.2}) roll {roll:.2} (classic {croll:.2})");
+    assert!(yaw < 0.01, "still swinging: {yaw} rad/s");
+    assert!(lat < clat * 0.7, "lat {lat} against classic {clat}");
+    assert!(roll < croll, "roll {roll} against classic {croll}");
+}
+
 /// A bus on a road that falls away sideways stays where it is: the tyres hold it across.
 #[test]
 fn the_tyres_hold_a_parked_bus_on_a_cross_slope() {

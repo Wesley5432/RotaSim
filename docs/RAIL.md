@@ -377,9 +377,13 @@ breaks: the log says so and the brakes come on.
 
 ## Realistic road physics
 
-Buses use OMSI 2's own physics unless **Realistic road physics** is on. It is off by default.
-Turn it on in the launcher under **Settings → Gameplay → Simulation**, or in the game's options
-window. It is stored as `realistic_road_physics=1` in `settings.cfg`.
+**Realistic road physics** is on by default: a bus corners on slip-angle tyres like a
+heavy bus - progressive understeer, no sudden slide when the grip runs out - instead of
+OMSI 2's rule that the body follows its wheels exactly until the grip is passed. Turn it
+off in the launcher under **Settings → Gameplay → Simulation**, or in the game's options
+window, to get OMSI 2's own physics back. It is stored as `realistic_road_physics` in
+`settings.cfg`; files older than version 6 carried the old off default for everybody and
+are read as on once, after which turning it off again keeps it off.
 
 With it on, everything comes from the vehicle's own file and the map:
 
@@ -392,8 +396,8 @@ With it on, everything comes from the vehicle's own file and the map:
 * **Road roughness** by surface after ISO 8608. Cobbles, gravel, grass and the joints of an old
   concrete-slab road shake the bus. The rear axle drives over what the front axle drove over.
 * **Slip-angle tyres.** Side forces come from the slip angle (relaxation length 0.9 tyre radii,
-  cornering stiffness 14 per radian of load, friction ellipse with the longitudinal force),
-  instead of OMSI's "follows its wheels" rule.
+  cornering stiffness 9 per radian of load - a radial bus tyre's 8-10, not a car tyre's -
+  friction ellipse with the longitudinal force), instead of OMSI's "follows its wheels" rule.
 
 For rail vehicles the same setting turns on the pantograph contact and the body on its springs
 (see [Pantographs](#with-realistic-road-physics)).

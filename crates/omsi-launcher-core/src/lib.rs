@@ -3711,7 +3711,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("collision_vehicles", json!(true)),
         ("collision_objects", json!(true)),
         ("collision_pedestrians", json!(true)),
-        ("realistic_road_physics", json!(false)),
+        ("realistic_road_physics", json!(true)),
         ("realistic_damage", json!(true)),
         ("head_movement", json!(true)),
         ("driverview_smooth", json!(true)),
@@ -4716,6 +4716,11 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     if version < 5 && v["graphics"] == "vanilla" && v["shadows"] == true {
         v["shadows"] = json!(false);
     }
+    // before version 6 the launcher wrote its old default `realistic_road_physics=0` for
+    // everybody; the slip-angle tyres are the default now (see the game's settings)
+    if version < 6 && v["realistic_road_physics"] == false {
+        v["realistic_road_physics"] = json!(true);
+    }
     v
 }
 
@@ -4953,7 +4958,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             .unwrap_or("vanilla_plus"),
     );
     let text = format!(
-        "# RotaSim settings (written by the launcher)\nversion=5\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
+        "# RotaSim settings (written by the launcher)\nversion=6\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
         n("msaa", 2),
         n("anisotropy", 8),
         b("ssao", true),
@@ -5048,7 +5053,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("collision_vehicles", true),
         b("collision_objects", true),
         b("collision_pedestrians", true),
-        b("realistic_road_physics", false),
+        b("realistic_road_physics", true),
         b("head_movement", true),
         b("driverview_smooth", true),
         b("hands_in_cab", false),

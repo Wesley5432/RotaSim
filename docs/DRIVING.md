@@ -298,6 +298,24 @@ default):
 `Num 5` brings the wheel back to the middle in a straight line. The clutch key works as in OMSI:
 the pedal goes down at once and comes up slowly (0.7 per second) when you let go.
 
+### Cornering: a bus on its tyres
+
+By default (**Realistic road physics**, on) a bus corners the way a heavy bus does: the
+tyres make their side force from a slip angle, so the bus takes a few tenths of a second
+to take up a bend, leans out of it, and understeers more the faster it goes - at city
+speeds it simply goes where it is pointed, with no sudden slide. Ask more than the road
+gives (a tight bend taken far too fast, braking hard while turning) and it runs wide
+progressively; straighten the wheel and it settles again. An articulated bus's rear
+section follows the same damped motion instead of swinging after the front.
+
+Turn **Realistic road physics** off (launcher **Settings → Gameplay → Simulation**, or
+the game's options window) to go back to OMSI 2's own tyre model: the bus follows its
+wheels exactly until the grip is passed, and then slides all at once. Settings files
+from before this change carried the old off default for everybody; they are read as on
+once, and turning it off again after that keeps it off. See
+[Realistic road physics](RAIL.md#realistic-road-physics) for everything the switch covers
+(surfaces, weather, wind, roughness).
+
 ## Starting a bus
 
 On a stock SD200:

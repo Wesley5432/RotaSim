@@ -430,6 +430,15 @@ fn old_files_board_automatically() {
         "pay"
     );
     assert_eq!(Settings::from_text("boarding=walk\n").boarding, "walk");
+    // the slip-angle tyres are the default: an old file's 0 was the launcher's old
+    // default, a current file's 0 is a choice and stays
+    assert!(Settings::default().realistic_road_physics);
+    assert!(
+        Settings::from_text("version=5\nrealistic_road_physics=0\n").realistic_road_physics
+    );
+    assert!(
+        !Settings::from_text("version=6\nrealistic_road_physics=0\n").realistic_road_physics
+    );
     // what we write reads back the same
     let s = Settings {
         boarding: "pay".into(),
