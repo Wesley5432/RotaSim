@@ -81,7 +81,6 @@ fn riders_complain_about_an_emergency_stop_unless_the_setting_is_off() {
     assert_eq!(emergency_stop(false), (0, 0.0));
 }
 
-
 #[test]
 fn sharp_cornering_is_reported_before_the_slow_lateral_filter_catches_up() {
     let mut comfort = RideComfort::default();
