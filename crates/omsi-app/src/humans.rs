@@ -417,6 +417,16 @@ mod lift_feedback_tests {
                 "unknown message"
             );
         });
+
+        crate::with_test_language("ENG", || {
+            omsi_ui::i18n::set_language("pt");
+            assert_eq!(
+                translate_lift_feedback(
+                    "Wheelchair lift: out and down to the kerb - open door 3"
+                ),
+                "Elevador PCD: abrindo e descendo até a calçada - abra a porta 3"
+            );
+        });
     }
 }
 
