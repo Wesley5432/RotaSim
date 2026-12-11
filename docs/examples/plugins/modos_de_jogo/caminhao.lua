@@ -139,7 +139,7 @@ local function abandonar()
   if not frete then return end
   local multa = (estado == "entrega" or estado == "descarregando") and frete.valor * 0.25 or 0
   if multa > 0 then
-    C.pagar(-multa)
+    C.pagar(-multa, "caminhao")
     avisar("Frete abandonado. Multa contratual: " .. C.reais(multa), "warning", "#C62828")
   else
     avisar("Frete cancelado.", "close", "#757575")
@@ -177,7 +177,7 @@ local function entregar()
       notas[#notas + 1] = "comboio completo (+15%)"
     end
   end
-  C.pagar(valor)
+  C.pagar(valor, "caminhao")
   carreira.fretes = carreira.fretes + 1
   carreira.ganhos = carreira.ganhos + valor
   carreira.km = carreira.km + f.km_rodado / 1000
@@ -235,7 +235,7 @@ local function tacografo_passo(dt)
   end
   if tacografo.direcao > DIRECAO_MAX and kmh > 3 and agora - ultima_multa_tacografo > 600 then
     ultima_multa_tacografo = agora
-    C.pagar(-cfg.multa_grave)
+    C.pagar(-cfg.multa_grave, "caminhao")
     carreira.multas = carreira.multas + 1
     salvar()
     avisar("Multa: direção acima de 5h30 sem descanso. -" .. C.reais(cfg.multa_grave), "warning", "#C62828", 8)
@@ -255,7 +255,7 @@ local function fiscalizacao(dt)
   if excesso > 3 and agora - ultima_multa_radar > 60 then
     ultima_multa_radar, excesso = agora, 0
     local valor = (frete and frete.carga.perigosa) and cfg.multa_grave or cfg.multa_media
-    C.pagar(-valor)
+    C.pagar(-valor, "caminhao")
     carreira.multas = carreira.multas + 1
     if frete then frete.multas = frete.multas + valor end
     salvar()
@@ -350,7 +350,7 @@ R.on("en", function(de, c)
   if e.minha and t - e.minha <= JANELA_COMBOIO and not e.bonus then
     e.bonus = true
     local extra = (e.valor or 0) * BONUS_COMBOIO
-    C.pagar(extra)
+    C.pagar(extra, "caminhao")
     carreira.ganhos = carreira.ganhos + extra
     hoje.ganhos = hoje.ganhos + extra
     salvar()

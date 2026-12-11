@@ -915,6 +915,14 @@ The model part of the vehicle's name (`"Urbino 10 / 2D"`).
 
 *Since 0.2.21.*
 
+### omsi.vehicle_transport
+
+`omsi.vehicle_transport()` → list of strings or nil
+
+The transport modes of the player's vehicle: a list holding any of `"bus"`, `"tram"`, `"railway"`, `"metro"` and `"trolleybus"`, as its file declares them (`[tram_transport]` and the like) or as its shape says when it declares none; more than one for a dual-mode vehicle (a trolleybus counts as bus and trolleybus). `nil` on foot.
+
+*Since 0.2.22.*
+
 ## Game data getters
 
 `omsi.game.query` reads the same game-owned data as the vehicle scripts' getter functions, without running a script. Getter arguments keep OMSI's zero-based indices; every other list in the API starts at 1.

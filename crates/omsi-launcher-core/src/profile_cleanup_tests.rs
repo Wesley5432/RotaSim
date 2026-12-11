@@ -110,6 +110,17 @@ fn the_presets_rise_in_steps() {
             .all(|(_, preset)| preset["volumetric_fog"] == json!(true)),
         "{p:?}"
     );
+    // Photorealistic alone draws the mirrors like the picture, shadows and spray in them;
+    // the lower presets leave both switches as the player has them
+    let photo = &p[6].1;
+    assert_eq!(
+        (&photo["mirror_shadows"], &photo["mirror_particles"]),
+        (&json!(true), &json!(true))
+    );
+    for (name, preset) in &p[..6] {
+        assert!(preset.get("mirror_shadows").is_none(), "{name}");
+        assert!(preset.get("mirror_particles").is_none(), "{name}");
+    }
     for (name, preset) in &p {
         assert!(preset.get("video_memory").is_none(), "{name}");
         assert!(preset.get("cloud_quality").is_none(), "{name}");
@@ -265,6 +276,8 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
         "nightmap_glow",
         "enhance_3d",
         "gpu_texture_compression",
+        "mirror_shadows",
+        "mirror_particles",
     ] {
         assert!(GRAPHICS_PROFILE_KEYS.contains(&k), "{k}");
     }

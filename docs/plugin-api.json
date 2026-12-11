@@ -5808,6 +5808,16 @@
       "permission": null
     },
     {
+      "name": "vehicle_transport",
+      "group": "vehicle",
+      "since": "0.2.22",
+      "doc": "The transport modes of the player's vehicle: a list holding any of `\"bus\"`, `\"tram\"`, `\"railway\"`, `\"metro\"` and `\"trolleybus\"`, as its file declares them (`[tram_transport]` and the like) or as its shape says when it declares none; more than one for a dual-mode vehicle (a trolleybus counts as bus and trolleybus). `nil` on foot.",
+      "params": [],
+      "returns": "list of strings or nil",
+      "multi": false,
+      "permission": null
+    },
+    {
       "name": "warn",
       "group": "game",
       "since": "0.1.5",

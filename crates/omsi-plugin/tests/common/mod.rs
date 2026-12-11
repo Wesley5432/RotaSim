@@ -12,6 +12,8 @@ pub struct Game {
     pub cruise: Option<f32>,
     pub hof: Option<api::Value>,
     pub vehicle: bool,
+    /// The player's vehicle's transport modes (`vehicle_transport`).
+    pub transport: Vec<String>,
     pub vars: HashMap<String, f32>,
     pub strings: HashMap<String, String>,
     pub fired: Vec<(String, bool)>,
@@ -74,6 +76,7 @@ impl Game {
         };
         let mut g = Game {
             vehicle: true,
+            transport: vec!["bus".into()],
             pos: [100.0, 50.0, 2.0, 90.0],
             doors: vec![0.0, 0.0],
             gear: 1.0,
@@ -201,6 +204,9 @@ impl PluginIo for Game {
     }
     fn vehicle_manufacturer_model(&self) -> Option<(String, String)> {
         Some(("MAN".into(), "SD202".into()))
+    }
+    fn vehicle_transport(&self) -> Option<Vec<String>> {
+        self.vehicle.then(|| self.transport.clone())
     }
     fn position(&self) -> Option<[f64; 4]> {
         self.vehicle.then_some(self.pos)

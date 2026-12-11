@@ -739,6 +739,17 @@ impl PluginIo for Io<'_> {
         })
     }
 
+    fn vehicle_transport(&self) -> Option<Vec<String>> {
+        self.veh().map(|v| {
+            v.ty.def
+                .transport_modes()
+                .0
+                .iter()
+                .map(|m| m.name().to_string())
+                .collect()
+        })
+    }
+
     fn position(&self) -> Option<[f64; 4]> {
         self.veh()
             .map(|v| [v.position.x, v.position.y, v.position.z, v.heading])

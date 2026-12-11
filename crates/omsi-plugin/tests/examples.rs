@@ -290,6 +290,124 @@ fn the_passenger_log_runs() {
     assert!(g.log.borrow().is_empty(), "it only reads");
 }
 
+#[test]
+fn the_economy_keeps_one_ledger_for_every_mode() {
+    use omsi_plugin::api::Value;
+    let mut p = load("ex-economia", "economia");
+    let mut g = Game::new(); // a bus, by its transport modes
+    let event = |g: &mut Game, name: &'static str, args: Vec<omsi_plugin::InfoValue>| {
+        g.events = vec![omsi_plugin::GameEvent { name, args }];
+    };
+    let num = omsi_plugin::InfoValue::Num;
+    for _ in 0..2 {
+        p.frame(&mut g);
+    }
+    no_errors(&g);
+    assert_eq!(panel_ids(&p), ["economia"]);
+    // ten passengers board the bus (10 x R$ 5), one of them buys a ticket at the desk
+    // (counted, not charged twice), the bus runs 400 m (0.4 km x R$ 1.20), leaves a stop
+    // five minutes late (two minutes over the tolerance, at R$ 2) and refuels 10 litres
+    event(&mut g, "passenger_board", vec![num(10.0), num(11.0)]);
+    p.frame(&mut g);
+    event(
+        &mut g,
+        "ticket_sold",
+        vec![omsi_plugin::InfoValue::Text("Bilhete".into()), num(5.0)],
+    );
+    p.frame(&mut g);
+    g.events.clear();
+    g.pos[0] += 400.0;
+    for _ in 0..2 {
+        p.frame(&mut g);
+    }
+    event(
+        &mut g,
+        "stop_depart",
+        vec![
+            omsi_plugin::InfoValue::Text("Markt".into()),
+            num(12.0),
+            num(2.0),
+            num(300.0),
+        ],
+    );
+    p.frame(&mut g);
+    event(
+        &mut g,
+        "service",
+        vec![
+            omsi_plugin::InfoValue::Text("refuel".into()),
+            omsi_plugin::InfoValue::Text("player".into()),
+            num(10.0),
+        ],
+    );
+    p.frame(&mut g);
+    // the trip done well: a bonus of (90 + 100) / 200 of the R$ 20 maximum
+    event(
+        &mut g,
+        "trip_done",
+        vec![
+            num(1.0),
+            omsi_plugin::InfoValue::Text("arrived".into()),
+            num(90.0),
+            num(100.0),
+            num(80.0),
+        ],
+    );
+    p.frame(&mut g);
+    g.events.clear();
+    // the app driver and the trucker of modos_de_jogo report their wallet's movements
+    let movimento = |valor: f64, modo: &str| {
+        (
+            "message",
+            vec![
+                Value::Str("modos_de_jogo".into()),
+                Value::Str("economia_movimento".into()),
+                Value::Map(vec![
+                    ("valor".into(), Value::Num(valor)),
+                    ("modo".into(), Value::Str(modo.into())),
+                ]),
+            ],
+        )
+    };
+    g.events_ex = vec![movimento(100.0, "uber"), movimento(-30.0, "caminhao")];
+    p.frame(&mut g);
+    g.events_ex.clear();
+    // the same ledger on the metro: ten passengers at R$ 6 and a perfect trip's bonus
+    g.transport = vec!["metro".into()];
+    event(&mut g, "passenger_board", vec![num(10.0), num(11.0)]);
+    p.frame(&mut g);
+    event(
+        &mut g,
+        "trip_done",
+        vec![
+            num(2.0),
+            omsi_plugin::InfoValue::Text("arrived".into()),
+            num(100.0),
+            num(100.0),
+            num(100.0),
+        ],
+    );
+    p.frame(&mut g);
+    g.events.clear();
+    no_errors(&g);
+    assert!(
+        p.ui.borrow()
+            .toasts()
+            .iter()
+            .any(|t| t.text.contains("Viagem 2 (Metrô)")),
+        "{:?}",
+        p.ui.borrow().toasts()
+    );
+    p.finalize();
+    let saved =
+        std::fs::read_to_string(dir_of(&p, "ex-economia").join("economia/data/storage.json"))
+            .unwrap();
+    // 50 - 0.48 - 4 - 60 + 19 + 100 - 30 + 60 + 20
+    assert!(saved.contains("\"saldo\": 154.52"), "{saved}");
+    assert!(saved.contains("\"passageiros\": 10"), "{saved}");
+    assert!(saved.contains("\"bilhetes\": 1"), "{saved}");
+}
+
 /// The game modes' example in a fresh plugins folder, with places it knows already (kept per
 /// map) so that offers have somewhere to go; its data folder.
 fn load_modes(tag: &str) -> (Plugins, std::path::PathBuf) {
