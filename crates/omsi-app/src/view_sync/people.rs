@@ -85,6 +85,8 @@ pub(crate) struct PeopleView {
     pub(crate) ticket_blocks: Option<crate::money::TicketBlocks>,
     /// RotaSim: the wheelchair lift of the player's bus (`lift`).
     pub(crate) lift: Option<lift::LiftDrawn>,
+    /// RotaSim: the generic platforms of timetable buses (`lift`), a pool by position.
+    pub(crate) ai_lifts: Vec<Option<lift::LiftDrawn>>,
     /// RotaSim: the wheelchairs under the riders, the player's bus's own (`chair`).
     pub(crate) chairs: chair::Chairs,
 }
@@ -282,6 +284,7 @@ impl PeopleView {
                 }),
             ticket_blocks: None,
             lift: None,
+            ai_lifts: Vec::new(),
             chairs: Default::default(),
         }
     }
@@ -679,7 +682,16 @@ impl Humans {
             b.sync(renderer, scene, bus);
         }
         let cabin = self.sim.player_cabin.as_deref();
-        lift::sync(&mut view.lift, self.sim.lift_now(), cabin, renderer, scene, bus);
+        let own_shown = self.sim.lift_now().is_some_and(|l| l.own_shown);
+        lift::sync(
+            &mut view.lift,
+            self.sim.lift_now(),
+            cabin,
+            renderer,
+            scene,
+            bus,
+            own_shown,
+        );
     }
 
     /// Skin the people due for a new pose and push transforms to the renderer: the people
@@ -709,7 +721,7 @@ impl Humans {
 
 impl PeopleView {
     pub(crate) fn follow_buses<'a>(
-        &self,
+        &mut self,
         vehicle_of: impl Fn(BusId) -> Option<&'a VehicleInstance>,
         avatar: Option<u32>,
         renderer: &Renderer,
@@ -746,6 +758,31 @@ impl PeopleView {
                 renderer.set_transform(scene, *inst, at, xf);
             }
         }
+        // (RotaSim: the generic platforms of timetable buses, while a wheelchair
+        // rider's ramp runs at their door; the pool is by position, the rest hidden)
+        let lifts = std::mem::take(&mut self.frame.lifts);
+        if self.ai_lifts.len() < lifts.len() {
+            self.ai_lifts.resize_with(lifts.len(), || None);
+        }
+        for (k, drawn) in self.ai_lifts.iter_mut().enumerate() {
+            let found = lifts.get(k).and_then(|(bus, lift)| {
+                let bn = self.frame.buses.iter().find(|b| b.id == *bus)?;
+                vehicle_of(*bus).map(|v| (lift, &bn.cabin, v))
+            });
+            match found {
+                Some((lift, cabin, vehicle)) => lift::sync(
+                    drawn,
+                    Some(lift),
+                    Some(cabin),
+                    renderer,
+                    scene,
+                    vehicle,
+                    false,
+                ),
+                None => lift::hide(drawn, renderer, scene),
+            }
+        }
+        self.frame.lifts = lifts;
         moved
     }
 }

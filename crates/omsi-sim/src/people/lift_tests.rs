@@ -122,7 +122,7 @@ fn shutting_the_door_on_the_lift_out_warns_and_rolling_repeats_it() {
 fn the_lift_is_at_the_door_nearest_the_middle() {
     let (h, bus) = lift_bus("door");
     let lift = h.lift_now().unwrap();
-    assert_eq!(lift.point, 1, "the middle door, an exit");
+    assert_eq!(lift.point, Some(1), "the middle door, an exit");
     assert_eq!(lift.door, 1, "the second door from the front");
     assert_eq!(lift.at, bus.cabin.graph.points[1]);
     // no lift with the option off
@@ -283,4 +283,145 @@ fn a_bus_without_a_lift_has_no_wheelchair_space() {
     let cabin = "[entry]\n0\n\n[exit]\n1\n\n[exit]\n2\n\n[passpos]\n0.6\n-1.5\n0.5\n0\n0\n\n";
     let (h, bus) = bus_with_cabin_entries("lift-none", cabin);
     assert_eq!(h.bay_of(&bus), None);
+}
+
+#[test]
+fn a_bus_whose_doors_name_no_path_point_still_has_a_lift() {
+    // entries/exits naming points the paths file has not: no door point at all
+    let cabin = "[entry]\n99\n\n[exit]\n98\n\n[passpos]\n-0.6\n0.5\n0.5\n0\n0\n\n";
+    let (mut h, mut bus) = bus_with_cabin_entries("lift-no-point", cabin);
+    assert!(
+        bus.cabin
+            .entries
+            .iter()
+            .chain(&bus.cabin.exits)
+            .all(|d| d.point.is_none())
+    );
+    bus.exit_open = vec![true; bus.cabin.exits.len()];
+    h.stops
+        .get_mut(&42)
+        .unwrap()
+        .buses
+        .push((BusId::Player, true));
+    h.lift_on = true;
+    h.make_wheelchair(0);
+    h.lift_frame(0.0, std::slice::from_ref(&bus));
+    let lift = *h.lift_now().expect("a lift on every bus");
+    // the threshold from the path network: the point nearest the middle
+    assert_eq!(lift.point, Some(1));
+    assert!((lift.at.y).abs() < 1e-5 && lift.at.z > 0.0);
+    // Alt+L works, gated on a door being open
+    assert_eq!(h.lift_command(), Some(LiftGoal::Ground));
+    bus.entry_open = vec![false; bus.cabin.entries.len()];
+    bus.exit_open = vec![false; bus.cabin.exits.len()];
+    run(&mut h, &bus, 1.0, &mut |_| {});
+    assert!(h.lift_now().unwrap().stowed(), "every door shut");
+    bus.exit_open = vec![true; bus.cabin.exits.len()];
+    run(&mut h, &bus, OUT_SECONDS + DOWN_SECONDS, &mut |_| {});
+    assert!(h.lift_now().unwrap().down(), "out and down at the kerb");
+}
+
+#[test]
+fn a_wheelchair_user_boards_a_bus_whose_doors_name_no_path_point() {
+    let cabin = "[entry]\n99\n\n[exit]\n98\n\n[passpos]\n-0.6\n0.5\n0.5\n0\n0\n\n";
+    let (mut h, mut bus) = bus_with_cabin_entries("lift-no-point-boards", cabin);
+    bus.exit_open = vec![true; bus.cabin.exits.len()];
+    h.stops
+        .get_mut(&42)
+        .unwrap()
+        .buses
+        .push((BusId::Player, true));
+    h.lift_on = true;
+    h.make_wheelchair(0);
+    h.lift_frame(0.0, std::slice::from_ref(&bus));
+    let world = crate::world_data::WorldData::default();
+    let buses = vec![bus.clone()];
+    let bix = ix(&bus);
+    let off = vec![false; bus.cabin.seats.len()];
+    let place = h.reserve_chair_place(&bus, &off, None);
+    assert!(place.is_some(), "a place reserved");
+    {
+        let p = h.pax_mut(0).unwrap();
+        p.task = Task::WalkingToBus;
+        p.seat = place;
+        p.st = 3;
+    }
+    h.task_to_bus(0, &buses, &bix, &world);
+    assert!(!h.pax(0).unwrap().on_lift, "waiting for the platform");
+    h.lift_command();
+    let mut task = |h: &mut PeopleSim| {
+        if h.pax(0).is_some_and(|p| p.task == Task::WalkingToBus) {
+            h.task_to_bus(0, &buses, &bix, &world);
+        }
+    };
+    run(&mut h, &bus, OUT_SECONDS + DOWN_SECONDS, &mut task);
+    assert!(h.pax(0).unwrap().on_lift, "on the generic platform");
+    h.lift_command();
+    run(&mut h, &bus, DOWN_SECONDS + 0.2, &mut task);
+    let p = h.pax(0).unwrap();
+    assert_eq!(p.task, Task::InBusToPlace);
+    assert_eq!(p.inside, Some(BusId::Player));
+}
+
+#[test]
+fn a_bus_with_no_door_in_its_cabin_file_still_has_a_lift() {
+    let cabin = "[passpos]\n-0.6\n0.5\n0.5\n0\n0\n\n";
+    let (mut h, bus) = bus_with_cabin_entries("lift-no-door", cabin);
+    assert!(bus.cabin.entries.is_empty() && bus.cabin.exits.is_empty());
+    h.lift_on = true;
+    h.lift_frame(0.0, std::slice::from_ref(&bus));
+    assert!(h.lift_now().is_some(), "a lift on every bus");
+    assert_eq!(h.lift_command(), Some(LiftGoal::Ground));
+    run(&mut h, &bus, OUT_SECONDS + DOWN_SECONDS, &mut |_| {});
+    assert!(h.lift_now().unwrap().down());
+}
+
+#[test]
+fn a_timetable_bus_shows_its_platform_while_the_ramp_clock_runs() {
+    assert_eq!(ramp_platform(-1.0), None);
+    assert_eq!(ramp_platform(0.0), Some((0.0, 0.0)));
+    assert_eq!(ramp_platform(f64::from(OUT_SECONDS)), Some((1.0, 0.0)));
+    let cycle = f64::from(OUT_SECONDS + DOWN_SECONDS);
+    assert_eq!(
+        ramp_platform(cycle),
+        Some((1.0, 1.0)),
+        "down when the rider rolls"
+    );
+    assert_eq!(ramp_platform(cycle + 6.0), Some((1.0, 1.0)), "held down");
+    assert_eq!(
+        ramp_platform(cycle + 6.0 + f64::from(DOWN_SECONDS)),
+        Some((1.0, 0.0))
+    );
+    assert_eq!(ramp_platform(cycle + 6.0 + cycle), None, "stowed for good");
+
+    let (mut h, mut bus) = lift_bus("ai");
+    bus.id = BusId::Ai(7);
+    let since = h.time - 4.0;
+    {
+        let p = h.pax_mut(0).unwrap();
+        p.task = Task::WalkingToBus;
+        p.bus = Some(BusId::Ai(7));
+        p.door = Some(0);
+        p.ramp_since = Some(since);
+    }
+    let lifts = h.ai_lifts(std::slice::from_ref(&bus));
+    assert_eq!(lifts.len(), 1);
+    assert_eq!(lifts[0].0, BusId::Ai(7));
+    assert!(
+        lifts[0].1.out >= 1.0 && lifts[0].1.low > 0.0 && lifts[0].1.low < 1.0,
+        "out and on its way down: {:?}",
+        lifts[0].1
+    );
+    // the door shut: no platform out
+    bus.entry_open = vec![false; bus.cabin.entries.len()];
+    assert!(h.ai_lifts(std::slice::from_ref(&bus)).is_empty());
+    // the bus rolling: none either
+    bus.entry_open = vec![true; bus.cabin.entries.len()];
+    bus.speed = 2.0;
+    assert!(h.ai_lifts(std::slice::from_ref(&bus)).is_empty());
+    // the player's bus is Alt+L's, not this
+    bus.speed = 0.0;
+    bus.id = BusId::Player;
+    h.pax_mut(0).unwrap().bus = Some(BusId::Player);
+    assert!(h.ai_lifts(std::slice::from_ref(&bus)).is_empty());
 }

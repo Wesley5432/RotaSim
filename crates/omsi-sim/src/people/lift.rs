@@ -12,8 +12,14 @@
 //! and rolls in once it is at the floor; getting off, the other way round. Timetable buses
 //! keep the ramp that goes out by itself (`wheelchair`).
 //!
-//! The app draws the platform unless the bus's own model has one, and hands its state to the
-//! bus's script (`RotaSim_Lift_Out`, `RotaSim_Lift_Low`, `RotaSim_Lift_Goal`).
+//! The app draws the platform unless the bus's own model has a working one, and hands its
+//! state to the bus's script (`RotaSim_Lift_Out`, `RotaSim_Lift_Low`, `RotaSim_Lift_Goal`).
+//!
+//! RotaSim: the lift is universal. A bus whose doors name no path point (or which has no
+//! door in its cabin file at all) still gets one, at a threshold worked out from the cabin
+//! it does have - the path point nearest the middle on the kerb side, else the floor by
+//! its places - so Alt+L and a wheelchair rider work on every bus, animated lift or not.
+//! A timetable bus shows the same platform while its ramp clock runs (`ai_lifts`).
 
 use super::wheelchair::{WHEELCHAIR_SEAT, WheelchairNote};
 use super::*;
@@ -88,11 +94,13 @@ impl LiftGoal {
 pub struct Lift {
     /// The cabin it was made for (`Arc::as_ptr`): a new bus gets a new lift.
     pub cabin: usize,
-    /// Its door: the threshold point (bus frame), its path point, its side (+1 right, -1
-    /// left), the bus side's distance from the middle there, and its number front to back
-    /// among the bus's doors (from 0, for the driver's notes).
+    /// Its door: the threshold point (bus frame), its path point (none where the cabin
+    /// names none and has no path network either: the threshold is worked out, see
+    /// `lift_door`), its side (+1 right, -1 left), the bus side's distance from the middle
+    /// there, and its number front to back among the bus's doors (from 0, for the
+    /// driver's notes).
     pub at: Vec3,
-    pub point: usize,
+    pub point: Option<usize>,
     pub side: f32,
     pub half: f32,
     pub door: usize,
@@ -121,6 +129,12 @@ pub struct Lift {
     /// The bus's own lift is a ramp (`OwnLift::ramp`): out to the kerb and away, a wheelchair
     /// rolling straight between the kerb and the floor over it.
     pub ramp: bool,
+    /// RotaSim: the bus's own platform is there to be seen (its meshes shown, moved by
+    /// this lift, by its scripts, or by `RotaSim_Lift_Out`): the app draws RotaSim's
+    /// generic platform only where this is false, so a lift found by name alone - a
+    /// variable no mesh reads, meshes of another layout hidden - never leaves the bus
+    /// with no platform at all. Set by `drive_own_lift`.
+    pub own_shown: bool,
 }
 
 /// RotaSim: the top of the platform of bus `bus`'s own animated lift where it is now
@@ -141,11 +155,11 @@ const DECK_REACH: f32 = 3.0;
 impl Lift {
     /// A lift, stowed, at door `d` of a bus whose cabin is `cabin` (its address), the door
     /// numbered `door` front to back.
-    pub fn at_door(cabin: usize, d: &Door, door: usize) -> Option<Lift> {
-        Some(Lift {
+    pub fn at_door(cabin: usize, d: &Door, door: usize) -> Lift {
+        Lift {
             cabin,
             at: d.inside,
-            point: d.point?,
+            point: d.point,
             side: d.side,
             half: (d.outside.x.abs() - DOOR_OUT).max(0.5),
             door,
@@ -160,7 +174,8 @@ impl Lift {
             mirrored: false,
             deck: None,
             ramp: false,
-        })
+            own_shown: false,
+        }
     }
 
     /// One step of `dt` seconds towards the goal; none unless `may_move` (the bus still, the
@@ -236,11 +251,19 @@ impl Lift {
     }
 }
 
-/// The door the lift of a bus is at: of its doors with a path point on the kerb side (on
-/// the right, on the left where the traffic keeps left), the one nearest the middle of the
-/// bus (`centre_y`, bus frame); with none there, of all of them. With its number front to
-/// back among the bus's doors.
-pub fn lift_door(cabin: &Cabin, centre_y: f32) -> Option<(&Door, usize)> {
+/// The door the lift of a bus is at, with its number front to back among the bus's doors:
+/// of its doors with a path point on the kerb side (on the right, on the left where the
+/// traffic keeps left), the one nearest the middle of the bus (`centre_y`, bus frame);
+/// with none there, of all of them.
+///
+/// RotaSim: every bus has one. Where no door names a path point, the door nearest the
+/// middle is taken and its threshold worked out from the cabin's path network (the point
+/// nearest the middle on that side, at a floor's height); where there is no path network
+/// either, from its places' floor; where the cabin has no door at all, a threshold on the
+/// kerb side at the middle, as wide as its places say. The platform, Alt+L and the rider
+/// then work as on any other bus instead of the wheelchair passenger being left with no
+/// lift because the mod's cabin file is thin.
+pub fn lift_door(cabin: &Cabin, centre_y: f32) -> (Door, usize) {
     let kerb = if LEFT_HAND.load(std::sync::atomic::Ordering::Relaxed) {
         -1.0
     } else {
@@ -263,7 +286,7 @@ pub fn lift_door(cabin: &Cabin, centre_y: f32) -> Option<(&Door, usize)> {
     if let Some(k) = cabin.access.as_ref().and_then(|a| a.door)
         && let Some(d) = doors.get(k)
     {
-        return Some((*d, k));
+        return ((*d).clone(), k);
     }
     let gap = |d: &Door| (d.inside.y - centre_y).abs();
     let nearest = |kerb_only: bool| {
@@ -272,20 +295,170 @@ pub fn lift_door(cabin: &Cabin, centre_y: f32) -> Option<(&Door, usize)> {
             .enumerate()
             .filter(|(_, d)| !kerb_only || d.side == kerb)
             .min_by(|a, b| gap(a.1).total_cmp(&gap(b.1)))
-            .map(|(k, d)| (*d, k))
+            .map(|(k, d)| ((*d).clone(), k))
     };
-    nearest(true).or_else(|| nearest(false))
+    if let Some(found) = nearest(true).or_else(|| nearest(false)) {
+        return found;
+    }
+    // No door with a path point: the doors there are, front to back, an entry that is an
+    // exit too (same side, same place) once. Their `inside` is a made-up place where the
+    // point was missing, so only their side and their outside (the bus's width) are read.
+    let mut plain: Vec<&Door> = Vec::new();
+    for d in cabin.entries.iter().chain(&cabin.exits) {
+        if !plain
+            .iter()
+            .any(|u| u.side == d.side && (u.inside.y - d.inside.y).abs() < 0.01)
+        {
+            plain.push(d);
+        }
+    }
+    plain.sort_by(|a, b| b.inside.y.total_cmp(&a.inside.y));
+    let named = cabin.access.as_ref().and_then(|a| a.door);
+    let pick = named
+        .and_then(|k| plain.get(k).map(|d| (*d, k)))
+        .or_else(|| {
+            plain
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| d.side == kerb)
+                .min_by(|a, b| gap(a.1).total_cmp(&gap(b.1)))
+                .map(|(k, d)| (*d, k))
+        })
+        .or_else(|| plain.first().map(|d| (*d, 0)));
+    let (side, half, door) = match pick {
+        Some((d, k)) => (d.side, (d.outside.x.abs() - DOOR_OUT).max(0.5), k),
+        // no door at all: the kerb side, as wide as the places (a city bus's 1.25 m
+        // where it has none either)
+        None => (
+            kerb,
+            cabin
+                .seats
+                .iter()
+                .map(|s| s.pos.x.abs() + 0.35)
+                .fold(1.25f32, f32::max)
+                .clamp(0.5, 1.6),
+            0,
+        ),
+    };
+    // The threshold: the path point nearest the middle on that side at a floor's height
+    // (the rider walks the paths from it), else the floor by the places nearest the
+    // middle, else a city bus's floor at the middle.
+    let points = &cabin.graph.points;
+    let point = points
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.x * side > 0.3 && (0.05..=1.6).contains(&p.z))
+        .min_by(|a, b| {
+            (a.1.y - centre_y)
+                .abs()
+                .total_cmp(&(b.1.y - centre_y).abs())
+        })
+        .map(|(k, _)| k)
+        .or_else(|| {
+            points
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| (0.05..=1.6).contains(&p.z))
+                .min_by(|a, b| {
+                    (a.1.y - centre_y)
+                        .abs()
+                        .total_cmp(&(b.1.y - centre_y).abs())
+                })
+                .map(|(k, _)| k)
+        });
+    let inside = match point {
+        Some(k) => {
+            let p = points[k];
+            Vec3::new(
+                side * (half - 0.1).max(p.x.abs().min(half - 0.05)),
+                p.y,
+                p.z,
+            )
+        }
+        None => {
+            let floor = cabin
+                .seats
+                .iter()
+                .map(|s| s.floor.z)
+                .filter(|z| (0.05..=1.6).contains(z))
+                .fold(f32::MAX, f32::min);
+            let y = cabin
+                .seats
+                .iter()
+                .map(|s| s.pos.y)
+                .min_by(|a, b| (a - centre_y).abs().total_cmp(&(b - centre_y).abs()))
+                .unwrap_or(centre_y);
+            Vec3::new(
+                side * (half - 0.1),
+                y,
+                if floor == f32::MAX { 0.4 } else { floor },
+            )
+        }
+    };
+    let number = door;
+    let door = Door {
+        inside,
+        point,
+        outside: Vec3::new(side * (half + DOOR_OUT), inside.y, 0.0),
+        side,
+        queue_dir: -1.0,
+        sells: false,
+        button: false,
+        wait: inside,
+        group: 0,
+        part: (0, number),
+    };
+    (door, number)
 }
 
-/// Whether the door at path point `pt` of bus `bn` is open (an entry or an exit there).
-fn open_at(bn: &BusNow, pt: usize) -> bool {
-    let open = |doors: &[Door], states: &[bool]| {
-        doors
-            .iter()
-            .zip(states)
-            .any(|(d, o)| d.point == Some(pt) && *o)
+/// How far out and down a timetable bus's platform is `elapsed` seconds into its ramp
+/// clock (`ai_lifts`): out over `OUT_SECONDS`, down over `DOWN_SECONDS` (together the
+/// ramp's `RAMP_SECONDS`, when the rider rolls), down while they roll in or out, then up
+/// and away over the same seconds again. None once it is stowed for good.
+pub fn ramp_platform(elapsed: f64) -> Option<(f32, f32)> {
+    const HOLD: f64 = 6.0;
+    let (out_s, down_s) = (f64::from(OUT_SECONDS), f64::from(DOWN_SECONDS));
+    let cycle = out_s + down_s;
+    if !(0.0..cycle + HOLD + cycle).contains(&elapsed) {
+        return None;
+    }
+    let (o, low) = if elapsed < out_s {
+        (elapsed / out_s, 0.0)
+    } else if elapsed < cycle {
+        (1.0, (elapsed - out_s) / down_s)
+    } else if elapsed < cycle + HOLD {
+        (1.0, 1.0)
+    } else if elapsed < cycle + HOLD + down_s {
+        (1.0, 1.0 - (elapsed - cycle - HOLD) / down_s)
+    } else {
+        (1.0 - (elapsed - cycle - HOLD - down_s) / out_s, 0.0)
     };
-    open(&bn.cabin.entries, &bn.entry_open) || open(&bn.cabin.exits, &bn.exit_open)
+    Some((o as f32, low as f32))
+}
+
+/// Whether the lift's door of bus `bn` is open: the entry or exit at its path point; a
+/// worked-out threshold (`lift_door`) is open while any door of the bus is, and a bus
+/// with no door in its cabin file counts as open while it stands (the lift's own still
+/// check is what holds it then) - never a platform that cannot move at all.
+fn open_at(bn: &BusNow, lift: &Lift) -> bool {
+    if let Some(pt) = lift.point
+        && bn
+            .cabin
+            .entries
+            .iter()
+            .chain(&bn.cabin.exits)
+            .any(|d| d.point == Some(pt))
+    {
+        let open = |doors: &[Door], states: &[bool]| {
+            doors
+                .iter()
+                .zip(states)
+                .any(|(d, o)| d.point == Some(pt) && *o)
+        };
+        return open(&bn.cabin.entries, &bn.entry_open) || open(&bn.cabin.exits, &bn.exit_open);
+    }
+    bn.entry_open.iter().chain(&bn.exit_open).any(|o| *o)
+        || (bn.cabin.entries.is_empty() && bn.cabin.exits.is_empty())
 }
 
 fn cabin_key(bn: &BusNow) -> usize {
@@ -306,14 +479,14 @@ impl PeopleSim {
         };
         if self.lift.is_none_or(|l| l.cabin != cabin_key(bn)) {
             let centre = bn.centre.y as f32;
-            self.lift =
-                lift_door(&bn.cabin, centre).and_then(|(d, k)| Lift::at_door(cabin_key(bn), d, k));
+            let (d, k) = lift_door(&bn.cabin, centre);
+            self.lift = Some(Lift::at_door(cabin_key(bn), &d, k));
         }
         let Some(lift) = self.lift.as_mut() else {
             return;
         };
         let still = bn.speed.abs() < LIFT_STILL;
-        let open = open_at(bn, lift.point);
+        let open = open_at(bn, lift);
         (lift.rolling, lift.door_shut) = (!still, !open);
         // (the bus's own lift moved by its own switches: where it is, not where it goes)
         if !lift.mirrored {
@@ -365,6 +538,89 @@ impl PeopleSim {
         self.lift.as_ref()
     }
 
+    /// RotaSim: the lifts of timetable (AI) buses to draw now, one per bus: while a
+    /// wheelchair rider's ramp clock runs at its door (`wheelchair::chair_ramp`, the
+    /// `RAMP_SECONDS` the bus stands with the door open), the generic platform comes out
+    /// and down over the same seconds the player's does (`OUT_SECONDS` + `DOWN_SECONDS`
+    /// is the ramp's clock), stays down while the rider rolls in or out, then goes up
+    /// and away - all of it only while the bus stands with that door open, so it never
+    /// rolls with the bus. The rider's own timing is untouched: this is the platform
+    /// made visible, where before the ramp was only a wait. A timetable bus's own lift
+    /// meshes are not driven, so the generic platform is drawn for it as for a bus with
+    /// none.
+    pub fn ai_lifts(&self, buses: &[BusNow]) -> Vec<(BusId, Lift)> {
+        let mut out = Vec::new();
+        self.ai_lifts_into(buses, &mut out);
+        out
+    }
+
+    /// `ai_lifts` into `out` (cleared first, its buffer kept: the frame snapshot's).
+    pub fn ai_lifts_into(&self, buses: &[BusNow], out: &mut Vec<(BusId, Lift)>) {
+        out.clear();
+        for (i, person) in self.people.iter().enumerate() {
+            if !person.wheelchair {
+                continue;
+            }
+            let Some(p) = self.pax(i) else { continue };
+            let Some(since) = p.ramp_since else { continue };
+            let (bus, leaving) = match p.task {
+                Task::WalkingToBus => (p.bus, false),
+                Task::InBusToExit | Task::InBusToPlace => (p.inside.or(p.bus), true),
+                _ => continue,
+            };
+            let Some(bus) = bus.filter(|b| *b != BusId::Player) else {
+                continue;
+            };
+            let Some(bn) = buses.iter().find(|b| b.id == bus) else {
+                continue;
+            };
+            if bn.speed.abs() >= LIFT_STILL {
+                continue;
+            }
+            let doors = if leaving && p.task == Task::InBusToExit {
+                &bn.cabin.exits
+            } else {
+                &bn.cabin.entries
+            };
+            let states = if leaving && p.task == Task::InBusToExit {
+                &bn.exit_open
+            } else {
+                &bn.entry_open
+            };
+            // the rider's door, else the lift door of the cabin as the player's is found
+            let (door, number) = match p.door.and_then(|k| doors.get(k).map(|d| (d.clone(), k))) {
+                Some(found) => found,
+                None => lift_door(&bn.cabin, bn.centre.y as f32),
+            };
+            let open = match p.door {
+                Some(k) => states.get(k).copied().unwrap_or(false),
+                None => states.iter().any(|o| *o),
+            };
+            if !open {
+                continue;
+            }
+            let Some((o, low)) = ramp_platform(self.time - since) else {
+                continue;
+            };
+            let mut lift = Lift::at_door(cabin_key(bn), &door, number);
+            lift.out = o;
+            lift.low = low;
+            lift.goal = if low >= 1.0 {
+                LiftGoal::Ground
+            } else if o >= 1.0 {
+                LiftGoal::Level
+            } else {
+                LiftGoal::Stowed
+            };
+            // one platform per bus: the one furthest along its way
+            match out.iter_mut().find(|(b, _)| *b == bus) {
+                Some((_, had)) if had.out + had.low >= lift.out + lift.low => {}
+                Some(slot) => slot.1 = lift,
+                None => out.push((bus, lift)),
+            }
+        }
+    }
+
     /// RotaSim: the lift bus `bus`'s own model has (`own_lift`) moved as this one is, while
     /// this one is out or on its way; once it is stowed again, set down at 0 a last time and
     /// left to the bus's own switches.
@@ -390,6 +646,9 @@ impl PeopleSim {
             let moving: Vec<usize> = (0..bus.ty.meshes.len())
                 .filter(|&k| own.lifted.contains(&bus.ty.meshes[k].def_index))
                 .collect();
+            lift.own_shown = moving
+                .iter()
+                .any(|&k| bus.mesh_props.get(k).is_none_or(|p| p.visible));
             bus.lift_shift = Some((moving, super::own_lift::OwnLift::moved_shift(lift)));
             lift.deck = deck_of_bus(bus, lift.at);
             return;
@@ -397,8 +656,14 @@ impl PeopleSim {
         // (RotaSim: a lift the model does not animate is moved by this one, always)
         if !own.moved.is_empty() {
             lift.mirrored = false;
-            // (the rider on the bus's own platform, as far out and down as it is now)
+            // (the rider on the bus's own platform, as far out and down as it is now;
+            // meshes of another layout, hidden, are no platform: the generic one is
+            // drawn and ridden instead)
             lift.deck = None;
+            lift.own_shown = (0..bus.ty.meshes.len()).any(|k| {
+                own.moved.contains(&bus.ty.meshes[k].def_index)
+                    && bus.mesh_props.get(k).is_none_or(|p| p.visible)
+            });
             bus.lift_shift = Some(match super::lift_mesh::split_of(&bus.ty.model.path) {
                 // (split as the bus was loaded: the platform out past the bus side, down to
                 // the road)
@@ -406,7 +671,9 @@ impl PeopleSim {
                     let by = super::lift_mesh::shift(
                         lift.side, lift.half, s.inner, s.bottom, lift.out, lift.low,
                     );
-                    lift.deck = s.deck.map(|d| d + by);
+                    if lift.own_shown {
+                        lift.deck = s.deck.map(|d| d + by);
+                    }
                     (s.moving.clone(), by)
                 }
                 None => (
@@ -420,8 +687,28 @@ impl PeopleSim {
         }
         bus.lift_shift = None;
         // (RotaSim: the platform its model animates: the rider rides where it is now, in
-        // front of it on the kerb; one far off the door is no platform)
+        // front of it on the kerb; one far off the door is no platform. Shown only where
+        // a mesh it moves is shown, or a mesh reads RotaSim's own lift variables: a
+        // variable named as a lift that no shown mesh follows is no platform, and the
+        // generic one is drawn in its place)
         lift.deck = deck_of_bus(bus, lift.at);
+        lift.own_shown = (0..bus.ty.meshes.len()).any(|k| {
+            bus.mesh_props.get(k).is_none_or(|p| p.visible)
+                && (own.lifted.contains(&bus.ty.meshes[k].def_index)
+                    || bus
+                        .ty
+                        .model
+                        .meshes
+                        .get(bus.ty.meshes[k].def_index)
+                        .is_some_and(|def| {
+                            def.animations.iter().any(|a| {
+                                a.variable
+                                    .trim()
+                                    .to_lowercase()
+                                    .starts_with("rotasim_lift_")
+                            })
+                        }))
+        });
         // (RotaSim: a variable the model takes up as the lift goes down, upside down: set
         // stowed once as the lift is made, driven the other way round)
         let upside = super::lift_mesh::upside_down(bus, &own);
@@ -456,17 +743,34 @@ impl PeopleSim {
             && self.lift.is_some_and(|l| l.cabin == cabin_key(bn))
     }
 
-    /// The lift's door of bus `bn`, if wheelchair users get on by its lift.
+    /// The lift's door of bus `bn`, if wheelchair users get on by its lift: the cabin's
+    /// own door at its path point, else the worked-out threshold as a door (so the
+    /// wheelchair space is still found by it on a bus with no door point).
     pub(super) fn lift_door_of(&self, bn: &BusNow) -> Option<Door> {
         let lift = self
             .lift
             .filter(|l| bn.id == BusId::Player && l.cabin == cabin_key(bn))?;
-        bn.cabin
+        if let Some(d) = bn
+            .cabin
             .entries
             .iter()
             .chain(&bn.cabin.exits)
-            .find(|d| d.point == Some(lift.point))
-            .cloned()
+            .find(|d| d.point.is_some() && d.point == lift.point)
+        {
+            return Some(d.clone());
+        }
+        Some(Door {
+            inside: lift.at,
+            point: lift.point,
+            outside: Vec3::new(lift.side * (lift.half + DOOR_OUT), lift.at.y, 0.0),
+            side: lift.side,
+            queue_dir: -1.0,
+            sells: false,
+            button: false,
+            wait: lift.at,
+            group: 0,
+            part: (0, lift.door),
+        })
     }
 
     /// Seated in the chair on the platform (the world: they are outside the bus).
@@ -554,11 +858,18 @@ impl PeopleSim {
                 pp.chair_told |= super::wheelchair::TOLD_RAMP;
                 self.wheelchair_note = Some(WheelchairNote::Lift { door: lift.door });
             }
-            if let Some(k) = bn
+            // (a worked-out threshold names no entry: the lift's door by number is asked
+            // for, so the driver still gets the request on a thin cabin file)
+            let asked = bn
                 .cabin
                 .entries
                 .iter()
-                .position(|d| d.point == Some(lift.point))
+                .position(|d| d.point.is_some() && d.point == lift.point)
+                .or_else(|| {
+                    (!bn.cabin.entries.is_empty())
+                        .then(|| lift.door.min(bn.cabin.entries.len() - 1))
+                });
+            if let Some(k) = asked
                 && let Some(r) = self.pax_req.get_mut(&bn.id).and_then(|(e, _)| e.get_mut(k))
             {
                 *r = true;
@@ -631,18 +942,25 @@ impl PeopleSim {
         }
         let pp = self.pax_mut(i).unwrap();
         pp.short = false;
-        if pp.pt_target != Some(lift.point) {
-            pp.pt_target = Some(lift.point);
+        if lift.point.is_none() {
+            // No path network to walk: at the lift's threshold by construction once the
+            // bus stands at the stop (the level check above takes them on).
+            pp.st = 7;
+        } else if pp.pt_target != lift.point {
+            pp.pt_target = lift.point;
             if pp.st == 7 {
                 pp.st = 5;
             }
         }
-        if let Some(k) = bn
+        let asked = bn
             .cabin
             .exits
             .iter()
-            .position(|d| d.point == Some(lift.point))
-        {
+            .position(|d| d.point.is_some() && d.point == lift.point)
+            .or_else(|| {
+                (!bn.cabin.exits.is_empty()).then(|| lift.door.min(bn.cabin.exits.len() - 1))
+            });
+        if let Some(k) = asked {
             pp.door = Some(k);
             if let Some(r) = self.pax_req.get_mut(&bn.id).and_then(|(_, x)| x.get_mut(k)) {
                 *r = true;
