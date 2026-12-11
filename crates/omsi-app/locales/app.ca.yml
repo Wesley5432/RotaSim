@@ -4421,3 +4421,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Elevador de cadires de rodes: demanat a l'autobús del qual ets cobrador"
 "Conductor:": "Cobrador:"
 "Get into the bus to work its lift": "Puja a l'autobús per fer anar l'elevador"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "Ajuda del passatger: la línia {line} arriba fins a {terminus}; aquest passatger baixa a la parada {stop}."
