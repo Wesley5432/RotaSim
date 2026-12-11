@@ -182,8 +182,7 @@ impl LiftPart {
             LiftPart::Out => super::lift::smooth_progress(lift.out),
             LiftPart::Low => super::lift::smooth_progress(lift.low),
             LiftPart::Whole => {
-                (super::lift::smooth_progress(lift.out)
-                    + super::lift::smooth_progress(lift.low))
+                (super::lift::smooth_progress(lift.out) + super::lift::smooth_progress(lift.low))
                     * 0.5
             }
         }
