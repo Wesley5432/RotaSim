@@ -266,4 +266,3 @@ fn lift_visual_progress_eases_without_changing_endpoints() {
     assert_eq!(smooth_progress(1.0), 1.0);
     assert_eq!(smooth_progress(2.0), 1.0);
 }
-
