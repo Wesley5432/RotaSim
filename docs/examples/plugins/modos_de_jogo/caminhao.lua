@@ -139,7 +139,7 @@ local function abandonar()
   if not frete then return end
   local multa = (estado == "entrega" or estado == "descarregando") and frete.valor * 0.25 or 0
   if multa > 0 then
-    C.pagar(-multa)
+    C.pagar(-multa, "Multa contratual")
     avisar("Frete abandonado. Multa contratual: " .. C.reais(multa), "warning", "#C62828")
   else
     avisar("Frete cancelado.", "close", "#757575")
@@ -240,7 +240,7 @@ local function tacografo_passo(dt)
   end
   if tacografo.direcao > DIRECAO_MAX and kmh > 3 and agora - ultima_multa_tacografo > 600 then
     ultima_multa_tacografo = agora
-    C.pagar(-cfg.multa_grave)
+    C.pagar(-cfg.multa_grave, "Multa do tacógrafo")
     carreira.multas = carreira.multas + 1
     salvar()
     avisar("Multa: direção acima de 5h30 sem descanso. -" .. C.reais(cfg.multa_grave), "warning", "#C62828", 8)
@@ -260,7 +260,7 @@ local function fiscalizacao(dt)
   if excesso > 3 and agora - ultima_multa_radar > 60 then
     ultima_multa_radar, excesso = agora, 0
     local valor = (frete and frete.carga.perigosa) and cfg.multa_grave or cfg.multa_media
-    C.pagar(-valor)
+    C.pagar(-valor, "Multa de radar")
     carreira.multas = carreira.multas + 1
     if frete then frete.multas = frete.multas + valor end
     salvar()
