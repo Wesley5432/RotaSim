@@ -426,7 +426,7 @@ pub(crate) fn work_lift(app: &mut crate::App) -> LiftFeedback {
     use omsi_sim::people::lift::LiftGoal;
     let goal = app.session.humans.as_mut().and_then(|h| h.lift_command());
     let lift = app.session.humans.as_ref().and_then(|h| h.lift_now());
-    let ramp = lift.is_some_and(|l| l.ramp);
+    let ramp = lift.as_ref().is_some_and(|l| l.ramp);
     let key = match goal {
         Some(LiftGoal::Ground) if ramp => "Ramp: out to the kerb",
         Some(LiftGoal::Stowed) if ramp => "Ramp: folded away",
