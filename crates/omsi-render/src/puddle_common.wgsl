@@ -30,7 +30,9 @@ fn puddle_ripple(pattern_xy: vec2<f32>, time: f32, rain: f32, coverage: f32) -> 
     var slope = vec2<f32>(0.0);
     var stir = 0.0;
     let rate = 0.7 + 1.6 * rain;
-    let amp = min(1.0, 0.45 + rain) * coverage;
+    // Scale wave height with actual precipitation: drizzle should make fine, quiet rings,
+    // while heavy rain reaches full strength. Rain is normalized by the renderer to 0..1.
+    let amp = clamp(rain, 0.0, 1.0) * coverage;
     for (var i = 0; i < 3; i = i + 1) {
         let fi = f32(i);
         let size = 0.18 + 0.045 * fi;
