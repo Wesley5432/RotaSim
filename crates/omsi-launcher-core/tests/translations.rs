@@ -179,7 +179,10 @@ fn brazilian_portuguese_translates_ai_people_vehicles_and_conductor_ui() {
         ("Passengers", "Passageiros"),
         ("AI vehicle", "Veículo de IA"),
         ("AI vehicles on the map", "Veículos de IA no mapa"),
-        ("AI vehicles {}, people {}", "Veículos de IA: {}; pessoas: {}"),
+        (
+            "AI vehicles {}, people {}",
+            "Veículos de IA: {}; pessoas: {}",
+        ),
         (
             "People wait at the stops and ride along",
             "Pessoas aguardam nas paradas e embarcam nos ônibus",
@@ -193,4 +196,3 @@ fn brazilian_portuguese_translates_ai_people_vehicles_and_conductor_ui() {
         assert_eq!(pt.get(key).map(String::as_str), Some(expected), "{key}");
     }
 }
-
