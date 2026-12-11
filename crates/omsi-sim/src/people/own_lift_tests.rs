@@ -370,6 +370,8 @@ fn a_lift_called_pcd_or_elev_is_a_lift() {
         assert_eq!(own.drives[0].0, var);
     }
     // (its button is no part of it)
-    let own = OwnLift::of(&model("[mesh]\ninterior\\botao_pcd.o3d\n[newanim]\nanim_rot\nsw_10\n20\n"));
+    let own = OwnLift::of(&model(
+        "[mesh]\ninterior\\botao_pcd.o3d\n[newanim]\nanim_rot\nsw_10\n20\n",
+    ));
     assert!(!own.has_lift());
 }
