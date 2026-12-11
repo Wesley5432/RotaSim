@@ -393,29 +393,30 @@ mod lift_feedback_tests {
 
     #[test]
     fn multiplayer_lift_feedback_translates_actions_and_conditions() {
-        let _language = omsi_ui::i18n::LanguageGuard::capture();
-        omsi_ui::i18n::set_language("en");
-        assert_eq!(
-            translate_lift_feedback("Wheelchair lift: up to the floor"),
-            "Wheelchair lift: up to the floor"
-        );
-        assert_eq!(
-            translate_lift_feedback(
+        crate::with_test_language("ENG", || {
+            omsi_ui::i18n::set_language("en");
+            assert_eq!(
+                translate_lift_feedback("Wheelchair lift: up to the floor"),
+                "Wheelchair lift: up to the floor"
+            );
+            assert_eq!(
+                translate_lift_feedback(
+                    "Wheelchair lift: out and down to the kerb - stop the bus first"
+                ),
                 "Wheelchair lift: out and down to the kerb - stop the bus first"
-            ),
-            "Wheelchair lift: out and down to the kerb - stop the bus first"
-        );
-        assert_eq!(
-            translate_lift_feedback(
+            );
+            assert_eq!(
+                translate_lift_feedback(
+                    "Wheelchair lift: out and down to the kerb - open door 3"
+                ),
                 "Wheelchair lift: out and down to the kerb - open door 3"
-            ),
-            "Wheelchair lift: out and down to the kerb - open door 3"
-        );
-        assert_eq!(
-            translate_lift_feedback("Get into the bus to work its lift"),
-            "Get into the bus to work its lift"
-        );
-        assert_eq!(translate_lift_feedback("unknown message"), "unknown message");
+            );
+            assert_eq!(
+                translate_lift_feedback("Get into the bus to work its lift"),
+                "Get into the bus to work its lift"
+            );
+            assert_eq!(translate_lift_feedback("unknown message"), "unknown message");
+        });
     }
 }
 
