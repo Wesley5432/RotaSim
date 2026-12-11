@@ -323,7 +323,6 @@ fn in_a_bus_without_standing_places_the_chair_takes_a_free_seat() {
     assert_eq!(h.reserve_any_place(BusId::Ai(3), &standing, &off), None);
 }
 
-
 #[test]
 fn a_wheelchair_user_uses_an_open_alternative_if_the_nearest_entry_is_shut() {
     let (_, mut bus) = chair_bus("open-alternative");
