@@ -446,7 +446,7 @@ impl App {
                     let said = format!("{} {text}", omsi_ui::tr("Conductor:"));
                     self.service_msg = Some((said, 3.0));
                     if let Some(l) = self.net.lan.as_mut() {
-                        let english = omsi_ui::english(&text);
+                        let english = omsi_ui::i18n::english(&text);
                         l.command(from, &format!("crew-lift-said {english}"));
                     }
                 } else {
