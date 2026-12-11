@@ -452,11 +452,30 @@ pub(crate) fn lift_key_name(keys: &omsi_input::shortcuts::Bindings) -> String {
         .map_or_else(|| omsi_ui::i18n::tr("no key").into_owned(), |c| c.display())
 }
 
+/// A RotaSim-only route hint. It is text-only so original OMSI voice packs and
+/// language files remain untouched.
+fn passenger_route_help_dialog(name: &str) -> Option<String> {
+    let mut fields = name.strip_prefix("RotaSimRouteHelp|")?.splitn(3, '|');
+    let line = fields.next()?.trim();
+    let terminus = fields.next()?.trim();
+    let stop = fields.next()?.trim();
+    if line.is_empty() || terminus.is_empty() || stop.is_empty() {
+        return None;
+    }
+    Some(omsi_ui::i18n::tr_fill(
+        "Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.",
+        &[("{line}", &line), ("{terminus}", &terminus), ("{stop}", &stop)],
+    ))
+}
+
 /// OMSI's hint for what a passenger has just said (`TooCold_1`: "Passengers complain about
 /// the low temperature in your bus!"), from the game's language files
 /// (`Languages/<LANG>_basic*.olf`, `RL_PassDlg_<name>`): Omsi.exe shows them as the riders
 /// speak. None for what has no hint (a greeting).
 fn passenger_dialog(name: &str) -> Option<String> {
+    if let Some(dialog) = passenger_route_help_dialog(name) {
+        return Some(dialog);
+    }
     static TEXTS: std::sync::OnceLock<Option<omsi_content::language::Language>> =
         std::sync::OnceLock::new();
     let texts = TEXTS.get_or_init(|| {
@@ -487,4 +506,27 @@ fn passenger_dialog(name: &str) -> Option<String> {
         .trim_matches('"')
         .replace("\"\"", "\"");
     (!t.is_empty()).then_some(t)
+}
+
+
+#[cfg(test)]
+mod passenger_route_help_tests {
+    use super::passenger_route_help_dialog;
+
+    #[test]
+    fn route_help_dialog_shows_line_destination_and_passenger_stop() {
+        let text = passenger_route_help_dialog(
+            "RotaSimRouteHelp|101|Terminal Central|Mercado Municipal",
+        )
+        .expect("complete route information should be displayed");
+        assert!(text.contains("101"));
+        assert!(text.contains("Terminal Central"));
+        assert!(text.contains("Mercado Municipal"));
+    }
+
+    #[test]
+    fn route_help_dialog_ignores_incomplete_route_data() {
+        assert!(passenger_route_help_dialog("RotaSimRouteHelp|101|Terminal Central|").is_none());
+        assert!(passenger_route_help_dialog("TooCold_1").is_none());
+    }
 }
