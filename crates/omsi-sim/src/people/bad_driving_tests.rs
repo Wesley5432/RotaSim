@@ -80,3 +80,23 @@ fn riders_complain_about_an_emergency_stop_unless_the_setting_is_off() {
     assert!(toll > 0.05, "{toll}");
     assert_eq!(emergency_stop(false), (0, 0.0));
 }
+
+#[test]
+fn sharp_cornering_is_reported_before_the_slow_lateral_filter_catches_up() {
+    let mut comfort = RideComfort::default();
+    let mut reaction = 0.0_f32;
+    for frame in 0..10 {
+        let now_ms = 1_000.0 + frame as f64 * 20.0;
+        reaction = reaction.max(comfort.step(0.02, now_ms, 14.0, 4.0, 0.0));
+    }
+
+    assert_eq!(reaction, 0.1);
+    assert!(
+        comfort.slow_lat.abs() < 3.0,
+        "the slow filter should still be below the hard-corner threshold"
+    );
+    assert!(
+        comfort.fast_lat.abs() > 3.0,
+        "the short filter should have detected the sharp corner"
+    );
+}

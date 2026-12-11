@@ -413,12 +413,14 @@ impl PaxStop {
 
 /// How the player's bus is driven, as Omsi.exe watches it for the riders (0x7d5124,
 /// 0x7d65d4 - 0x7d6b7f): the longitudinal acceleration eased over a tenth of a second, the
-/// lateral one over a second (both weighed down below 1 m/s), and the swings of the first
-/// between +0.2 and -0.2 m/s² (a jerky right foot).
+/// lateral one over a second (both weighed down below 1 m/s), plus a short lateral filter for
+/// sharp bends; and the swings of the first between +0.2 and -0.2 m/s² (a jerky right foot).
 #[derive(Debug, Clone, Default)]
 pub struct RideComfort {
     /// +0x780 and +0x784 (m/s²).
     pub fast_long: f32,
+    /// Lateral acceleration eased over a tenth of a second, for prompt detection of sharp turns.
+    pub fast_lat: f32,
     pub slow_lat: f32,
     /// The last swing went up (+0x79c), when (+0x794, ms) and how many came in a row (+0x798).
     pub up: bool,
@@ -439,6 +441,7 @@ impl RideComfort {
         let kf = (10.0 * dt).min(0.5);
         let ks = dt.min(0.5);
         self.fast_long = w * long * kf + (1.0 - kf) * self.fast_long;
+        self.fast_lat = w * lat * kf + (1.0 - kf) * self.fast_lat;
         self.slow_lat = w * lat * ks + (1.0 - ks) * self.slow_lat;
         let mut k = 0.0;
         if self.fast_long > 0.2 && !self.up {
@@ -465,7 +468,10 @@ impl RideComfort {
             self.swing_ms = now_ms;
             self.up = false;
         }
-        if self.slow_lat.abs() > 3.0 || self.fast_long.abs() > 5.0 {
+        // Use the short lateral filter for sharp bends: the one-second comfort average
+        // remains useful for gradual sway, but otherwise delays a passenger's reaction
+        // until a dangerous corner is almost over.
+        if self.fast_lat.abs() > 3.0 || self.fast_long.abs() > 5.0 {
             if self.hard_ms + 1000.0 < now_ms {
                 k = 0.1;
             }
