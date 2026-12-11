@@ -489,8 +489,7 @@ impl App {
                     log::info!("LAN: player {id} is the conductor of player {from}'s bus");
                     self.net.conductors.insert(from, id);
                     if self.net.lan.as_ref().is_some_and(|l| l.my_id == id) {
-                        let owner =
-                            omsi_ui::i18n::tr_fill("Player {}", &[("{}", &from)]);
+                        let owner = omsi_ui::i18n::tr_fill("Player {}", &[("{}", &from)]);
                         let message = omsi_ui::i18n::tr_fill_words(
                             "the conductor of #{owner}'s bus",
                             &[("#{owner}", &owner)],
