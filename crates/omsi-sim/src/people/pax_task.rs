@@ -429,7 +429,10 @@ impl PeopleSim {
         // option cannot leave anybody standing at a door that will not open.
         // (RotaSim: a wheelchair user boards by the entry nearest their space)
         let chair = self.people[i].wheelchair;
-        let pt = if let Some(pt) = chair.then(|| super::wheelchair::chair_entry(bn, &list, p.seat)).flatten() {
+        let pt = if let Some(pt) = chair
+            .then(|| super::wheelchair::chair_entry(bn, &list, p.seat, &open))
+            .flatten()
+        {
             Some(pt)
         } else if self.rear_door_boarding {
             let fallback = p
@@ -935,7 +938,11 @@ impl PeopleSim {
     ) {
         let p = self.pax(i).unwrap().clone();
         // (RotaSim: a wheelchair user of the player's bus with its lift)
-        if let Some(bn) = p.bus.or(p.inside).and_then(|b| bus_ix.get(&b)).map(|k| &buses[*k])
+        if let Some(bn) = p
+            .bus
+            .or(p.inside)
+            .and_then(|b| bus_ix.get(&b))
+            .map(|k| &buses[*k])
             && self.uses_lift(i, bn)
         {
             let stop = at_stops.get(&bn.id).and_then(|r| r.next);
@@ -957,8 +964,8 @@ impl PeopleSim {
         let may_leave = door_open && (reg.next.is_some() || p.complaint == 3);
         self.pax_mut(i).unwrap().short = !may_leave;
         // (RotaSim: a wheelchair user rolls out once the ramp is out)
-        let ramp = !self.people[i].wheelchair
-            || (p.st == 7 && self.chair_ramp(i, bn, may_leave, false));
+        let ramp =
+            !self.people[i].wheelchair || (p.st == 7 && self.chair_ramp(i, bn, may_leave, false));
         let out = p.st == 7 && bn.speed.abs() < 1.0 && may_leave && ramp;
         if !out {
             if reg.next.is_none() {

@@ -322,3 +322,40 @@ fn in_a_bus_without_standing_places_the_chair_takes_a_free_seat() {
     h.seats.insert(BusId::Ai(3), vec![true; standing.len()]);
     assert_eq!(h.reserve_any_place(BusId::Ai(3), &standing, &off), None);
 }
+
+#[test]
+fn a_wheelchair_user_uses_an_open_alternative_if_the_nearest_entry_is_shut() {
+    let (_, mut bus) = chair_bus("open-alternative");
+    // Place 1 is nearest entry 1 (path point 2), but only entry 0 is open.
+    bus.entry_open[0] = true;
+    bus.entry_open[1] = false;
+    assert_eq!(
+        chair_entry(&bus, &[Some(0), Some(2)], Some(1), &bus.entry_open),
+        Some(0),
+        "use the open entry rather than wait at a shut one"
+    );
+}
+
+#[test]
+fn a_wheelchair_user_keeps_the_nearest_entry_when_it_is_open() {
+    let (_, mut bus) = chair_bus("nearest-open");
+    bus.entry_open[0] = false;
+    bus.entry_open[1] = true;
+    assert_eq!(
+        chair_entry(&bus, &[Some(0), Some(2)], Some(1), &bus.entry_open),
+        Some(2),
+        "keep boarding by the reserved wheelchair place"
+    );
+}
+
+#[test]
+fn a_wheelchair_user_keeps_waiting_at_the_nearest_entry_when_all_are_shut() {
+    let (_, mut bus) = chair_bus("all-shut");
+    bus.entry_open[0] = false;
+    bus.entry_open[1] = false;
+    assert_eq!(
+        chair_entry(&bus, &[Some(0), Some(2)], Some(1), &bus.entry_open),
+        Some(2),
+        "do not change the existing all-doors-shut behavior"
+    );
+}
