@@ -369,7 +369,9 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             }
             h.write_pax_vars(&mut p.vehicle);
             // (RotaSim: the lift's state for a bus that models its own lift)
-            let lift = h.lift_now().map_or([0.0; 3], |l| [l.out, l.low, l.goal.number()]);
+            let lift = h
+                .lift_now()
+                .map_or([0.0; 3], |l| [l.out, l.low, l.goal.number()]);
             for (name, v) in ["RotaSim_Lift_Out", "RotaSim_Lift_Low", "RotaSim_Lift_Goal"]
                 .into_iter()
                 .zip(lift)
@@ -426,13 +428,16 @@ fn wheelchair_note(n: omsi_sim::people::wheelchair::WheelchairNote, key: &str) -
             "Wheelchair passenger at door {door}: keep it open while the ramp goes out",
             &[("{door}", &(door + 1))],
         ),
-        Note::NoRoom => tr("No room for the wheelchair passenger: they wait for the next bus").into_owned(),
+        Note::NoRoom => {
+            tr("No room for the wheelchair passenger: they wait for the next bus").into_owned()
+        },
         Note::WantsOff { door: Some(door) } => tr_fill(
             "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp",
             &[("{door}", &(door + 1))],
         ),
         Note::WantsOff { door: None } => {
-            tr("Wheelchair passenger gets off at the next stop: keep the door open for the ramp").into_owned()
+            tr("Wheelchair passenger gets off at the next stop: keep the door open for the ramp")
+                .into_owned()
         }
         Note::Lift { door } => tr_fill(
             "Wheelchair passenger waits at the lift by door {door}: stop, open it and lower the lift ({key})",
@@ -464,7 +469,11 @@ fn passenger_route_help_dialog(name: &str) -> Option<String> {
     }
     Some(omsi_ui::i18n::tr_fill(
         "Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.",
-        &[("{line}", &line), ("{terminus}", &terminus), ("{stop}", &stop)],
+        &[
+            ("{line}", &line),
+            ("{terminus}", &terminus),
+            ("{stop}", &stop),
+        ],
     ))
 }
 
@@ -507,7 +516,6 @@ fn passenger_dialog(name: &str) -> Option<String> {
         .replace("\"\"", "\"");
     (!t.is_empty()).then_some(t)
 }
-
 
 #[cfg(test)]
 mod passenger_route_help_tests {
