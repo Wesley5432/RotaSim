@@ -413,8 +413,8 @@ impl PaxStop {
 
 /// How the player's bus is driven, as Omsi.exe watches it for the riders (0x7d5124,
 /// 0x7d65d4 - 0x7d6b7f): the longitudinal acceleration eased over a tenth of a second, the
-/// lateral one over a second (both weighed down below 1 m/s), and the swings of the first
-/// between +0.2 and -0.2 m/s² (a jerky right foot).
+/// lateral one over a second (both weighed down below 1 m/s), plus a short lateral filter for
+/// sharp bends; and the swings of the first between +0.2 and -0.2 m/s² (a jerky right foot).
 #[derive(Debug, Clone, Default)]
 pub struct RideComfort {
     /// +0x780 and +0x784 (m/s²).
