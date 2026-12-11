@@ -107,13 +107,23 @@ pub(super) fn chair_entry(
     bn: &BusNow,
     list: &[Option<usize>],
     seat: Option<usize>,
+    open: &[bool],
 ) -> Option<usize> {
     let at = bn.cabin.seats.get(seat?)?.pos;
     list.iter()
         .enumerate()
-        .filter_map(|(k, pt)| Some((*pt.as_ref()?, bn.cabin.entries.get(k)?)))
-        .min_by(|a, b| a.1.inside.distance(at).total_cmp(&b.1.inside.distance(at)))
-        .map(|(pt, _)| pt)
+        .filter_map(|(k, pt)| Some((k, *pt.as_ref()?, bn.cabin.entries.get(k)?)))
+        // Prefer an open entry; among entries with the same state, keep the one nearest
+        // the reserved wheelchair place. If every allowed entry is shut, retain the
+        // nearest one so the passenger can still request it and wait as before.
+        .min_by(|a, b| {
+            let a_open = open.get(a.0).copied().unwrap_or(false);
+            let b_open = open.get(b.0).copied().unwrap_or(false);
+            b_open
+                .cmp(&a_open)
+                .then_with(|| a.2.inside.distance(at).total_cmp(&b.2.inside.distance(at)))
+        })
+        .map(|(_, pt, _)| pt)
 }
 
 impl PeopleSim {
