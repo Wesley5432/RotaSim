@@ -4,9 +4,13 @@
 //! The platform is made here, not read from a file: a dark metal deck with low yellow side
 //! guards and a roll-stop at its outer edge, and yellow handrails that rise once it is out.
 //! It follows the section of the bus its door is in, as the people inside do. A bus whose
-//! own model has a lift (it names `RotaSim_Lift_Out`, which its script or its animations
-//! read, or it has lift meshes of its own: `omsi_sim::people::own_lift`) draws its own: then
-//! nothing is drawn here.
+//! own model has a lift that is there to be seen (its platform meshes shown and moved by
+//! RotaSim's lift, its scripts, or `RotaSim_Lift_Out`: `Lift::own_shown`) draws its own:
+//! then nothing is drawn here. A lift found by name alone - a variable no shown mesh
+//! reads, meshes of another layout hidden - is no platform, and this generic one is
+//! drawn in its place, so every bus has a working lift. Timetable buses draw this one
+//! while a wheelchair rider's ramp runs (`PeopleSim::ai_lifts`), their own lift meshes
+//! not being driven.
 
 use glam::{DVec3, Mat4, Vec2, Vec3};
 use omsi_geometry::MeshData;
@@ -93,12 +97,6 @@ pub(crate) fn rails_up(lift: &Lift) -> f32 {
     ((lift.out - 0.7) / 0.3).clamp(0.0, 1.0)
 }
 
-/// Whether the bus's own model has a lift: then it draws that one.
-pub(crate) fn bus_has_own(bus: &VehicleInstance) -> bool {
-    bus.var("RotaSim_Lift_Out").is_some()
-        || omsi_sim::people::own_lift::cached(&bus.ty.model.path, &bus.ty.model).has_lift()
-}
-
 impl LiftDrawn {
     fn new(renderer: &Renderer, scene: &mut Scene) -> LiftDrawn {
         let steel = renderer.add_material(scene, None, AlphaMode::Opaque, STEEL, false);
@@ -120,8 +118,10 @@ impl LiftDrawn {
     }
 }
 
-/// The lift this frame: drawn where it is on bus `bus` (the player's, its cabin `cabin`),
-/// hidden while stowed, while the bus draws its own, or with none.
+/// The lift this frame: drawn where it is on bus `bus` (its cabin `cabin`), hidden while
+/// stowed, while the bus draws its own working platform (`own_shown`, the player's bus;
+/// a timetable bus's own meshes are not driven, so its generic platform always draws),
+/// or with none.
 pub(crate) fn sync(
     drawn: &mut Option<LiftDrawn>,
     lift: Option<&Lift>,
@@ -129,12 +129,13 @@ pub(crate) fn sync(
     renderer: &Renderer,
     scene: &mut Scene,
     bus: &VehicleInstance,
+    own_shown: bool,
 ) {
     let (Some(lift), Some(cabin)) = (lift, cabin) else {
         hide(drawn, renderer, scene);
         return;
     };
-    if lift.stowed() || bus_has_own(bus) {
+    if lift.stowed() || own_shown {
         hide(drawn, renderer, scene);
         return;
     }
@@ -188,7 +189,9 @@ mod tests {
     fn bounds(m: &MeshData) -> (Vec3, Vec3) {
         m.positions
             .iter()
-            .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| (lo.min(*p), hi.max(*p)))
+            .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| {
+                (lo.min(*p), hi.max(*p))
+            })
     }
 
     #[test]
@@ -212,7 +215,7 @@ mod tests {
         let mut l = Lift {
             cabin: 0,
             at: Vec3::new(1.2, 0.0, 0.35),
-            point: 0,
+            point: Some(0),
             side: 1.0,
             half: 1.25,
             door: 1,
@@ -227,6 +230,7 @@ mod tests {
         mirrored: false,
         deck: None,
             ramp: false,
+            own_shown: false,
         };
         assert_eq!(rails_up(&l), 0.0);
         l.out = 0.5;

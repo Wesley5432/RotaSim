@@ -138,7 +138,7 @@ fn a_lift_variable_follows_what_its_name_says() {
     let lift = Lift {
         cabin: 0,
         at: Vec3::ZERO,
-        point: 0,
+        point: Some(0),
         side: 1.0,
         half: 1.0,
         door: 0,
@@ -153,6 +153,7 @@ fn a_lift_variable_follows_what_its_name_says() {
         mirrored: false,
         deck: None,
         ramp: false,
+        own_shown: false,
     };
     assert_eq!(LiftPart::Out.value(&lift), 1.0);
     assert_eq!(LiftPart::Low.value(&lift), 0.5);
@@ -298,7 +299,7 @@ interior\\bancos.o3d
         side: 1.0,
         at: Vec3::new(1.2, 0.0, 0.9),
         cabin: 0,
-        point: 0,
+        point: Some(0),
         half: 1.2,
         door: 0,
         goal: LiftGoal::Ground,
@@ -310,6 +311,7 @@ interior\\bancos.o3d
         mirrored: false,
         deck: None,
         ramp: false,
+        own_shown: false,
     };
     let s = OwnLift::moved_shift(&lift);
     assert!(

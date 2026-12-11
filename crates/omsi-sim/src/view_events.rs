@@ -279,6 +279,9 @@ pub struct PeopleFrame {
     pub buses: Arc<Vec<crate::people::cabin::BusNow>>,
     /// Everybody, in the simulation's order.
     pub people: Vec<PersonFrame>,
+    /// RotaSim: the generic platforms of timetable buses to draw now, one per bus
+    /// (`PeopleSim::ai_lifts`): a wheelchair rider's ramp made visible.
+    pub lifts: Vec<(crate::people::BusId, crate::people::lift::Lift)>,
     /// Reused cache: capacity is checked only for targeted buses.
     pub capacity_cache: Vec<(crate::people::BusId, bool)>,
 }
@@ -331,6 +334,7 @@ impl crate::people::PeopleSim {
         out.time = self.time;
         out.eye = self.eye;
         out.buses.clone_from(&self.last_buses);
+        self.ai_lifts_into(&self.last_buses, &mut out.lifts);
         out.people.clear();
         out.capacity_cache.clear();
         let capacity_cache = &mut out.capacity_cache;
