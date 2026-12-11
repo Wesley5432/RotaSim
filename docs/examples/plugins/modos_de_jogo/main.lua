@@ -72,7 +72,7 @@ R.definir_status(function()
   local u, c = modulos.uber.carreira(), modulos.caminhao.carreira()
   local estado = ativo and ativo.estado() or (omsi.has_vehicle() and "dirigindo" or "a_pe")
   return modo, estado, u.corridas > 0 and u.estrelas / u.corridas or 5,
-    u.ganhos + c.ganhos, u.corridas, c.fretes
+    u.ganhos - (u.custos or 0) + c.ganhos - (c.custos or 0), u.corridas, c.fretes
 end)
 
 local function iniciar()
@@ -124,7 +124,7 @@ local function seletor()
     local linhas = {}
     local _, meu_nome = R.eu()
     local u, c = modulos.uber.carreira(), modulos.caminhao.carreira()
-    local todos = { { nome = (meu_nome or "Você") .. " (você)", modo = modo, ganhos = u.ganhos + c.ganhos, corridas = u.corridas, fretes = c.fretes } }
+    local todos = { { nome = (meu_nome or "Você") .. " (você)", modo = modo, ganhos = u.ganhos - (u.custos or 0) + c.ganhos - (c.custos or 0), corridas = u.corridas, fretes = c.fretes } }
     for _, j in ipairs(R.ranking()) do todos[#todos + 1] = j end
     table.sort(todos, function(a, b) return a.ganhos > b.ganhos end)
     for i, j in ipairs(todos) do
@@ -133,7 +133,7 @@ local function seletor()
         string.format("%d / %d", j.corridas or 0, j.fretes or 0), C.reais(j.ganhos) }
     end
     filhos[#filhos + 1] = { type = "text", text = "Na sessão", weight = "bold" }
-    filhos[#filhos + 1] = { type = "table", columns = { "Jogador", "Modo", "Corridas / fretes", "Ganhos" }, widths = { 3, 2, 2, 2 }, rows = linhas }
+    filhos[#filhos + 1] = { type = "table", columns = { "Jogador", "Modo", "Corridas / fretes", "Resultado" }, widths = { 3, 2, 2, 2 }, rows = linhas }
   end
   filhos[#filhos + 1] = { type = "row", children = {
     { type = "button", id = "economia", text = "Carreira / Economia", icon = "account_balance_wallet", grow = true },
