@@ -56,6 +56,7 @@ if not modulos[modo] then modo = "onibus" end
 local ativo = nil -- o módulo do modo que está rodando
 local seletor_aberto = false
 local economia_aberta = false
+local fechar_seletor
 
 local function aplicar_cfg()
   C.marcadores_ligados = cfg.marcadores
@@ -207,7 +208,7 @@ local function abrir_seletor()
   ui.focus(true)
 end
 
-local function fechar_seletor()
+fechar_seletor = function()
   if not seletor_aberto then return end
   seletor_aberto = false
   ui.remove("seletor")
