@@ -502,7 +502,13 @@ impl App {
                         log::info!("LAN: player {from}'s bus has no conductor now");
                         if self.net.lan.as_ref().is_some_and(|l| l.my_id == id) {
                             self.service_msg = Some((
-                                omsi_ui::i18n::tr_fill_words("No longer the conductor of #{owner}'s bus", &[("#{owner}", &omsi_ui::i18n::tr_fill("Player {}", &[("{}", &from)]))]),
+                                omsi_ui::i18n::tr_fill_words(
+                                    "No longer the conductor of #{owner}'s bus",
+                                    &[(
+                                        "#{owner}",
+                                        &omsi_ui::i18n::tr_fill("Player {}", &[("{}", &from)]),
+                                    )],
+                                ),
                                 5.0,
                             ));
                         }
