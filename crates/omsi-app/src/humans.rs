@@ -320,8 +320,8 @@ pub(crate) fn lift_key(app: &mut crate::App) {
             return;
         }
     }
-    let text = work_lift(app);
-    app.service_msg = Some((text, 3.0));
+    let feedback = work_lift(app);
+    app.service_msg = Some((feedback.text, 3.0));
 }
 
 /// RotaSim: the driver of the bus whose conductor we are, while we are on foot (in their bus,
