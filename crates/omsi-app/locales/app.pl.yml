@@ -3832,3 +3832,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Winda dla wózków: zlecona autobusowi, w którym jesteś konduktorem"
 "Conductor:": "Konduktor:"
 "Get into the bus to work its lift": "Wejdź do autobusu, aby obsłużyć windę"
+"No longer the conductor of #{owner}'s bus": "Nie jesteś już konduktorem autobusu gracza #{owner}"
