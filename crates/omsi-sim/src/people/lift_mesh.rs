@@ -246,9 +246,9 @@ pub fn split_of(path: &Path) -> Option<Arc<LiftSplit>> {
 pub fn shift(side: f32, half: f32, inner: f32, bottom: f32, out: f32, low: f32) -> Vec3 {
     let across = (half - inner + 0.03).clamp(0.3, 1.6);
     Vec3::new(
-        side * across * out.clamp(0.0, 1.0),
+        side * across * super::lift::smooth_progress(out),
         0.0,
-        -bottom.max(0.0) * low.clamp(0.0, 1.0),
+        -bottom.max(0.0) * super::lift::smooth_progress(low),
     )
 }
 
