@@ -430,7 +430,7 @@ fn wheelchair_note(n: omsi_sim::people::wheelchair::WheelchairNote, key: &str) -
         ),
         Note::NoRoom => {
             tr("No room for the wheelchair passenger: they wait for the next bus").into_owned()
-        },
+        }
         Note::WantsOff { door: Some(door) } => tr_fill(
             "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp",
             &[("{door}", &(door + 1))],
@@ -523,10 +523,9 @@ mod passenger_route_help_tests {
 
     #[test]
     fn route_help_dialog_shows_line_destination_and_passenger_stop() {
-        let text = passenger_route_help_dialog(
-            "RotaSimRouteHelp|101|Terminal Central|Mercado Municipal",
-        )
-        .expect("complete route information should be displayed");
+        let text =
+            passenger_route_help_dialog("RotaSimRouteHelp|101|Terminal Central|Mercado Municipal")
+                .expect("complete route information should be displayed");
         assert!(text.contains("101"));
         assert!(text.contains("Terminal Central"));
         assert!(text.contains("Mercado Municipal"));
