@@ -3620,3 +3620,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "車椅子リフト：車掌を務めているバスに依頼しました"
 "Conductor:": "車掌："
 "Get into the bus to work its lift": "リフトを操作するにはバスに乗ってください"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "乗客からの案内：路線 {line} は {terminus} 行きです。この乗客は {stop} 停留所で降ります。"
