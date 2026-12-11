@@ -350,32 +350,42 @@ pub(crate) struct LiftFeedback {
     pub(crate) wire: String,
 }
 
-/// Translate a stable lift-feedback code in the receiving player's language.
+/// Translate the English lift message in the receiving player's language.
+/// The wire text remains readable by older clients that do not know this translation path.
 pub(crate) fn translate_lift_feedback(message: &str) -> String {
     use omsi_ui::i18n::{tr, tr_fill};
-    let (action, condition) = message.split_once('|').unwrap_or((message, ""));
-    let key = match action {
-        "ramp_out" => "Ramp: out to the kerb",
-        "ramp_folded" => "Ramp: folded away",
-        "no_passengers" => "There are no passengers in this game",
-        "lift_disabled" => "The wheelchair lift is off in the passenger settings",
-        "no_door" => "This bus has no door for a wheelchair lift",
-        "ground" => "Wheelchair lift: out and down to the kerb",
-        "level" => "Wheelchair lift: up to the floor",
-        "stowed" => "Wheelchair lift: stowed away",
-        "denied" => "Get into the bus to work its lift",
-        _ => return tr(message).into_owned(),
+    let (key, condition) = if let Some(key) = message.strip_suffix(" - stop the bus first") {
+        (key, Some("stop"))
+    } else if let Some((key, door)) = message.rsplit_once(" - open door ") {
+        if let Ok(door) = door.parse::<u32>() {
+            let mut text = tr(key).into_owned();
+            text = format!("{text} - {}", tr_fill("open door {n}", &[("{n}", &door)]));
+            return text;
+        }
+        return tr(message).into_owned();
+    } else {
+        (message, None)
     };
-    let mut text = tr(key).into_owned();
-    if condition == "stop" {
-        text = format!("{text} - {}", tr("stop the bus first"));
-    } else if let Some(door) = condition
-        .strip_prefix("door:")
-        .and_then(|n| n.parse::<u32>().ok())
-    {
-        text = format!("{text} - {}", tr_fill("open door {n}", &[("{n}", &door)]));
+    let known = matches!(
+        key,
+        "Ramp: out to the kerb"
+            | "Ramp: folded away"
+            | "There are no passengers in this game"
+            | "The wheelchair lift is off in the passenger settings"
+            | "This bus has no door for a wheelchair lift"
+            | "Wheelchair lift: out and down to the kerb"
+            | "Wheelchair lift: up to the floor"
+            | "Wheelchair lift: stowed away"
+            | "Get into the bus to work its lift"
+    );
+    if !known {
+        return tr(message).into_owned();
     }
-    text
+    let text = tr(key).into_owned();
+    match condition {
+        Some("stop") => format!("{text} - {}", tr("stop the bus first")),
+        _ => text,
+    }
 }
 
 /// Work our bus's wheelchair lift - for our own key or for our conductor.
