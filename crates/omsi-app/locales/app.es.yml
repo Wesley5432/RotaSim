@@ -4726,3 +4726,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Elevador de sillas de ruedas: pedido al autobús del que eres cobrador"
 "Conductor:": "Cobrador:"
 "Get into the bus to work its lift": "Sube al autobús para manejar el elevador"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "Información del pasajero: la línea {line} llega hasta {terminus}; este pasajero baja en la parada {stop}."

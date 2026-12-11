@@ -3582,3 +3582,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Plošina pro vozíčkáře: vyžádána od autobusu, ve kterém jste průvodčí"
 "Conductor:": "Průvodčí:"
 "Get into the bus to work its lift": "Nastupte do autobusu, abyste ovládali plošinu"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "Informace od cestujícího: linka {line} jede do {terminus}; tento cestující vystupuje na zastávce {stop}."

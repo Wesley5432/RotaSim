@@ -3568,3 +3568,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Kerekesszék-emelő: kérve attól a busztól, amelynek a kalauza vagy"
 "Conductor:": "Kalauz:"
 "Get into the bus to work its lift": "Szállj be a buszba az emelő kezeléséhez"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "Utas tájékoztatása: a {line} járat {terminus} végállomásig közlekedik; ez az utas a(z) {stop} megállónál száll le."

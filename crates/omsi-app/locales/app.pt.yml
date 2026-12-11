@@ -4728,3 +4728,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Elevador PCD: pedido ao ônibus em que você é cobrador"
 "Conductor:": "Cobrador:"
 "Get into the bus to work its lift": "Entre no ônibus para operar o elevador"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "Informação do passageiro: a linha {line} segue até {terminus}; este passageiro desce em {stop}."

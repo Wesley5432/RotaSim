@@ -369,7 +369,9 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             }
             h.write_pax_vars(&mut p.vehicle);
             // (RotaSim: the lift's state for a bus that models its own lift)
-            let lift = h.lift_now().map_or([0.0; 3], |l| [l.out, l.low, l.goal.number()]);
+            let lift = h
+                .lift_now()
+                .map_or([0.0; 3], |l| [l.out, l.low, l.goal.number()]);
             for (name, v) in ["RotaSim_Lift_Out", "RotaSim_Lift_Low", "RotaSim_Lift_Goal"]
                 .into_iter()
                 .zip(lift)
@@ -426,13 +428,16 @@ fn wheelchair_note(n: omsi_sim::people::wheelchair::WheelchairNote, key: &str) -
             "Wheelchair passenger at door {door}: keep it open while the ramp goes out",
             &[("{door}", &(door + 1))],
         ),
-        Note::NoRoom => tr("No room for the wheelchair passenger: they wait for the next bus").into_owned(),
+        Note::NoRoom => {
+            tr("No room for the wheelchair passenger: they wait for the next bus").into_owned()
+        }
         Note::WantsOff { door: Some(door) } => tr_fill(
             "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp",
             &[("{door}", &(door + 1))],
         ),
         Note::WantsOff { door: None } => {
-            tr("Wheelchair passenger gets off at the next stop: keep the door open for the ramp").into_owned()
+            tr("Wheelchair passenger gets off at the next stop: keep the door open for the ramp")
+                .into_owned()
         }
         Note::Lift { door } => tr_fill(
             "Wheelchair passenger waits at the lift by door {door}: stop, open it and lower the lift ({key})",
@@ -452,11 +457,34 @@ pub(crate) fn lift_key_name(keys: &omsi_input::shortcuts::Bindings) -> String {
         .map_or_else(|| omsi_ui::i18n::tr("no key").into_owned(), |c| c.display())
 }
 
+/// A RotaSim-only route hint. It is text-only so original OMSI voice packs and
+/// language files remain untouched.
+fn passenger_route_help_dialog(name: &str) -> Option<String> {
+    let mut fields = name.strip_prefix("RotaSimRouteHelp|")?.splitn(3, '|');
+    let line = fields.next()?.trim();
+    let terminus = fields.next()?.trim();
+    let stop = fields.next()?.trim();
+    if line.is_empty() || terminus.is_empty() || stop.is_empty() {
+        return None;
+    }
+    Some(omsi_ui::i18n::tr_fill(
+        "Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.",
+        &[
+            ("{line}", &line),
+            ("{terminus}", &terminus),
+            ("{stop}", &stop),
+        ],
+    ))
+}
+
 /// OMSI's hint for what a passenger has just said (`TooCold_1`: "Passengers complain about
 /// the low temperature in your bus!"), from the game's language files
 /// (`Languages/<LANG>_basic*.olf`, `RL_PassDlg_<name>`): Omsi.exe shows them as the riders
 /// speak. None for what has no hint (a greeting).
 fn passenger_dialog(name: &str) -> Option<String> {
+    if let Some(dialog) = passenger_route_help_dialog(name) {
+        return Some(dialog);
+    }
     static TEXTS: std::sync::OnceLock<Option<omsi_content::language::Language>> =
         std::sync::OnceLock::new();
     let texts = TEXTS.get_or_init(|| {
@@ -487,4 +515,25 @@ fn passenger_dialog(name: &str) -> Option<String> {
         .trim_matches('"')
         .replace("\"\"", "\"");
     (!t.is_empty()).then_some(t)
+}
+
+#[cfg(test)]
+mod passenger_route_help_tests {
+    use super::passenger_route_help_dialog;
+
+    #[test]
+    fn route_help_dialog_shows_line_destination_and_passenger_stop() {
+        let text =
+            passenger_route_help_dialog("RotaSimRouteHelp|101|Terminal Central|Mercado Municipal")
+                .expect("complete route information should be displayed");
+        assert!(text.contains("101"));
+        assert!(text.contains("Terminal Central"));
+        assert!(text.contains("Mercado Municipal"));
+    }
+
+    #[test]
+    fn route_help_dialog_ignores_incomplete_route_data() {
+        assert!(passenger_route_help_dialog("RotaSimRouteHelp|101|Terminal Central|").is_none());
+        assert!(passenger_route_help_dialog("TooCold_1").is_none());
+    }
 }

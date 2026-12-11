@@ -4173,3 +4173,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Rullstolslift: begärd av bussen du är konduktör på"
 "Conductor:": "Konduktör:"
 "Get into the bus to work its lift": "Gå in i bussen för att sköta liften"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "Passagerarinformation: linje {line} går till {terminus}; den här passageraren stiger av vid hållplats {stop}."

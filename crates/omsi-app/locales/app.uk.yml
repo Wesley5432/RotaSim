@@ -3673,3 +3673,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Підйомник для візків: запит до автобуса, де ви кондуктор"
 "Conductor:": "Кондуктор:"
 "Get into the bus to work its lift": "Зайдіть в автобус, щоб керувати підйомником"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "Інформація від пасажира: маршрут {line} прямує до {terminus}; цей пасажир виходить на зупинці {stop}."

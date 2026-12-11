@@ -3958,3 +3958,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "轮椅升降机：已向你担任售票员的巴士发出请求"
 "Conductor:": "售票员："
 "Get into the bus to work its lift": "上车后才能操作升降机"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "乘客信息：{line}线路开往{terminus}；这位乘客将在{stop}站下车。"
