@@ -314,6 +314,11 @@ interior\\bancos.o3d
         s.x > 1.0 && (s.z + 0.9).abs() < 1e-5,
         "out and down to the kerb: {s:?}"
     );
+    lift.out = 0.25;
+    lift.low = 0.25;
+    let halfway = OwnLift::moved_shift(&lift);
+    assert!((halfway.x - s.x * 0.15625).abs() < 1e-5);
+    assert!((halfway.z - s.z * 0.15625).abs() < 1e-5);
     lift.out = 0.0;
     lift.low = 0.0;
     assert_eq!(
@@ -365,6 +370,8 @@ fn a_lift_called_pcd_or_elev_is_a_lift() {
         assert_eq!(own.drives[0].0, var);
     }
     // (its button is no part of it)
-    let own = OwnLift::of(&model("[mesh]\ninterior\\botao_pcd.o3d\n[newanim]\nanim_rot\nsw_10\n20\n"));
+    let own = OwnLift::of(&model(
+        "[mesh]\ninterior\\botao_pcd.o3d\n[newanim]\nanim_rot\nsw_10\n20\n",
+    ));
     assert!(!own.has_lift());
 }

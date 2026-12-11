@@ -29,6 +29,13 @@ const LIFT_STILL: f64 = 0.3;
 /// How far under the floor the stowed platform lies (m).
 const STOWED_BELOW: f32 = 0.12;
 
+/// Ease a normalised lift movement in and out without changing its duration or endpoints.
+/// The same curve is used for the platform, passenger position and bus-model mesh animation.
+pub fn smooth_progress(progress: f32) -> f32 {
+    let t = progress.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// Where the driver sends the lift.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LiftGoal {
@@ -206,10 +213,12 @@ impl Lift {
         }
         let x_in = self.half - PLATFORM_OUT * 0.5 - 0.05;
         let x_out = self.half + PLATFORM_OUT * 0.5 + 0.02;
-        let x = x_in + (x_out - x_in) * self.out;
+        let out = smooth_progress(self.out);
+        let low = smooth_progress(self.low);
+        let x = x_in + (x_out - x_in) * out;
         let floor = self.at.z.max(0.0);
-        let z = floor - STOWED_BELOW * (1.0 - self.out);
-        Vec3::new(self.side * x, self.at.y, z * (1.0 - self.low))
+        let z = floor - STOWED_BELOW * (1.0 - out);
+        Vec3::new(self.side * x, self.at.y, z * (1.0 - low))
     }
 
     /// Where a wheelchair waits on the kerb for the platform, in front of it (bus frame).
@@ -669,7 +678,11 @@ pub fn drives_shown(own: &super::own_lift::OwnLift, bus: &crate::VehicleInstance
                 let Some(def) = model.meshes.get(m.def_index) else {
                     continue;
                 };
-                if def.animations.iter().any(|a| a.variable.trim().eq_ignore_ascii_case(name)) {
+                if def
+                    .animations
+                    .iter()
+                    .any(|a| a.variable.trim().eq_ignore_ascii_case(name))
+                {
                     found = true;
                     if bus.mesh_props.get(k).is_none_or(|p| p.visible) {
                         return true;

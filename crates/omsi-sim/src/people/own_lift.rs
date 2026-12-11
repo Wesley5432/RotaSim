@@ -179,9 +179,12 @@ impl LiftPart {
     /// The value the bus's variable takes for lift `lift`.
     pub fn value(self, lift: &Lift) -> f32 {
         match self {
-            LiftPart::Out => lift.out,
-            LiftPart::Low => lift.low,
-            LiftPart::Whole => (lift.out + lift.low) * 0.5,
+            LiftPart::Out => super::lift::smooth_progress(lift.out),
+            LiftPart::Low => super::lift::smooth_progress(lift.low),
+            LiftPart::Whole => {
+                (super::lift::smooth_progress(lift.out) + super::lift::smooth_progress(lift.low))
+                    * 0.5
+            }
         }
         .clamp(0.0, 1.0)
     }
@@ -366,8 +369,8 @@ impl OwnLift {
     /// The shift (bus frame) of the `moved` meshes for lift `lift`: across out of the door by
     /// the platform's depth, then down by the floor's height to the kerb.
     pub fn moved_shift(lift: &Lift) -> glam::Vec3 {
-        let out = lift.out.clamp(0.0, 1.0) * super::lift::PLATFORM_OUT;
-        let down = lift.low.clamp(0.0, 1.0) * lift.at.z.max(0.0);
+        let out = super::lift::smooth_progress(lift.out) * super::lift::PLATFORM_OUT;
+        let down = super::lift::smooth_progress(lift.low) * lift.at.z.max(0.0);
         glam::Vec3::new(lift.side * out, 0.0, -down)
     }
 }
