@@ -4726,3 +4726,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "輪椅升降機：已向你擔任車掌的公車發出請求"
 "Conductor:": "車掌："
 "Get into the bus to work its lift": "上車後才能操作升降機"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "乘客資訊：{line} 路線開往 {terminus}；這位乘客會在 {stop} 站下車。"
