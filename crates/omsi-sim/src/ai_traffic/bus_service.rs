@@ -346,6 +346,12 @@ const CLOSE_MAX: f32 = 12.0;
 /// this long all the same (s): it stood at the stop for good, the traffic of the whole street
 /// behind it (a São Paulo two-sided door script, #1801, #1921).
 const DOORS_GIVE_UP: f32 = 45.0;
+/// The longest a bus with its doors shut waits in its bay for a gap to pull out into (s).
+/// A steady stream coming up behind, or something standing just ahead, can keep the way
+/// blocked for good - nobody has to let it out, and the queue behind it only grows
+/// (Grande Porto 2022, Boavista, #10). After this long with the blinker on it pulls out
+/// all the same and drives as ordinary traffic from there, still minding what is ahead.
+const PULL_OUT_MAX: f32 = 20.0;
 /// Brake for the stop from this far.
 const STOP_REACH: f32 = 80.0;
 /// This near its stop a timetable bus settles whether it stops there at all (Omsi.exe
@@ -901,12 +907,23 @@ impl BusService {
                 // after a fixed 3.5 s drove buses off with their doors still closing, and
                 // each type at its own moment (`doors_shut`). Out of a bay it waits for a
                 // gap: not in front of something coming up close behind, nor into
-                // something standing just ahead.
+                // something standing just ahead - but only for `PULL_OUT_MAX`, and only
+                // once the doors are shut: the gap wait never cuts the doors' own
+                // failsafes (`CLOSE_MAX`, `DOORS_GIVE_UP`) short.
                 let bay = self.stops.front().map(|s| s.bay).unwrap_or(0.0);
                 st.signal = out_signal(bay);
                 st.signal_time = st.signal_time.max(1.0);
-                let in_bay = st.lateral.abs() > ALIGNED;
-                if self.doors_shut(vehicle, ctx) && !(in_bay && ctx.berth.pull_out_blocked) {
+                let blocked = st.lateral.abs() > ALIGNED && ctx.berth.pull_out_blocked;
+                if self.doors_shut(vehicle, ctx) && (!blocked || self.phase_t > PULL_OUT_MAX) {
+                    if blocked {
+                        log::warn!(
+                            "t={:.1}: timetable bus {}: pulling out of stop {:?} after {:.0} s with the way still blocked",
+                            ctx.day_time,
+                            ctx.id,
+                            self.stops.front().map(|s| s.id),
+                            self.phase_t
+                        );
+                    }
                     self.depart(st, vehicle, ctx);
                     if self.phase == Phase::TripDone {
                         return here;

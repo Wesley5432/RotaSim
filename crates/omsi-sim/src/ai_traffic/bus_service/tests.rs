@@ -611,6 +611,67 @@ fn the_bus_pulls_out_when_its_script_says_the_doors_are_shut() {
     assert_eq!(fault, None);
 }
 
+/// The doors closing in a bay whose way out stays blocked (a stream coming up behind,
+/// something standing just ahead): how long until the bus pulls out all the same.
+fn close_doors_blocked(
+    vehicle: &mut VehicleInstance,
+    at_station: f32,
+    door: f32,
+) -> (Option<f32>, Option<ServiceFault>) {
+    let net = service_network();
+    let mut state = AiState::new(0, 0.0, 1);
+    state.lateral = 1.0;
+    let stop = |id: i64| Stop::from_tuple((0, 10.0 * id as f32, 0.0, 100.0, id, 0.0));
+    let mut service = BusService::new(vec![stop(1), stop(2)]);
+    service.set_phase(Phase::Closing);
+    vehicle.set_var("AI_Scheduled_AtStation", at_station);
+    vehicle.set_var("door_0", door);
+    let mut t = 0.0;
+    while t < 60.0 {
+        t += 0.1;
+        let mut ctx = service_context(&net, 100.0 + t as f64, 0.1);
+        ctx.berth.pull_out_blocked = true;
+        service.step(&mut state, vehicle, &ctx, &mut Berths::default());
+        if t < PULL_OUT_MAX - 0.05 {
+            assert_eq!(service.phase, Phase::Closing, "still waiting at {t:.1} s");
+            assert_eq!(service.stops.len(), 2, "the stop is still the front one");
+        }
+        if service.phase != Phase::Closing {
+            assert_eq!(service.phase, Phase::Running);
+            assert_eq!(service.stops.len(), 1, "the stop was left behind");
+            return (Some(t), service.fault);
+        }
+    }
+    (None, service.fault)
+}
+
+/// A bus in its bay does not wait for a gap for good (#10): with the doors shut it pulls
+/// out after `PULL_OUT_MAX` however steady the traffic behind it, and the gap wait never
+/// cuts the doors' own failsafe short.
+#[test]
+fn a_blocked_bay_does_not_hold_the_bus_for_good() {
+    let answering = "{frame_ai}\n0 (S.L.AI_Scheduled_AtStation)\n{end}\n";
+    let vars = "AI_Scheduled_AtStation\ndoor_0\n";
+    // the script says the doors are shut, but the way out stays blocked: off after the
+    // longest gap wait, not at once and not for good
+    let mut v = crate::timetable_run::tests::script_test_vehicle(answering, vars, "");
+    let (left, fault) = close_doors_blocked(&mut v, 0.0, 0.0);
+    assert!(
+        left.is_some_and(|t| (PULL_OUT_MAX..PULL_OUT_MAX + 0.3).contains(&t)),
+        "{left:?}"
+    );
+    assert_eq!(fault, None);
+    // the script never answers and its doors stand open: the pull-out failsafe does not
+    // drive it off with people in the doorway - the doors' give-up still decides
+    let mut v = crate::timetable_run::tests::script_test_vehicle(answering, vars, "");
+    let (left, fault) = close_doors_blocked(&mut v, -1.0, 1.0);
+    assert!(
+        left.is_some_and(|t| (DOORS_GIVE_UP..DOORS_GIVE_UP + 0.3).contains(&t)),
+        "{left:?}"
+    );
+    assert_eq!(fault, Some(ServiceFault::DoorsOpenUnanswered));
+}
+
 /// A trip whose track runs on past its last stop ends at the end of the track: the bus
 /// drives on from the stop instead of ending its trip there.
 #[test]
