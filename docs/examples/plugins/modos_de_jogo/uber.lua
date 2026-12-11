@@ -36,7 +36,8 @@ local PERFIS = {
 }
 
 local cfg = {}
-local carreira = omsi.storage.get("uber") or { corridas = 0, ganhos = 0, estrelas = 0, km = 0, canceladas = 0 }
+local carreira = omsi.storage.get("uber") or { corridas = 0, ganhos = 0, custos = 0, estrelas = 0, km = 0, canceladas = 0 }
+carreira.custos = tonumber(carreira.custos) or 0
 local hoje = { corridas = 0, ganhos = 0 }
 
 local estado = "offline" -- offline, esperando, oferta, confirmando, buscando, embarque, viagem, desembarque
@@ -215,15 +216,18 @@ local function terminar()
     extras[#extras + 1] = "gorjeta " .. C.reais(gorjeta)
   end
   local ganho = valor * (1 - cfg.uber_taxa / 100) + gorjeta
-  C.pagar(ganho, "Corrida de aplicativo")
+  local custo = c.km_rodado / 1000 * (tonumber(cfg.uber_custo_km) or 0.65)
+  C.pagar(ganho, "Receita de corrida")
+  if custo > 0 then C.pagar(-custo, "Combustível e manutenção - App") end
   C.registrar_xp(80 + math.floor(c.km_rodado / 1000 * 5), "Motorista de app", (estrelas - 3) * 2)
   carreira.corridas = carreira.corridas + 1
   carreira.ganhos = carreira.ganhos + ganho
+  carreira.custos = carreira.custos + custo
   carreira.estrelas = carreira.estrelas + estrelas
   carreira.km = carreira.km + c.km_rodado / 1000
   hoje.corridas, hoje.ganhos = hoje.corridas + 1, hoje.ganhos + ganho
   salvar()
-  local texto = string.format("%s avaliou %s  ·  +%s", c.nome, C.estrelas(estrelas), C.reais(ganho))
+  local texto = string.format("%s avaliou %s  ·  +%s  ·  custos %s", c.nome, C.estrelas(estrelas), C.reais(ganho), C.reais(custo))
   if #extras > 0 then texto = texto .. "\n" .. table.concat(extras, ", ") end
   avisar(texto, "star", "#F9A825", 8)
   R.chat(string.format("[App] corrida concluída: %s, %s", C.estrelas(estrelas), C.reais(ganho)))
@@ -621,7 +625,7 @@ function M.app()
 end
 
 function M.resumo()
-  return string.format("%d corridas · nota %.2f · %s", carreira.corridas, nota_media(), C.reais(carreira.ganhos))
+  return string.format("%d corridas · nota %.2f · líquido %s", carreira.corridas, nota_media(), C.reais(carreira.ganhos - carreira.custos))
 end
 
 function M.estado()
