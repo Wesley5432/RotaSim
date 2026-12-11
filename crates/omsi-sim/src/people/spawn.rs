@@ -155,7 +155,7 @@ impl PeopleSim {
             dialog: None,
             duty: None,
             stamped: Vec::new(),
-            pedestrians: 14,
+            pedestrians: 24,
             max_people: people_limit,
             stroll_timer: 0.0,
             defer_populate: false,

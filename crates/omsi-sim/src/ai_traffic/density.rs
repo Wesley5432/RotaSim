@@ -240,12 +240,24 @@ pub const SPAWN_DENSITY_FLOOR: f32 = 0.05;
 
 /// How many times the base street target the neighbourhood asks for, from the trafficdensity
 /// of each street lane starting near the player (0 for a no_cars lane): the count of lanes
-/// per about 250 (1 to 4) times their mean density (0 to 2).
+/// per about 250 (1 to 4) times the square root of their mean density (0 to 2). The root
+/// keeps a map whose paths carry a low density (a mean of 0.3 is common) from emptying the
+/// streets the player asked to fill - at the old linear scale 30 cars asked for became 9 -
+/// while a neighbourhood the map keeps clear of cars (mean 0) still gets none, and a dense
+/// one asks for less than twice the base instead of locking solid.
 pub fn road_scale(near_density: &[f32]) -> f32 {
     let road = (near_density.len() as f32 / 250.0).clamp(1.0, 4.0);
     if near_density.is_empty() {
         return road;
     }
     let mean = near_density.iter().sum::<f32>() / near_density.len() as f32;
-    road * mean.clamp(0.0, 2.0)
+    road * mean.clamp(0.0, 2.0).sqrt()
+}
+
+/// The street traffic target around the player: the cars asked for, scaled by the map's
+/// density now (`street_density`, the hour's curve times the options' share) and by how
+/// much road there is around (`road_scale`). Asking for few stays few and asking for none
+/// stays none, whatever the map says.
+pub fn street_target(base: usize, density: f32, near_density: &[f32]) -> usize {
+    (base as f32 * density.max(0.0) * road_scale(near_density)).round() as usize
 }

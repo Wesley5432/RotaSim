@@ -1,6 +1,11 @@
 //! Duties and turning them into command line arguments for the game.
 use super::*;
 
+/// The AI cars around the player when the duty names no amount: enough for the streets
+/// to look lived in (the map's density still scales it in the game). A saved choice,
+/// few or many, is kept as it is.
+pub const DEFAULT_TRAFFIC: u32 = 50;
+
 #[derive(Deserialize, Default, Debug, Clone)]
 pub struct Duty {
     pub map: String,
@@ -107,7 +112,10 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
         // vehicles the player placed, not how busy the streets are (OMSI takes that from its
         // options), and without these a continued session had the timetable buses alone -
         // no cars, nobody at the stops (#136)
-        a.extend(["--traffic".into(), d.traffic.unwrap_or(30).to_string()]);
+        a.extend([
+            "--traffic".into(),
+            d.traffic.unwrap_or(DEFAULT_TRAFFIC).to_string(),
+        ]);
         if d.passengers.unwrap_or(true) {
             a.push("--passengers".into());
         }
@@ -208,7 +216,10 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
     if let Some(w) = d.weather.as_deref().filter(|x| !x.trim().is_empty()) {
         a.extend(["--weather".into(), w.trim().to_string()]);
     }
-    a.extend(["--traffic".into(), d.traffic.unwrap_or(30).to_string()]);
+    a.extend([
+        "--traffic".into(),
+        d.traffic.unwrap_or(DEFAULT_TRAFFIC).to_string(),
+    ]);
     if d.passengers.unwrap_or(true) {
         a.push("--passengers".into());
     }
