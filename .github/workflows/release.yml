@@ -58,6 +58,39 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
         run: echo "### RotaSim $VERSION" >> "$GITHUB_STEP_SUMMARY"
 
+  # The signing secret, checked in about a minute, in parallel with the builds: a secret
+  # pasted mangled (or the wrong key) used to surface only in the final `release` job,
+  # after every platform had built. Only a manual run from main publishes, so only it
+  # needs the secret; pull requests and pushes never see it.
+  signing-key:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Signing key signs and matches the built-in public key
+        env:
+          SIGNING_KEY: ${{ secrets.OPENOMSI_UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::the secret OPENOMSI_UPDATE_SIGNING_KEY is missing: without the signed manifest the updater installs nothing of this release (docs/VERSIONING.md)"
+            exit 1
+          fi
+          trap 'rm -f "$RUNNER_TEMP/key.pem"' EXIT
+          python3 -I scripts/release/write-signing-key.py "$RUNNER_TEMP/key.pem"
+          printf 'rotasim signing-key check\n' > "$RUNNER_TEMP/check.txt"
+          if ! openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/key.pem" -in "$RUNNER_TEMP/check.txt" -out "$RUNNER_TEMP/check.sig"; then
+            echo "::error::OPENOMSI_UPDATE_SIGNING_KEY is not a usable PEM private key: check the secret holds the whole .pem text (docs/VERSIONING.md)"
+            exit 1
+          fi
+          key=$(grep -o 'UPDATE_KEY: &str = "[0-9a-f]*"' crates/omsi-platform/src/updater/signed.rs | cut -d'"' -f2)
+          printf '302a300506032b6570032100%s' "$key" | xxd -r -p > "$RUNNER_TEMP/update-key.der"
+          if ! openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey "$RUNNER_TEMP/update-key.der" -in "$RUNNER_TEMP/check.txt" -sigfile "$RUNNER_TEMP/check.sig"; then
+            echo "::error::OPENOMSI_UPDATE_SIGNING_KEY does not match UPDATE_KEY in crates/omsi-platform/src/updater/signed.rs: the programs would refuse this release"
+            exit 1
+          fi
+          echo "The signing key is usable and matches UPDATE_KEY."
+
   windows:
     needs: version
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'windows' }}
@@ -539,7 +572,7 @@ jobs:
   release:
     # (the platforms not built again are skipped, not failed)
     if: ${{ !cancelled() && !failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
-    needs: [version, windows, windows-tests, macos, linux, android]
+    needs: [version, signing-key, windows, windows-
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -567,7 +600,8 @@ jobs:
           fi
           m="out/RotaSim-$VERSION-manifest.json"
           python3 -I scripts/release/make-manifest.py "$VERSION" out > "$m"
-          (umask 077 && printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/key.pem")
+          # (normalized: a secret pasted through a phone may have lost its line breaks)
+          python3 -I scripts/release/write-signing-key.py "$RUNNER_TEMP/key.pem"
           openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/key.pem" -in "$m" | xxd -p -c 256 > "$m.sig"
           rm -f "$RUNNER_TEMP/key.pem"
           # (the signature must hold against the key the programs carry: a secret that is
