@@ -464,7 +464,7 @@ impl App {
                             from,
                             &format!(
                                 "crew-lift-said {}",
-                                "denied|"
+                                "Get into the bus to work its lift"
                             ),
                         );
                     }
