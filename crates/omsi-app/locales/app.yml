@@ -9511,5 +9511,7 @@ _version: 2
   en: "Wheelchair lift: asked of the bus you are the conductor of"
 "Conductor:":
   en: "Conductor:"
+"You are the conductor of player {from}'s bus: its cash desk is yours":
+  en: "You are the conductor of player {from}'s bus: its cash desk is yours"
 "Get into the bus to work its lift":
   en: "Get into the bus to work its lift"
