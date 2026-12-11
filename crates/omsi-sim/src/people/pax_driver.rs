@@ -3,6 +3,35 @@
 use super::*;
 
 impl PeopleSim {
+    /// A boarding passenger can share useful route context without requiring a new
+    /// voice asset or changing the OMSI ticket-pack dialogue files.
+    fn share_route_info(&mut self, i: usize, bn: &BusNow) -> bool {
+        let info = self.pax(i).and_then(|p| {
+            if p.bus != Some(BusId::Player) {
+                return None;
+            }
+            let stop = self.stops.get(&p.stop?)?;
+            let line = stop.lines.get(p.line?)?.0.trim();
+            let terminus = bn.terminus.as_deref()?.trim();
+            let destination = p.dest.as_deref()?.trim();
+            if line.is_empty() || terminus.is_empty() || destination.is_empty() {
+                return None;
+            }
+            Some((
+                line.to_string(),
+                terminus.to_string(),
+                destination.to_string(),
+            ))
+        });
+        let Some((line, terminus, destination)) = info else {
+            return false;
+        };
+        self.dialog = Some(format!(
+            "RotaSimRouteHelp|{line}|{terminus}|{destination}"
+        ));
+        true
+    }
+
     /// The riders of the player's bus feel how it is driven (0x7d6964 - 0x7d6b7f): every
     /// jolt (`RideComfort::step`) takes the toll of the ride `(1 - x) * k` up for everybody
     /// walking or sitting in it, and whoever reaches a threshold says so (TooBad_A, _B, _C
@@ -148,7 +177,16 @@ impl PeopleSim {
             5 => self.say_ex(i, "TooWet_1", true),
             _ => {
                 if (self.rand_f() as f32) < chat {
-                    let h = (self.time_of_day.rem_euclid(86_400.0) / 3600.0).floor() as i32;
+                    // Route tips are occasional and share OMSI's global conversation
+                    // pause. If the map has no usable line data, keep the original greeting.
+                    let route_help = self.time >= self.last_chat
+                        && self.time - self.last_chat >= CHAT_PAUSE
+                        && (self.rand_f() as f32) < 0.2
+                        && self.share_route_info(i, bn);
+                    if route_help {
+                        self.last_chat = self.time;
+                    } else {
+                        let h = (self.time_of_day.rem_euclid(86_400.0) / 3600.0).floor() as i32;
                     let daypart = if (3..=10).contains(&h) {
                         1
                     } else if (18..=23).contains(&h) {
@@ -167,6 +205,7 @@ impl PeopleSim {
                         self.say_ex(i, "GoodMorning_1", false);
                     } else {
                         self.say_ex(i, "GoodEvening_1", false);
+                    }
                     }
                 }
             }
