@@ -405,16 +405,17 @@ mod lift_feedback_tests {
                 "Wheelchair lift: out and down to the kerb - stop the bus first"
             );
             assert_eq!(
-                translate_lift_feedback(
-                    "Wheelchair lift: out and down to the kerb - open door 3"
-                ),
+                translate_lift_feedback("Wheelchair lift: out and down to the kerb - open door 3"),
                 "Wheelchair lift: out and down to the kerb - open door 3"
             );
             assert_eq!(
                 translate_lift_feedback("Get into the bus to work its lift"),
                 "Get into the bus to work its lift"
             );
-            assert_eq!(translate_lift_feedback("unknown message"), "unknown message");
+            assert_eq!(
+                translate_lift_feedback("unknown message"),
+                "unknown message"
+            );
         });
     }
 }
