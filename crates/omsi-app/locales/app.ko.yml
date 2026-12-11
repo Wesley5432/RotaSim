@@ -3326,3 +3326,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "휠체어 리프트: 차장으로 있는 버스에 요청했습니다"
 "Conductor:": "차장:"
 "Get into the bus to work its lift": "리프트를 조작하려면 버스에 타세요"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.": "승객 안내: {line} 노선은 {terminus}까지 운행하며, 이 승객은 {stop} 정류장에서 내립니다."
