@@ -389,7 +389,7 @@ pub(crate) fn translate_lift_feedback(message: &str) -> String {
 }
 
 /// Work our bus's wheelchair lift - for our own key or for our conductor.
-/// The network payload is a stable code, so each player receives feedback in their own language.
+/// The network payload is an English message, so each client can translate it locally and older clients still display readable text.
 #[cfg(test)]
 mod lift_feedback_tests {
     use super::translate_lift_feedback;
@@ -426,22 +426,23 @@ pub(crate) fn work_lift(app: &mut crate::App) -> LiftFeedback {
     let goal = app.session.humans.as_mut().and_then(|h| h.lift_command());
     let lift = app.session.humans.as_ref().and_then(|h| h.lift_now());
     let ramp = lift.is_some_and(|l| l.ramp);
-    let action = match goal {
-        Some(LiftGoal::Ground) if ramp => "ramp_out",
-        Some(LiftGoal::Stowed) if ramp => "ramp_folded",
-        None if app.session.humans.is_none() => "no_passengers",
-        None if !app.settings.pax_wheelchair_lift => "lift_disabled",
-        None => "no_door",
-        Some(LiftGoal::Ground) => "ground",
-        Some(LiftGoal::Level) => "level",
-        Some(LiftGoal::Stowed) => "stowed",
+    let key = match goal {
+        Some(LiftGoal::Ground) if ramp => "Ramp: out to the kerb",
+        Some(LiftGoal::Stowed) if ramp => "Ramp: folded away",
+        None if app.session.humans.is_none() => "There are no passengers in this game",
+        None if !app.settings.pax_wheelchair_lift => {
+            "The wheelchair lift is off in the passenger settings"
+        }
+        None => "This bus has no door for a wheelchair lift",
+        Some(LiftGoal::Ground) => "Wheelchair lift: out and down to the kerb",
+        Some(LiftGoal::Level) => "Wheelchair lift: up to the floor",
+        Some(LiftGoal::Stowed) => "Wheelchair lift: stowed away",
     };
-    let condition = match lift {
-        Some(l) if l.rolling => "stop".to_string(),
-        Some(l) if l.door_shut => format!("door:{}", l.door + 1),
-        _ => String::new(),
+    let wire = match lift {
+        Some(l) if l.rolling => format!("{key} - stop the bus first"),
+        Some(l) if l.door_shut => format!("{key} - open door {}", l.door + 1),
+        _ => key.to_string(),
     };
-    let wire = format!("{action}|{condition}");
     let text = translate_lift_feedback(&wire);
     LiftFeedback { text, wire }
 }
