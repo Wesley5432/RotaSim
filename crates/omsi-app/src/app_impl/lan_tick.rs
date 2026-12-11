@@ -464,7 +464,7 @@ impl App {
                             from,
                             &format!(
                                 "crew-lift-said {}",
-                                omsi_ui::tr("Get into the bus to work its lift")
+                                "denied|"
                             ),
                         );
                     }
