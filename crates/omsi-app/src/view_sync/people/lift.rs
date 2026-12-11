@@ -90,7 +90,7 @@ pub(crate) fn rails_mesh() -> MeshData {
 
 /// How far up the handrails stand (0 .. 1): they rise over the last part of the way out.
 pub(crate) fn rails_up(lift: &Lift) -> f32 {
-    ((lift.out - 0.7) / 0.3).clamp(0.0, 1.0)
+    omsi_sim::people::lift::smooth_progress((lift.out - 0.7) / 0.3)
 }
 
 /// Whether the bus's own model has a lift: then it draws that one.
