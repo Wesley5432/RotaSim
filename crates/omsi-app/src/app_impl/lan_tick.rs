@@ -441,12 +441,15 @@ impl App {
                         .may_serve(from, omsi_lan::passenger::aboard_inside(l, from, bus))
                 });
                 if may {
-                    let text = crate::humans::work_lift(self);
-                    log::info!("LAN: our conductor (player {from}) works the lift: {text}");
-                    let said = format!("{} {text}", omsi_ui::tr("Conductor:"));
+                    let feedback = crate::humans::work_lift(self);
+                    log::info!(
+                        "LAN: our conductor (player {from}) works the lift: {}",
+                        feedback.wire
+                    );
+                    let said = format!("{} {}", omsi_ui::tr("Conductor:"), feedback.text);
                     self.service_msg = Some((said, 3.0));
                     if let Some(l) = self.net.lan.as_mut() {
-                        l.command(from, &format!("crew-lift-said {text}"));
+                        l.command(from, &format!("crew-lift-said {}", feedback.wire));
                     }
                 } else {
                     log::info!(
@@ -455,10 +458,7 @@ impl App {
                     if let Some(l) = self.net.lan.as_mut() {
                         l.command(
                             from,
-                            &format!(
-                                "crew-lift-said {}",
-                                omsi_ui::tr("Get into the bus to work its lift")
-                            ),
+                            &format!("crew-lift-said {}", "Get into the bus to work its lift"),
                         );
                     }
                 }
@@ -480,7 +480,7 @@ impl App {
                     .get(&from)
                     .is_some_and(|c| self.net.lan.as_ref().is_some_and(|l| l.my_id == *c))
                 {
-                    self.service_msg = Some((text, 3.0));
+                    self.service_msg = Some((crate::humans::translate_lift_feedback(&text), 3.0));
                 }
             }
             // who serves another player's bus: its driver tells the session (#2859)
@@ -489,17 +489,25 @@ impl App {
                     log::info!("LAN: player {id} is the conductor of player {from}'s bus");
                     self.net.conductors.insert(from, id);
                     if self.net.lan.as_ref().is_some_and(|l| l.my_id == id) {
-                        self.service_msg = Some((
-                            format!(
-                                "You are the conductor of player {from}'s bus: its cash desk is yours"
-                            ),
-                            5.0,
-                        ));
+                        let owner = omsi_ui::i18n::tr_fill("Player {}", &[("{}", &from)]);
+                        let message = omsi_ui::i18n::tr_fill_words(
+                            "the conductor of #{owner}'s bus",
+                            &[("#{owner}", &owner)],
+                        );
+                        self.service_msg = Some((message, 5.0));
                     }
                 }
                 None => {
-                    if self.net.conductors.remove(&from).is_some() {
+                    if let Some(id) = self.net.conductors.remove(&from) {
                         log::info!("LAN: player {from}'s bus has no conductor now");
+                        if self.net.lan.as_ref().is_some_and(|l| l.my_id == id) {
+                            let owner = omsi_ui::i18n::tr_fill("Player {}", &[("{}", &from)]);
+                            let message = omsi_ui::i18n::tr_fill_words(
+                                "No longer the conductor of #{owner}'s bus",
+                                &[("#{owner}", &owner)],
+                            );
+                            self.service_msg = Some((message, 5.0));
+                        }
                     }
                 }
             },
@@ -803,7 +811,7 @@ impl crate::App {
     /// has moved (at most ten times a second) and every two seconds while it is out (a player
     /// who joins sees it too).
     fn tell_lift_shift(&mut self, dt: f32) {
-        use omsi_lan::lift_sync::{encode, moved_since, LiftShift};
+        use omsi_lan::lift_sync::{LiftShift, encode, moved_since};
         let Some(lan) = self.net.lan.as_mut() else {
             self.net.lift_said = (None, 0.0);
             return;

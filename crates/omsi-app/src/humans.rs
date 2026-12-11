@@ -320,8 +320,8 @@ pub(crate) fn lift_key(app: &mut crate::App) {
             return;
         }
     }
-    let text = work_lift(app);
-    app.service_msg = Some((text, 3.0));
+    let feedback = work_lift(app);
+    app.service_msg = Some((feedback.text, 3.0));
 }
 
 /// RotaSim: the driver of the bus whose conductor we are, while we are on foot (in their bus,
@@ -342,41 +342,118 @@ pub(crate) fn conducted_bus(app: &crate::App) -> Option<u32> {
     owners.first().copied()
 }
 
-/// RotaSim: work our bus's wheelchair lift - for our own key, or for our conductor
-/// (`crew-lift`). What it does now, for the screen.
-pub(crate) fn work_lift(app: &mut crate::App) -> String {
-    use omsi_sim::people::lift::LiftGoal;
+/// The localised lift feedback and its English multiplayer message.
+pub(crate) struct LiftFeedback {
+    pub(crate) text: String,
+    /// Canonical English message sent to the other player in a multiplayer crew.
+    pub(crate) wire: String,
+}
+
+/// Translate the English lift message in the receiving player's language.
+/// The wire text remains readable by older clients that do not know this translation path.
+pub(crate) fn translate_lift_feedback(message: &str) -> String {
     use omsi_ui::i18n::{tr, tr_fill};
-    let goal = app.session.humans.as_mut().and_then(|h| h.lift_command());
-    let ramp = app
-        .session
-        .humans
-        .as_ref()
-        .and_then(|h| h.lift_now())
-        .is_some_and(|l| l.ramp);
-    let text = match goal {
-        Some(LiftGoal::Ground) if ramp => tr("Ramp: out to the kerb"),
-        Some(LiftGoal::Stowed) if ramp => tr("Ramp: folded away"),
-        None if app.session.humans.is_none() => tr("There are no passengers in this game"),
-        None if !app.settings.pax_wheelchair_lift => {
-            tr("The wheelchair lift is off in the passenger settings")
+    let (key, condition) = if let Some(key) = message.strip_suffix(" - stop the bus first") {
+        (key, Some("stop"))
+    } else if let Some((key, door)) = message.rsplit_once(" - open door ") {
+        if let Ok(door) = door.parse::<u32>() {
+            let text = tr(key).into_owned();
+            return format!("{text} - {}", tr_fill("open door {n}", &[("{n}", &door)]));
         }
-        None => tr("This bus has no door for a wheelchair lift"),
-        Some(LiftGoal::Ground) => tr("Wheelchair lift: out and down to the kerb"),
-        Some(LiftGoal::Level) => tr("Wheelchair lift: up to the floor"),
-        Some(LiftGoal::Stowed) => tr("Wheelchair lift: stowed away"),
+        return tr(message).into_owned();
+    } else {
+        (message, None)
     };
-    let mut text = text.into_owned();
-    // (it moves only with the bus stopped and its door open)
-    if let Some(l) = app.session.humans.as_ref().and_then(|h| h.lift_now()) {
-        if l.rolling {
-            text = format!("{text} - {}", tr("stop the bus first"));
-        } else if l.door_shut {
-            let n = l.door + 1;
-            text = format!("{text} - {}", tr_fill("open door {n}", &[("{n}", &n)]));
-        }
+    let known = matches!(
+        key,
+        "Ramp: out to the kerb"
+            | "Ramp: folded away"
+            | "There are no passengers in this game"
+            | "The wheelchair lift is off in the passenger settings"
+            | "This bus has no door for a wheelchair lift"
+            | "Wheelchair lift: out and down to the kerb"
+            | "Wheelchair lift: up to the floor"
+            | "Wheelchair lift: stowed away"
+            | "Get into the bus to work its lift"
+    );
+    if !known {
+        return tr(message).into_owned();
     }
-    text
+    let text = tr(key).into_owned();
+    match condition {
+        Some("stop") => format!("{text} - {}", tr("stop the bus first")),
+        _ => text,
+    }
+}
+
+#[cfg(test)]
+mod lift_feedback_tests {
+    use super::translate_lift_feedback;
+
+    #[test]
+    fn multiplayer_lift_feedback_translates_actions_and_conditions() {
+        crate::with_test_language("ENG", || {
+            omsi_ui::i18n::set_language("en");
+            assert_eq!(
+                translate_lift_feedback("Wheelchair lift: up to the floor"),
+                "Wheelchair lift: up to the floor"
+            );
+            assert_eq!(
+                translate_lift_feedback(
+                    "Wheelchair lift: out and down to the kerb - stop the bus first"
+                ),
+                "Wheelchair lift: out and down to the kerb - stop the bus first"
+            );
+            assert_eq!(
+                translate_lift_feedback("Wheelchair lift: out and down to the kerb - open door 3"),
+                "Wheelchair lift: out and down to the kerb - open door 3"
+            );
+            assert_eq!(
+                translate_lift_feedback("Get into the bus to work its lift"),
+                "Get into the bus to work its lift"
+            );
+            assert_eq!(
+                translate_lift_feedback("unknown message"),
+                "unknown message"
+            );
+        });
+
+        crate::with_test_language("ENG", || {
+            omsi_ui::i18n::set_language("pt");
+            assert_eq!(
+                translate_lift_feedback("Wheelchair lift: out and down to the kerb - open door 3"),
+                "Elevador PCD: abrindo e descendo até a calçada - abra a porta 3"
+            );
+        });
+    }
+}
+
+/// Work our bus's wheelchair lift - for our own key or for our conductor.
+/// The network payload is English so every client can translate it locally.
+pub(crate) fn work_lift(app: &mut crate::App) -> LiftFeedback {
+    use omsi_sim::people::lift::LiftGoal;
+    let goal = app.session.humans.as_mut().and_then(|h| h.lift_command());
+    let lift = app.session.humans.as_ref().and_then(|h| h.lift_now());
+    let ramp = lift.as_ref().is_some_and(|l| l.ramp);
+    let key = match goal {
+        Some(LiftGoal::Ground) if ramp => "Ramp: out to the kerb",
+        Some(LiftGoal::Stowed) if ramp => "Ramp: folded away",
+        None if app.session.humans.is_none() => "There are no passengers in this game",
+        None if !app.settings.pax_wheelchair_lift => {
+            "The wheelchair lift is off in the passenger settings"
+        }
+        None => "This bus has no door for a wheelchair lift",
+        Some(LiftGoal::Ground) => "Wheelchair lift: out and down to the kerb",
+        Some(LiftGoal::Level) => "Wheelchair lift: up to the floor",
+        Some(LiftGoal::Stowed) => "Wheelchair lift: stowed away",
+    };
+    let wire = match lift {
+        Some(l) if l.rolling => format!("{key} - stop the bus first"),
+        Some(l) if l.door_shut => format!("{key} - open door {}", l.door + 1),
+        _ => key.to_string(),
+    };
+    let text = translate_lift_feedback(&wire);
+    LiftFeedback { text, wire }
 }
 
 impl crate::App {
