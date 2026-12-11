@@ -255,3 +255,15 @@ fn a_bus_without_a_lift_has_no_wheelchair_space() {
     let (h, bus) = bus_with_cabin_entries("lift-none", cabin);
     assert_eq!(h.bay_of(&bus), None);
 }
+
+#[test]
+fn lift_visual_progress_eases_without_changing_endpoints() {
+    assert_eq!(smooth_progress(-1.0), 0.0);
+    assert_eq!(smooth_progress(0.0), 0.0);
+    assert!((smooth_progress(0.25) - 0.15625).abs() < 1e-6);
+    assert_eq!(smooth_progress(0.5), 0.5);
+    assert!((smooth_progress(0.75) - 0.84375).abs() < 1e-6);
+    assert_eq!(smooth_progress(1.0), 1.0);
+    assert_eq!(smooth_progress(2.0), 1.0);
+}
+
