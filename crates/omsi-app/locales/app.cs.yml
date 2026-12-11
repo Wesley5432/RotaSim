@@ -3582,3 +3582,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Plošina pro vozíčkáře: vyžádána od autobusu, ve kterém jste průvodčí"
 "Conductor:": "Průvodčí:"
 "Get into the bus to work its lift": "Nastupte do autobusu, abyste ovládali plošinu"
+"No longer the conductor of #{owner}'s bus": "Už nejste průvodčím autobusu hráče #{owner}"
