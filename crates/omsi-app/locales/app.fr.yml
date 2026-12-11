@@ -4726,3 +4726,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Élévateur pour fauteuil roulant : demandé au bus dont vous êtes le receveur"
 "Conductor:": "Receveur :"
 "Get into the bus to work its lift": "Montez dans le bus pour actionner l'élévateur"
+"No longer the conductor of #{owner}'s bus": "Vous n’êtes plus le receveur du bus du joueur #{owner}"
