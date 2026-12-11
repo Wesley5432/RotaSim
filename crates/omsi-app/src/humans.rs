@@ -346,37 +346,40 @@ pub(crate) fn conducted_bus(app: &crate::App) -> Option<u32> {
 /// (`crew-lift`). What it does now, for the screen.
 pub(crate) fn work_lift(app: &mut crate::App) -> String {
     use omsi_sim::people::lift::LiftGoal;
-    use omsi_ui::i18n::{tr, tr_fill};
+    use omsi_ui::i18n::{said, tr, tr_fill};
     let goal = app.session.humans.as_mut().and_then(|h| h.lift_command());
-    let ramp = app
-        .session
-        .humans
-        .as_ref()
-        .and_then(|h| h.lift_now())
-        .is_some_and(|l| l.ramp);
-    let text = match goal {
-        Some(LiftGoal::Ground) if ramp => tr("Ramp: out to the kerb"),
-        Some(LiftGoal::Stowed) if ramp => tr("Ramp: folded away"),
-        None if app.session.humans.is_none() => tr("There are no passengers in this game"),
+    let lift = app.session.humans.as_ref().and_then(|h| h.lift_now());
+    let ramp = lift.is_some_and(|l| l.ramp);
+    let key = match goal {
+        Some(LiftGoal::Ground) if ramp => "Ramp: out to the kerb",
+        Some(LiftGoal::Stowed) if ramp => "Ramp: folded away",
+        None if app.session.humans.is_none() => "There are no passengers in this game",
         None if !app.settings.pax_wheelchair_lift => {
-            tr("The wheelchair lift is off in the passenger settings")
+            "The wheelchair lift is off in the passenger settings"
         }
-        None => tr("This bus has no door for a wheelchair lift"),
-        Some(LiftGoal::Ground) => tr("Wheelchair lift: out and down to the kerb"),
-        Some(LiftGoal::Level) => tr("Wheelchair lift: up to the floor"),
-        Some(LiftGoal::Stowed) => tr("Wheelchair lift: stowed away"),
+        None => "This bus has no door for a wheelchair lift",
+        Some(LiftGoal::Ground) => "Wheelchair lift: out and down to the kerb",
+        Some(LiftGoal::Level) => "Wheelchair lift: up to the floor",
+        Some(LiftGoal::Stowed) => "Wheelchair lift: stowed away",
     };
-    let mut text = text.into_owned();
-    // (it moves only with the bus stopped and its door open)
-    if let Some(l) = app.session.humans.as_ref().and_then(|h| h.lift_now()) {
+    let mut english = key.to_string();
+    let mut shown = tr(key).into_owned();
+    // The lift only moves with the bus stopped and its door open. Keep the English
+    // message alongside the localised one: multiplayer sends the English key so that
+    // the conductor sees it in their own language, not the driver's language.
+    if let Some(l) = lift {
         if l.rolling {
-            text = format!("{text} - {}", tr("stop the bus first"));
+            let suffix = "stop the bus first";
+            english = format!("{english} - {suffix}");
+            shown = format!("{shown} - {}", tr(suffix));
         } else if l.door_shut {
             let n = l.door + 1;
-            text = format!("{text} - {}", tr_fill("open door {n}", &[("{n}", &n)]));
+            let suffix = tr_fill("open door {n}", &[("{n}", &n)]);
+            english = format!("{english} - open door {n}");
+            shown = format!("{shown} - {suffix}");
         }
     }
-    text
+    said(shown, english)
 }
 
 impl crate::App {
