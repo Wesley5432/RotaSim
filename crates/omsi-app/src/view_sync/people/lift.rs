@@ -36,20 +36,67 @@ pub(crate) struct LiftDrawn {
 pub(crate) fn add_box(m: &mut MeshData, lo: Vec3, hi: Vec3, slot: u32) {
     let first = m.indices.len() as u32;
     let faces: [(Vec3, [Vec3; 4]); 6] = [
-        (Vec3::X, [Vec3::new(hi.x, lo.y, lo.z), Vec3::new(hi.x, hi.y, lo.z), Vec3::new(hi.x, hi.y, hi.z), Vec3::new(hi.x, lo.y, hi.z)]),
-        (-Vec3::X, [Vec3::new(lo.x, hi.y, lo.z), Vec3::new(lo.x, lo.y, lo.z), Vec3::new(lo.x, lo.y, hi.z), Vec3::new(lo.x, hi.y, hi.z)]),
-        (Vec3::Y, [Vec3::new(hi.x, hi.y, lo.z), Vec3::new(lo.x, hi.y, lo.z), Vec3::new(lo.x, hi.y, hi.z), Vec3::new(hi.x, hi.y, hi.z)]),
-        (-Vec3::Y, [Vec3::new(lo.x, lo.y, lo.z), Vec3::new(hi.x, lo.y, lo.z), Vec3::new(hi.x, lo.y, hi.z), Vec3::new(lo.x, lo.y, hi.z)]),
-        (Vec3::Z, [Vec3::new(lo.x, lo.y, hi.z), Vec3::new(hi.x, lo.y, hi.z), Vec3::new(hi.x, hi.y, hi.z), Vec3::new(lo.x, hi.y, hi.z)]),
-        (-Vec3::Z, [Vec3::new(lo.x, hi.y, lo.z), Vec3::new(hi.x, hi.y, lo.z), Vec3::new(hi.x, lo.y, lo.z), Vec3::new(lo.x, lo.y, lo.z)]),
+        (
+            Vec3::X,
+            [
+                Vec3::new(hi.x, lo.y, lo.z),
+                Vec3::new(hi.x, hi.y, lo.z),
+                Vec3::new(hi.x, hi.y, hi.z),
+                Vec3::new(hi.x, lo.y, hi.z),
+            ],
+        ),
+        (
+            -Vec3::X,
+            [
+                Vec3::new(lo.x, hi.y, lo.z),
+                Vec3::new(lo.x, lo.y, lo.z),
+                Vec3::new(lo.x, lo.y, hi.z),
+                Vec3::new(lo.x, hi.y, hi.z),
+            ],
+        ),
+        (
+            Vec3::Y,
+            [
+                Vec3::new(hi.x, hi.y, lo.z),
+                Vec3::new(lo.x, hi.y, lo.z),
+                Vec3::new(lo.x, hi.y, hi.z),
+                Vec3::new(hi.x, hi.y, hi.z),
+            ],
+        ),
+        (
+            -Vec3::Y,
+            [
+                Vec3::new(lo.x, lo.y, lo.z),
+                Vec3::new(hi.x, lo.y, lo.z),
+                Vec3::new(hi.x, lo.y, hi.z),
+                Vec3::new(lo.x, lo.y, hi.z),
+            ],
+        ),
+        (
+            Vec3::Z,
+            [
+                Vec3::new(lo.x, lo.y, hi.z),
+                Vec3::new(hi.x, lo.y, hi.z),
+                Vec3::new(hi.x, hi.y, hi.z),
+                Vec3::new(lo.x, hi.y, hi.z),
+            ],
+        ),
+        (
+            -Vec3::Z,
+            [
+                Vec3::new(lo.x, hi.y, lo.z),
+                Vec3::new(hi.x, hi.y, lo.z),
+                Vec3::new(hi.x, lo.y, lo.z),
+                Vec3::new(lo.x, lo.y, lo.z),
+            ],
+        ),
     ];
     for (n, quad) in faces {
         let base = m.positions.len() as u32;
         m.positions.extend(quad);
         m.normals.extend([n; 4]);
         m.uvs.extend([Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y]);
-        m.indices
-            .extend([0, 1, 2, 0, 2, 3].map(|k| base + k));
+        m.indices.extend([0, 1, 2, 0, 2, 3].map(|k| base + k));
     }
     let count = m.indices.len() as u32 - first;
     match m.ranges.last_mut() {
@@ -66,9 +113,19 @@ pub(crate) fn deck_mesh() -> MeshData {
     add_box(&mut m, Vec3::new(-x, -y, -DECK), Vec3::new(x, y, 0.0), 0);
     for s in [-1.0, 1.0] {
         let (a, b) = (s * (y - 0.03), s * y);
-        add_box(&mut m, Vec3::new(-x, a.min(b), 0.0), Vec3::new(x, a.max(b), GUARD), 1);
+        add_box(
+            &mut m,
+            Vec3::new(-x, a.min(b), 0.0),
+            Vec3::new(x, a.max(b), GUARD),
+            1,
+        );
     }
-    add_box(&mut m, Vec3::new(x - 0.03, -y, 0.0), Vec3::new(x, y, ROLL_STOP), 1);
+    add_box(
+        &mut m,
+        Vec3::new(x - 0.03, -y, 0.0),
+        Vec3::new(x, y, ROLL_STOP),
+        1,
+    );
     m
 }
 
