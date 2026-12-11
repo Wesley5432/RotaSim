@@ -349,6 +349,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "notes_trip", "Notes: the end of a trip", "The trip's end and the next one").filter(|_| s.notes),
         switch_row(app, "notes_tickets", "Notes: tickets and change", "What a passenger asks for, what they paid and the change due").filter(|_| s.notes),
         switch_row(app, "notes_tickets_right", "Notes: tickets and change on the right", "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)").filter(|_| s.notes && s.notes_tickets),
+        switch_row(app, "economy", "Economia (nativa)", "Uma carteira só para ônibus, trólebus, bonde, trem e metrô: tarifa por passageiro, custo por km, bônus, multa, serviço e batida. Com o plugin economia instalado, o nativo fica de lado para não contar duas vezes"),
         switch_row(app, "chat", "Chat in online games", "Shows the chat of a LAN session"),
         slider_row(app, "chat_size", "Chat size", "The chat's texts on top of the interface size (also Ctrl + the mouse wheel over the chat)", &pct),
         switch_row(app, "name_tags", "Other players' names above their buses", "Shows the names of the other players"),
@@ -1012,7 +1013,9 @@ fn upscaler_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
         .is_some_and(|t| t.upscaler == omsi_render::TemporalUpscaler::Dlss);
     let dir = omsi_cfg::upscaler_files::program_dir();
     // (RotaSim's TAA is always there: the help speaks of the vendors' upscalers)
-    let offered = omsi_cfg::upscaler_files::available(&dir).iter().any(|u| *u != "taa");
+    let offered = omsi_cfg::upscaler_files::available(&dir)
+        .iter()
+        .any(|u| *u != "taa");
     // (a generator this machine has that runs with the chosen upscaler; Windows' on DirectX 12,
     // which DLSS and FSR 3 take unless Vulkan is chosen)
     let vulkan = cfg!(windows) && app.settings.graphics_api.eq_ignore_ascii_case("vulkan");

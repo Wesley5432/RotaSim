@@ -4,6 +4,11 @@ Um plugin Lua com a economia oficial do RotaSim (e do openOMSI): um livro-caixa 
 saldo guardado entre as sessões e histórico separado por modo de transporte — ônibus,
 trólebus, bonde, trem, metrô, Motorista de App (Uber) e Caminhoneiro.
 
+> **A economia agora é nativa.** O jogo traz esta mesma economia dentro dele, sem
+> plugin (ver [Economia nativa](../../../ECONOMY.md)). Este plugin continua
+> funcionando para quem prefere o painel dele — e, enquanto ele estiver carregado, a
+> economia nativa fica de lado para nada ser contado duas vezes.
+
 ## Instalar
 
 1. Copie a pasta `economia` para a pasta `plugins` do jogo (o botão **Pasta de plugins**

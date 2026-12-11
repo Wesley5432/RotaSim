@@ -250,9 +250,10 @@ impl crate::App {
                 Vec::new(),
             );
         }
+        let economy_on = self.economy_on();
         let ev = &mut self.integrations.plugin_events_ex;
         // people in and out of the player's bus: who is in it now, against the last frame
-        if plugins.hears("passenger_board") || plugins.hears("passenger_alight") {
+        if plugins.hears("passenger_board") || plugins.hears("passenger_alight") || economy_on {
             use omsi_sim::people::{BusId, State};
             let now: hashbrown::HashMap<u32, Option<i64>> = self
                 .session

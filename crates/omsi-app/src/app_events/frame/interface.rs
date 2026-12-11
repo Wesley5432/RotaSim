@@ -240,6 +240,14 @@ impl App {
         // the editors' keys while one is on: help to look up, not news - they stay in the
         // corner as long as the editor does
         let mut lines: Vec<String> = mirror_help;
+        // RotaSim: the native economy's statement, while its panel is open
+        lines.extend(self.economy_statement());
+        if let Some(balance) = self.economy_balance_line() {
+            say("economy balance".into(), balance, NoticeKind::Info);
+        }
+        if let Some(notice) = self.economy_take_notice() {
+            say(format!("economy {notice}"), notice, NoticeKind::Info);
+        }
         if self.menus.editor.is_some() {
             lines.push("Object editor: click picks | drag moves | wheel turns (Shift lifts) | Del | C copy | V variant | Backspace undo | Ctrl+S save | Esc".into());
         }
