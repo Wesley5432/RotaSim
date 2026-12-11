@@ -55,6 +55,7 @@ local modo = omsi.storage.get("modo") or "onibus"
 if not modulos[modo] then modo = "onibus" end
 local ativo = nil -- o módulo do modo que está rodando
 local seletor_aberto = false
+local economia_aberta = false
 
 local function aplicar_cfg()
   C.marcadores_ligados = cfg.marcadores
@@ -132,11 +133,72 @@ local function seletor()
     filhos[#filhos + 1] = { type = "table", columns = { "Jogador", "Modo", "Corridas / fretes", "Ganhos" }, widths = { 3, 2, 2, 2 }, rows = linhas }
   end
   filhos[#filhos + 1] = { type = "row", children = {
+    { type = "button", id = "economia", text = "Carreira / Economia", icon = "account_balance_wallet", grow = true },
     { type = "button", id = "config", text = "Configurações", icon = "settings", grow = true },
     { type = "button", id = "fechar", text = "Fechar", icon = "close", grow = true },
   } }
   filhos[#filhos + 1] = { type = "text", text = "Ctrl+Shift+J abre este menu · Ctrl+Shift+A aceita · Ctrl+Shift+X recusa", size = 11, color = "#9E9E9E", align = "center" }
   return { anchor = "center", width = 460, accent = "#F47F30", children = filhos }
+end
+
+local function painel_economia()
+  local p = C.perfil()
+  local u, c = modulos.uber.carreira(), modulos.caminhao.carreira()
+  local linhas = {}
+  for _, item in ipairs(C.extrato(8)) do
+    linhas[#linhas + 1] = {
+      item.categoria or "Movimento",
+      C.reais(item.valor or 0),
+      C.reais(item.saldo or 0),
+    }
+  end
+  if #linhas == 0 then linhas[1] = { "Sem movimentações", "—", C.reais(C.saldo()) } end
+  return { anchor = "center", width = 500, accent = "#F47F30", children = {
+    { type = "row", children = {
+      { type = "icon", name = "account_balance_wallet", size = 26, color = "#2E7D32" },
+      { type = "text", text = "Carreira e economia", size = 18, weight = "bold", grow = true },
+      { type = "badge", text = "Nível " .. p.nivel, color = "#F47F30" },
+    } },
+    { type = "text", text = "Saldo disponível: " .. C.reais(C.saldo()), size = 17, weight = "bold", color = "#81C784" },
+    { type = "text", text = string.format("Experiência: %d / %d XP · Reputação: %d/100", p.progresso, p.necessario, p.reputacao), size = 13 },
+    { type = "bar", value = p.progresso / p.necessario, color = "#F47F30" },
+    { type = "row", children = {
+      { type = "box", grow = true, children = {
+        { type = "text", text = "Receitas", color = "#9E9E9E", size = 12 },
+        { type = "text", text = C.reais(p.receita), weight = "bold", color = "#81C784" },
+      } },
+      { type = "box", grow = true, children = {
+        { type = "text", text = "Despesas e multas", color = "#9E9E9E", size = 12 },
+        { type = "text", text = C.reais(p.despesas), weight = "bold", color = "#EF9A9A" },
+      } },
+      { type = "box", grow = true, children = {
+        { type = "text", text = "Resultado", color = "#9E9E9E", size = 12 },
+        { type = "text", text = C.reais(p.lucro), weight = "bold" },
+      } },
+    } },
+    { type = "text", text = string.format("Motorista de app: %d corridas · nota %.2f", u.corridas, u.corridas > 0 and u.estrelas / u.corridas or 5), weight = "medium" },
+    { type = "text", text = string.format("Caminhoneiro: %d fretes · %.1f toneladas · %d multas", c.fretes, c.toneladas, c.multas), weight = "medium" },
+    { type = "text", text = "Extrato recente", weight = "bold" },
+    { type = "table", columns = { "Movimento", "Valor", "Saldo após" }, widths = { 4, 2, 2 }, rows = linhas },
+    { type = "text", text = "A carteira, a experiência e a reputação são compartilhadas entre as duas profissões.", size = 11, color = "#9E9E9E" },
+    { type = "row", children = {
+      { type = "button", id = "economia_fechar", text = "Voltar", icon = "arrow_back", grow = true },
+    } },
+  } }
+end
+
+local function abrir_economia()
+  fechar_seletor()
+  economia_aberta = true
+  ui.set("economia", painel_economia())
+  ui.focus(true)
+end
+
+local function fechar_economia()
+  if not economia_aberta then return end
+  economia_aberta = false
+  ui.remove("economia")
+  ui.focus(false)
 end
 
 local function abrir_seletor()
@@ -184,8 +246,11 @@ omsi.input.hotkey("Ctrl+Shift+KeyX", function() if ativo then ativo.atalho("nao"
 omsi.on("ui_click", function(painel, elemento)
   if painel == "seletor" then
     if elemento == "fechar" then fechar_seletor()
+    elseif elemento == "economia" then abrir_economia()
     elseif elemento == "config" then fechar_seletor(); omsi.plugin.show_settings(true)
     elseif elemento and elemento:match("^modo_") then escolher(elemento:sub(6)) end
+  elseif painel == "economia" then
+    if elemento == "economia_fechar" then fechar_economia() end
   elseif ativo and (painel == ativo.id or painel == celular.PAINEL) then
     ativo.clique(elemento)
     celular.atualizar(ativo)
@@ -193,9 +258,15 @@ omsi.on("ui_click", function(painel, elemento)
 end)
 
 omsi.on("ui_focus", function(foco)
-  if not foco and seletor_aberto then
-    seletor_aberto = false
-    ui.remove("seletor")
+  if not foco then
+    if seletor_aberto then
+      seletor_aberto = false
+      ui.remove("seletor")
+    end
+    if economia_aberta then
+      economia_aberta = false
+      ui.remove("economia")
+    end
   end
 end)
 
@@ -255,6 +326,7 @@ end)
 
 omsi.on("stop", function()
   parar()
+  if economia_aberta then ui.remove("economia"); economia_aberta = false end
 end)
 
 -- (um modo escolhido numa sessão anterior volta sozinho)
