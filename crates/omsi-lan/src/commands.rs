@@ -387,10 +387,12 @@ mod tests {
     fn rotasim_a_conductor_asks_for_the_lift_and_hears_what_it_did() {
         assert_eq!(Command::parse(4, "crew-lift"), Some(Command::CrewLift));
         assert_eq!(
-            Command::parse(2, "crew-lift-said Wheelchair lift: up to the floor"),
-            Some(Command::CrewLiftSaid(
-                "Wheelchair lift: up to the floor".into()
-            ))
+            Command::parse(2, "crew-lift-said level|door:3"),
+            Some(Command::CrewLiftSaid("level|door:3".into()))
+        );
+        assert_eq!(
+            Command::parse(2, "crew-lift-said denied|"),
+            Some(Command::CrewLiftSaid("denied|".into()))
         );
     }
 }
