@@ -906,6 +906,19 @@ fn lines_follow_the_chrono_date() {
 
 #[test]
 fn settings_defaults_and_automatic_values() {
+    // the slip-angle tyres are the default; an old file's 0 was the old default, a
+    // current file's 0 is a choice and stays (and is written back as version 6)
+    assert_eq!(settings_from_text(None)["realistic_road_physics"], true);
+    assert_eq!(
+        settings_from_text(Some("version=5\nrealistic_road_physics=0\n"))
+            ["realistic_road_physics"],
+        true
+    );
+    let chosen = settings_from_text(Some("version=6\nrealistic_road_physics=0\n"));
+    assert_eq!(chosen["realistic_road_physics"], false);
+    let text = settings_to_text(&chosen, None);
+    assert!(text.contains("version=6\n"), "{text}");
+    assert!(text.contains("\nrealistic_road_physics=0\n"), "{text}");
     let v = settings_from_text(None);
     assert_eq!(v["view_distance"], "auto");
     assert_eq!(v["language"], "ENG");
