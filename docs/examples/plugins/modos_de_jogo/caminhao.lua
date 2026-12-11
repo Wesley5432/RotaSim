@@ -177,7 +177,12 @@ local function entregar()
       notas[#notas + 1] = "comboio completo (+15%)"
     end
   end
-  C.pagar(valor)
+  C.pagar(valor, "Frete entregue")
+  C.registrar_xp(
+    120 + math.floor(f.km_rodado / 1000 * 7 + f.toneladas * 3),
+    "Caminhoneiro",
+    (atraso > 0 and -2 or 2) + (f.integridade >= 90 and 2 or -1)
+  )
   carreira.fretes = carreira.fretes + 1
   carreira.ganhos = carreira.ganhos + valor
   carreira.km = carreira.km + f.km_rodado / 1000
