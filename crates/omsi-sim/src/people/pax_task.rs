@@ -429,8 +429,11 @@ impl PeopleSim {
         // option cannot leave anybody standing at a door that will not open.
         // (RotaSim: a wheelchair user boards by the entry nearest their space)
         let chair = self.people[i].wheelchair;
-        let pt = if chair {
-            super::wheelchair::chair_entry(bn, &list, p.seat, &open)
+        let pt = if let Some(pt) = chair
+            .then(|| super::wheelchair::chair_entry(bn, &list, p.seat, &open))
+            .flatten()
+        {
+            Some(pt)
         } else if self.rear_door_boarding {
             let fallback = p
                 .door_since
