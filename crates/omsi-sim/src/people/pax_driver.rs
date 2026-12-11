@@ -186,26 +186,27 @@ impl PeopleSim {
                     if route_help {
                         self.last_chat = self.time;
                     } else {
-                        let h = (self.time_of_day.rem_euclid(86_400.0) / 3600.0).floor() as i32;
-                    let daypart = if (3..=10).contains(&h) {
-                        1
-                    } else if (18..=23).contains(&h) {
-                        2
-                    } else {
-                        0
-                    };
-                    let k = if daypart == 0 {
-                        self.rand() % 2
-                    } else {
-                        self.rand() % 3
-                    };
-                    if k < 2 {
-                        self.say_ex(i, &format!("Hello_{}", k + 1), false);
-                    } else if daypart == 1 {
-                        self.say_ex(i, "GoodMorning_1", false);
-                    } else {
-                        self.say_ex(i, "GoodEvening_1", false);
-                    }
+                        let h =
+                            (self.time_of_day.rem_euclid(86_400.0) / 3600.0).floor() as i32;
+                        let daypart = if (3..=10).contains(&h) {
+                            1
+                        } else if (18..=23).contains(&h) {
+                            2
+                        } else {
+                            0
+                        };
+                        let k = if daypart == 0 {
+                            self.rand() % 2
+                        } else {
+                            self.rand() % 3
+                        };
+                        if k < 2 {
+                            self.say_ex(i, &format!("Hello_{}", k + 1), false);
+                        } else if daypart == 1 {
+                            self.say_ex(i, "GoodMorning_1", false);
+                        } else {
+                            self.say_ex(i, "GoodEvening_1", false);
+                        }
                     }
                 }
             }
