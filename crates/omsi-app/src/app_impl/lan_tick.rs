@@ -441,13 +441,19 @@ impl App {
                         .may_serve(from, omsi_lan::passenger::aboard_inside(l, from, bus))
                 });
                 if may {
-                    let text = crate::humans::work_lift(self);
-                    log::info!("LAN: our conductor (player {from}) works the lift: {text}");
-                    let said = format!("{} {text}", omsi_ui::tr("Conductor:"));
+                    let feedback = crate::humans::work_lift(self);
+                    log::info!(
+                        "LAN: our conductor (player {from}) works the lift: {}",
+                        feedback.wire
+                    );
+                    let said = format!(
+                        "{} {}",
+                        omsi_ui::tr("Conductor:"),
+                        feedback.text
+                    );
                     self.service_msg = Some((said, 3.0));
                     if let Some(l) = self.net.lan.as_mut() {
-                        let english = omsi_ui::i18n::english(&text);
-                        l.command(from, &format!("crew-lift-said {english}"));
+                        l.command(from, &format!("crew-lift-said {}", feedback.wire));
                     }
                 } else {
                     log::info!(
@@ -481,7 +487,10 @@ impl App {
                     .get(&from)
                     .is_some_and(|c| self.net.lan.as_ref().is_some_and(|l| l.my_id == *c))
                 {
-                    self.service_msg = Some((omsi_ui::tr(&text).into_owned(), 3.0));
+                    self.service_msg = Some((
+                        crate::humans::translate_lift_feedback(&text),
+                        3.0,
+                    ));
                 }
             }
             // who serves another player's bus: its driver tells the session (#2859)
