@@ -138,9 +138,19 @@ pub(crate) fn rails_mesh() -> MeshData {
         let yy = s * (y - 0.05);
         let (y0, y1) = (yy - w * 0.5, yy + w * 0.5);
         for px in [near, far] {
-            add_box(&mut m, Vec3::new(px - w * 0.5, y0, 0.0), Vec3::new(px + w * 0.5, y1, RAIL), 0);
+            add_box(
+                &mut m,
+                Vec3::new(px - w * 0.5, y0, 0.0),
+                Vec3::new(px + w * 0.5, y1, RAIL),
+                0,
+            );
         }
-        add_box(&mut m, Vec3::new(near - w * 0.5, y0, RAIL - w), Vec3::new(far + w * 0.5, y1, RAIL), 0);
+        add_box(
+            &mut m,
+            Vec3::new(near - w * 0.5, y0, RAIL - w),
+            Vec3::new(far + w * 0.5, y1, RAIL),
+            0,
+        );
     }
     m
 }
@@ -163,7 +173,13 @@ impl LiftDrawn {
         let deck = renderer.add_mesh(scene, &deck_mesh());
         let rails = renderer.add_mesh(scene, &rails_mesh());
         LiftDrawn {
-            deck: renderer.add_instance(scene, deck, DVec3::ZERO, Mat4::IDENTITY, vec![steel, yellow]),
+            deck: renderer.add_instance(
+                scene,
+                deck,
+                DVec3::ZERO,
+                Mat4::IDENTITY,
+                vec![steel, yellow],
+            ),
             rails: renderer.add_instance(scene, rails, DVec3::ZERO, Mat4::IDENTITY, vec![yellow]),
             shown: true,
         }
@@ -245,7 +261,9 @@ mod tests {
     fn bounds(m: &MeshData) -> (Vec3, Vec3) {
         m.positions
             .iter()
-            .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| (lo.min(*p), hi.max(*p)))
+            .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| {
+                (lo.min(*p), hi.max(*p))
+            })
     }
 
     #[test]
@@ -280,8 +298,8 @@ mod tests {
             rolling: false,
             door_shut: false,
             own_driven: false,
-        mirrored: false,
-        deck: None,
+            mirrored: false,
+            deck: None,
             ramp: false,
         };
         assert_eq!(rails_up(&l), 0.0);
