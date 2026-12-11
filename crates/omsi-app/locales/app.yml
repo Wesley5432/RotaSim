@@ -9513,3 +9513,5 @@ _version: 2
   en: "Conductor:"
 "Get into the bus to work its lift":
   en: "Get into the bus to work its lift"
+"Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}.":
+  en: "Passenger route help: line {line} heads to {terminus}; this passenger gets off at {stop}."
