@@ -26,9 +26,7 @@ impl PeopleSim {
         let Some((line, terminus, destination)) = info else {
             return false;
         };
-        self.dialog = Some(format!(
-            "RotaSimRouteHelp|{line}|{terminus}|{destination}"
-        ));
+        self.dialog = Some(format!("RotaSimRouteHelp|{line}|{terminus}|{destination}"));
         true
     }
 
@@ -186,8 +184,7 @@ impl PeopleSim {
                     if route_help {
                         self.last_chat = self.time;
                     } else {
-                        let h =
-                            (self.time_of_day.rem_euclid(86_400.0) / 3600.0).floor() as i32;
+                        let h = (self.time_of_day.rem_euclid(86_400.0) / 3600.0).floor() as i32;
                         let daypart = if (3..=10).contains(&h) {
                             1
                         } else if (18..=23).contains(&h) {
