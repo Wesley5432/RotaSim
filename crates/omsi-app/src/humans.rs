@@ -342,8 +342,7 @@ pub(crate) fn conducted_bus(app: &crate::App) -> Option<u32> {
     owners.first().copied()
 }
 
-/// RotaSim: work our bus's wheelchair lift - for our own key, or for our conductor
-/// (`crew-lift`). What it does now, for the screen.
+/// The localised lift feedback and its English multiplayer message.
 pub(crate) struct LiftFeedback {
     pub(crate) text: String,
     /// Language-neutral payload for the other player in a multiplayer crew.
@@ -388,14 +387,12 @@ pub(crate) fn translate_lift_feedback(message: &str) -> String {
     }
 }
 
-/// Work our bus's wheelchair lift - for our own key or for our conductor.
-/// The network payload is an English message, so each client can translate it locally and older clients still display readable text.
 #[cfg(test)]
 mod lift_feedback_tests {
     use super::translate_lift_feedback;
 
     #[test]
-    fn multiplayer_lift_feedback_codes_cover_actions_and_conditions() {
+    fn multiplayer_lift_feedback_translates_actions_and_conditions() {
         let _language = omsi_ui::i18n::LanguageGuard::capture();
         omsi_ui::i18n::set_language("en");
         assert_eq!(
@@ -422,6 +419,8 @@ mod lift_feedback_tests {
     }
 }
 
+/// Work our bus's wheelchair lift - for our own key or for our conductor.
+/// The network payload is English so every client can translate it locally.
 pub(crate) fn work_lift(app: &mut crate::App) -> LiftFeedback {
     use omsi_sim::people::lift::LiftGoal;
     let goal = app.session.humans.as_mut().and_then(|h| h.lift_command());
