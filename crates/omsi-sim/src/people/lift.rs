@@ -678,7 +678,11 @@ pub fn drives_shown(own: &super::own_lift::OwnLift, bus: &crate::VehicleInstance
                 let Some(def) = model.meshes.get(m.def_index) else {
                     continue;
                 };
-                if def.animations.iter().any(|a| a.variable.trim().eq_ignore_ascii_case(name)) {
+                if def
+                    .animations
+                    .iter()
+                    .any(|a| a.variable.trim().eq_ignore_ascii_case(name))
+                {
                     found = true;
                     if bus.mesh_props.get(k).is_none_or(|p| p.visible) {
                         return true;
