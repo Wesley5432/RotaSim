@@ -3275,3 +3275,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "ลิฟต์รถเข็น: ขอจากรถบัสที่คุณเป็นกระเป๋ารถ"
 "Conductor:": "กระเป๋ารถ:"
 "Get into the bus to work its lift": "ขึ้นรถบัสเพื่อควบคุมลิฟต์"
+"No longer the conductor of #{owner}'s bus": "คุณไม่ได้เป็นพนักงานเก็บค่าโดยสารบนรถของผู้เล่น #{owner} อีกต่อไป"
