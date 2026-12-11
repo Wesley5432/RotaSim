@@ -446,11 +446,7 @@ impl App {
                         "LAN: our conductor (player {from}) works the lift: {}",
                         feedback.wire
                     );
-                    let said = format!(
-                        "{} {}",
-                        omsi_ui::tr("Conductor:"),
-                        feedback.text
-                    );
+                    let said = format!("{} {}", omsi_ui::tr("Conductor:"), feedback.text);
                     self.service_msg = Some((said, 3.0));
                     if let Some(l) = self.net.lan.as_mut() {
                         l.command(from, &format!("crew-lift-said {}", feedback.wire));
@@ -462,10 +458,7 @@ impl App {
                     if let Some(l) = self.net.lan.as_mut() {
                         l.command(
                             from,
-                            &format!(
-                                "crew-lift-said {}",
-                                "Get into the bus to work its lift"
-                            ),
+                            &format!("crew-lift-said {}", "Get into the bus to work its lift"),
                         );
                     }
                 }
@@ -487,10 +480,7 @@ impl App {
                     .get(&from)
                     .is_some_and(|c| self.net.lan.as_ref().is_some_and(|l| l.my_id == *c))
                 {
-                    self.service_msg = Some((
-                        crate::humans::translate_lift_feedback(&text),
-                        3.0,
-                    ));
+                    self.service_msg = Some((crate::humans::translate_lift_feedback(&text), 3.0));
                 }
             }
             // who serves another player's bus: its driver tells the session (#2859)
@@ -820,7 +810,7 @@ impl crate::App {
     /// has moved (at most ten times a second) and every two seconds while it is out (a player
     /// who joins sees it too).
     fn tell_lift_shift(&mut self, dt: f32) {
-        use omsi_lan::lift_sync::{encode, moved_since, LiftShift};
+        use omsi_lan::lift_sync::{LiftShift, encode, moved_since};
         let Some(lan) = self.net.lan.as_mut() else {
             self.net.lift_said = (None, 0.0);
             return;
