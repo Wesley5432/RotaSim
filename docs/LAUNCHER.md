@@ -70,7 +70,10 @@ the page is laid out:
   today's date. The mouse wheel turns the hours (left) or the minutes (right).
 - **Season**: *By date* (as in OMSI) or *Spring*, *Summer*, *Autumn*, *Winter*, each with
   *Early*, *Mid* or *Late*.
-- **Cars around**: AI traffic, 0 (*None*) to 300 (120 on phones).
+- **Cars around**: AI traffic, 0 (*None*) to 300 (120 on phones), 50 by default. The
+  map's own traffic density and the hour still scale it, so a quiet map or a quiet hour
+  stays quieter; people walk the pavements in proportion to the passenger density
+  (`pax_density`) where the map marks pavement paths.
 - **Passengers**: people wait at the stops and ride along.
 - **Timetable buses**: other buses of the timetable drive their lines.
 - **Bus ready to go**: engine running, doors and lights set.

@@ -182,7 +182,7 @@ impl Menu {
             map,
             vehicle,
             hour: 9,
-            traffic: 30,
+            traffic: 50,
             passengers: true,
             schedule: true,
             row: 0,

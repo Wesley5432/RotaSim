@@ -306,9 +306,28 @@ mod road_scale_tests {
     #[test]
     fn path_density_scales_the_street_target() {
         assert!((road_scale(&[1.0; 100]) - 1.0).abs() < 1e-6);
-        assert!((road_scale(&[0.2; 100]) - 0.2).abs() < 1e-6);
+        // a low-density map no longer empties the streets (the root, not the mean)
+        assert!((road_scale(&[0.2; 100]) - 0.2f32.sqrt()).abs() < 1e-6);
+        assert!((road_scale(&[0.3; 100]) - 0.3f32.sqrt()).abs() < 1e-6);
+        // streets the map keeps clear of cars still get none
         assert_eq!(road_scale(&[0.0; 100]), 0.0);
         assert!((road_scale(&[1.0; 500]) - 2.0).abs() < 1e-6);
+        // and a dense neighbourhood asks for less than twice, not a jam
+        assert!((road_scale(&[2.0; 100]) - 2.0f32.sqrt()).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_street_target_keeps_the_players_ask() {
+        use crate::ai_traffic::density::street_target;
+        // the default ask on a low-density map: a lived-in street, not nine cars
+        assert_eq!(street_target(50, 1.0, &[0.3; 100]), 27);
+        assert_eq!(street_target(50, 1.0, &[1.0; 100]), 50);
+        assert_eq!(street_target(50, 1.0, &[1.0; 500]), 100);
+        // few stays few, none stays none, a quiet hour stays quiet
+        assert_eq!(street_target(10, 1.0, &[0.3; 100]), 5);
+        assert_eq!(street_target(0, 1.0, &[1.0; 500]), 0);
+        assert_eq!(street_target(50, 0.2, &[1.0; 100]), 10);
+        assert_eq!(street_target(50, 1.0, &[0.0; 100]), 0);
     }
 }
 

@@ -513,7 +513,7 @@ impl Traffic {
             })
             .collect();
         let street_target =
-            (self.sim.target as f32 * density * road_scale(&near_density)).round() as usize;
+            omsi_sim::ai_traffic::density::street_target(self.sim.target, density, &near_density);
         // the cars that come into range again, where they have got to
         self.wake_dormant(world, center, street_target);
         // the whole map's population: as dense as around the player, on every street the

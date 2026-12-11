@@ -512,19 +512,18 @@ impl PeopleSim {
                     && net.lanes[l].length() > 4.0
             })
             .collect();
-        let crowd = (lanes.len() as f32 / 120.0).clamp(0.6, 3.0);
-        let target =
-            (self.pedestrians as f32 * crowd * self.density.clamp(0.0, 3.0)).round() as usize;
-        // (0x62463c: walking the pavements only while fewer than half the pool do, and never
-        // past the pool)
-        let target = target.min(self.max_people / 2).min(
-            (self.max_people
-                + self
-                    .people
-                    .iter()
-                    .filter(|p| matches!(p.state, State::Strolling(_)))
-                    .count())
-            .saturating_sub(self.pool_used()),
+        let strolling = self
+            .people
+            .iter()
+            .filter(|p| matches!(p.state, State::Strolling(_)))
+            .count();
+        let target = stroller_target(
+            self.pedestrians,
+            lanes.len(),
+            self.density,
+            self.max_people,
+            self.pool_used(),
+            strolling,
         );
         let have = self
             .people
@@ -536,7 +535,15 @@ impl PeopleSim {
             })
             .count();
         if have < target && !lanes.is_empty() {
-            for _ in 0..(target - have).min(4) {
+            // Replenish by successes, not attempts: a drawn place in sight, too close or
+            // without ground used to spend one of only four tries a second, so driving
+            // through a town the pavements never caught up with the target. Up to eight
+            // new strollers a second, giving up after 48 drawn places.
+            let mut placed = 0usize;
+            for _ in 0..48 {
+                if placed >= (target - have).min(8) {
+                    break;
+                }
                 let lane = lanes[(self.rand() as usize) % lanes.len()];
                 let len = net.lanes[lane].length();
                 let s = (self.rand_f() as f32 * (len - 1.0)).max(0.5);
@@ -563,6 +570,7 @@ impl PeopleSim {
                     State::Strolling(PedWalk::new(vec![leg], true, side)),
                 ) {
                     self.people[i].activity = Activity::Walk;
+                    placed += 1;
                 }
             }
         }
@@ -634,5 +642,50 @@ impl PeopleSim {
                 }
             }
         }
+    }
+}
+
+/// How many strollers the pavements around the player carry: the base number scaled by
+/// how much pavement there is (`lanes` paths near, about 90 to a full crowd factor) and
+/// by the passenger density setting, but never more than half the people pool
+/// (0x62463c: the waiting passengers keep the other half) and never past the pool.
+/// A density of 0 still empties the pavements, as the player asked.
+pub fn stroller_target(
+    base: usize,
+    lanes: usize,
+    density: f32,
+    max_people: usize,
+    pool_used: usize,
+    strolling: usize,
+) -> usize {
+    if lanes == 0 {
+        return 0;
+    }
+    let crowd = (lanes as f32 / 90.0).clamp(0.8, 3.0);
+    let target = (base as f32 * crowd * density.clamp(0.0, 3.0)).round() as usize;
+    target
+        .min(max_people / 2)
+        .min((max_people + strolling).saturating_sub(pool_used))
+}
+
+#[cfg(test)]
+mod stroller_target_tests {
+    use super::stroller_target;
+
+    #[test]
+    fn a_town_pavement_carries_a_crowd_not_a_handful() {
+        // base 24, pool 200: a few pavements, a town's worth, a dense centre
+        assert_eq!(stroller_target(24, 60, 1.0, 200, 0, 0), 19);
+        assert_eq!(stroller_target(24, 120, 1.0, 200, 0, 0), 32);
+        assert_eq!(stroller_target(24, 240, 1.0, 200, 0, 0), 64);
+        // the mobile preset's density still leaves people walking
+        assert_eq!(stroller_target(24, 120, 0.7, 200, 0, 0), 22);
+        // asking for none, or a small pool, is respected
+        assert_eq!(stroller_target(24, 240, 0.0, 200, 0, 0), 0);
+        // a map with no pavement paths marked gets nobody, honestly
+        assert_eq!(stroller_target(24, 0, 1.0, 200, 0, 0), 0);
+        assert_eq!(stroller_target(24, 240, 1.0, 40, 0, 0), 20);
+        // a pool busy with waiting passengers is not taken from them
+        assert_eq!(stroller_target(24, 240, 1.0, 200, 190, 10), 20);
     }
 }
