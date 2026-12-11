@@ -397,7 +397,9 @@ mod tests {
         );
         assert_eq!(
             Command::parse(2, "crew-lift-said Get into the bus to work its lift"),
-            Some(Command::CrewLiftSaid("Get into the bus to work its lift".into()))
+            Some(Command::CrewLiftSaid(
+                "Get into the bus to work its lift".into()
+            ))
         );
     }
 }
