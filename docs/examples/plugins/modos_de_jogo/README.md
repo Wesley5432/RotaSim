@@ -37,8 +37,17 @@ linha reta, marcadas *(reta)*. O celular precisa da tela inteira do navegador pa
 (`omsi.ui.version` 6; os cartões por cima do mapa, 8). Ele pode ser desligado nas
 configurações.
 
-Os dois modos dividem a mesma **carteira**, guardada entre as sessões, e cada um tem a sua
-carreira (corridas, nota média, fretes, toneladas, multas).
+Os dois modos agora fazem parte de uma **carreira de transporte integrada**: a mesma carteira,
+experiência, reputação e extrato financeiro são usados pelo Motorista de App e pelo Caminhoneiro.
+Concluir corridas e fretes concede XP; a avaliação do passageiro, o prazo e a integridade da carga
+influenciam a reputação. A tela **Carreira / Economia**, no seletor de modos, mostra nível,
+progresso, saldo, receitas, despesas, resultado acumulado, estatísticas das duas profissões e os
+oito últimos movimentos. Multas, receitas e custos operacionais também entram no extrato. Cada corrida desconta
+combustível/manutenção estimados por km (R$ 0,65/km por padrão); cada frete desconta R$ 2,20/km.
+Os dois valores podem ser ajustados em **Plugins → Modos de jogo → Configurações**. O painel
+mostra o resultado líquido, não apenas o faturamento bruto. O histórico mantém os 40 movimentos
+mais recentes, sem apagar os totais acumulados. O saldo antigo é preservado; os totais de
+receitas, despesas, experiência e reputação começam a ser contabilizados a partir desta versão.
 
 ## Multiplayer
 
@@ -88,6 +97,8 @@ Em **Plugins → Modos de jogo → Configurações** (ou no botão do menu de mo
 | App: segundos para aceitar | 20 |
 | App: tarifa base / por km / por minuto | R$ 4,00 / R$ 1,80 / R$ 0,35 |
 | App: taxa do aplicativo | 25 % |
+| Economia: custo operacional estimado do App | R$ 0,65/km |
+| Economia: custo operacional estimado do caminhão | R$ 2,20/km |
 | Fretes: a carga pesa no veículo | ligado |
 | Fretes: valor base / por km | R$ 120 / R$ 9 |
 | Multa média / grave | R$ 130,16 / R$ 195,23 |
@@ -101,7 +112,7 @@ Em **Plugins → Modos de jogo → Configurações** (ou no botão do menu de mo
 | `uber.lua` | o modo Motorista de App |
 | `caminhao.lua` | o modo Caminhoneiro |
 | `celular.lua` | o celular no navegador: o app, o mapa, a seta e a rota até o lugar |
-| `comum.lua` | os pontos do mapa, as colunas de luz, a direção, a carteira |
+| `comum.lua` | pontos do mapa, direção, carteira compartilhada, extrato, experiência e reputação |
 | `rede.lua` | o multiplayer: as mensagens entre os jogos, o status e o ranking |
 
 Os dados ficam em `modos_de_jogo/data/storage.json`. Para começar a carreira do zero, apague

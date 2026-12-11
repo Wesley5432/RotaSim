@@ -22,15 +22,72 @@ function C.reais(v)
 end
 
 local carteira = omsi.storage.get("carteira") or { saldo = 0 }
+local economia = omsi.storage.get("economia") or {
+  receita = 0, despesas = 0, experiencia = 0, reputacao = 50, historico = {},
+}
+economia.receita = tonumber(economia.receita) or 0
+economia.despesas = tonumber(economia.despesas) or 0
+economia.experiencia = tonumber(economia.experiencia) or 0
+economia.reputacao = tonumber(economia.reputacao) or 50
+economia.historico = type(economia.historico) == "table" and economia.historico or {}
 
-function C.saldo()
-  return carteira.saldo
+local function salvar_economia()
+  omsi.storage.set("economia", economia)
 end
 
---- Põe (ou tira, com valor negativo) dinheiro da carteira e guarda.
-function C.pagar(valor)
-  carteira.saldo = carteira.saldo + valor
+function C.saldo()
+  return tonumber(carteira.saldo) or 0
+end
+
+--- Põe (ou tira, com valor negativo) dinheiro na carteira e registra o movimento.
+function C.pagar(valor, categoria)
+  valor = tonumber(valor)
+  if not valor or valor ~= valor or valor == math.huge or valor == -math.huge then return false end
+  carteira.saldo = C.saldo() + valor
+  if valor >= 0 then economia.receita = economia.receita + valor
+  else economia.despesas = economia.despesas + math.abs(valor) end
+  table.insert(economia.historico, 1, {
+    valor = valor, categoria = tostring(categoria or (valor >= 0 and "Receita" or "Despesa")),
+    saldo = carteira.saldo, hora = omsi.time() or 0,
+  })
+  while #economia.historico > 40 do table.remove(economia.historico) end
   omsi.storage.set("carteira", carteira)
+  salvar_economia()
+  return true
+end
+
+--- Recompensa de carreira compartilhada entre motorista de app e caminhoneiro.
+function C.registrar_xp(pontos, atividade, reputacao)
+  pontos = math.max(0, math.floor(tonumber(pontos) or 0))
+  reputacao = tonumber(reputacao) or 0
+  economia.experiencia = economia.experiencia + pontos
+  economia.reputacao = math.max(0, math.min(100, economia.reputacao + reputacao))
+  economia.ultima_atividade = tostring(atividade or "Transporte")
+  salvar_economia()
+end
+
+--- Perfil e progressão: cada nível exige mais experiência, sem resetar a carteira.
+function C.perfil()
+  local nivel = math.floor(math.sqrt(economia.experiencia / 500)) + 1
+  local inicio = (nivel - 1) * (nivel - 1) * 500
+  local proximo = nivel * nivel * 500
+  return {
+    nivel = nivel, experiencia = economia.experiencia,
+    progresso = math.max(0, economia.experiencia - inicio),
+    necessario = math.max(1, proximo - inicio),
+    reputacao = economia.reputacao, receita = economia.receita, despesas = economia.despesas,
+    lucro = economia.receita - economia.despesas,
+    ultima_atividade = economia.ultima_atividade or "Nenhuma",
+  }
+end
+
+function C.extrato(limite)
+  local out = {}
+  for i, item in ipairs(economia.historico) do
+    if i > (limite or 8) then break end
+    out[#out + 1] = item
+  end
+  return out
 end
 
 -- ---------------------------------------------------------------------------------------

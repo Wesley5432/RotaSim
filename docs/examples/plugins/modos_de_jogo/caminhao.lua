@@ -37,7 +37,8 @@ local CARGAS = {
 }
 
 local cfg = {}
-local carreira = omsi.storage.get("caminhao") or { fretes = 0, ganhos = 0, km = 0, toneladas = 0, multas = 0, atrasos = 0 }
+local carreira = omsi.storage.get("caminhao") or { fretes = 0, ganhos = 0, custos = 0, km = 0, toneladas = 0, multas = 0, atrasos = 0 }
+carreira.custos = tonumber(carreira.custos) or 0
 local hoje = { fretes = 0, ganhos = 0 }
 
 local estado = "livre" -- livre, coleta, carregando, entrega, descarregando
@@ -139,7 +140,10 @@ local function abandonar()
   if not frete then return end
   local multa = (estado == "entrega" or estado == "descarregando") and frete.valor * 0.25 or 0
   if multa > 0 then
-    C.pagar(-multa)
+    C.pagar(-multa, "Multa contratual")
+    carreira.custos = carreira.custos + multa
+    carreira.multas = carreira.multas + 1
+    salvar()
     avisar("Frete abandonado. Multa contratual: " .. C.reais(multa), "warning", "#C62828")
   else
     avisar("Frete cancelado.", "close", "#757575")
@@ -177,14 +181,22 @@ local function entregar()
       notas[#notas + 1] = "comboio completo (+15%)"
     end
   end
-  C.pagar(valor)
+  local custo = f.km_rodado / 1000 * (tonumber(cfg.frete_custo_km) or 2.2)
+  C.pagar(valor, "Receita de frete")
+  if custo > 0 then C.pagar(-custo, "Combustível e manutenção - Caminhão") end
+  C.registrar_xp(
+    120 + math.floor(f.km_rodado / 1000 * 7 + f.toneladas * 3),
+    "Caminhoneiro",
+    (atraso > 0 and -2 or 2) + (f.integridade >= 90 and 2 or -1)
+  )
   carreira.fretes = carreira.fretes + 1
   carreira.ganhos = carreira.ganhos + valor
+  carreira.custos = carreira.custos + custo
   carreira.km = carreira.km + f.km_rodado / 1000
   carreira.toneladas = carreira.toneladas + f.toneladas
   hoje.fretes, hoje.ganhos = hoje.fretes + 1, hoje.ganhos + valor
   salvar()
-  local texto = string.format("%s entregue em %s: +%s", f.carga.nome, f.destino.nome, C.reais(valor))
+  local texto = string.format("%s entregue em %s: +%s · custos %s", f.carga.nome, f.destino.nome, C.reais(valor), C.reais(custo))
   if #notas > 0 then texto = texto .. "\n" .. table.concat(notas, ", ") end
   avisar(texto, "emoji_events", "#2E7D32", 8)
   R.chat(string.format("[Fretes] %s entregue em %s: %s", f.carga.nome, f.destino.nome, C.reais(valor)))
@@ -235,7 +247,8 @@ local function tacografo_passo(dt)
   end
   if tacografo.direcao > DIRECAO_MAX and kmh > 3 and agora - ultima_multa_tacografo > 600 then
     ultima_multa_tacografo = agora
-    C.pagar(-cfg.multa_grave)
+    C.pagar(-cfg.multa_grave, "Multa do tacógrafo")
+    carreira.custos = carreira.custos + cfg.multa_grave
     carreira.multas = carreira.multas + 1
     salvar()
     avisar("Multa: direção acima de 5h30 sem descanso. -" .. C.reais(cfg.multa_grave), "warning", "#C62828", 8)
@@ -255,7 +268,8 @@ local function fiscalizacao(dt)
   if excesso > 3 and agora - ultima_multa_radar > 60 then
     ultima_multa_radar, excesso = agora, 0
     local valor = (frete and frete.carga.perigosa) and cfg.multa_grave or cfg.multa_media
-    C.pagar(-valor)
+    C.pagar(-valor, "Multa de radar")
+    carreira.custos = carreira.custos + valor
     carreira.multas = carreira.multas + 1
     if frete then frete.multas = frete.multas + valor end
     salvar()
@@ -638,7 +652,7 @@ function M.app()
 end
 
 function M.resumo()
-  return string.format("%d fretes · %.0f t · %s", carreira.fretes, carreira.toneladas, C.reais(carreira.ganhos))
+  return string.format("%d fretes · %.0f t · líquido %s", carreira.fretes, carreira.toneladas, C.reais(carreira.ganhos - carreira.custos))
 end
 
 function M.estado()
