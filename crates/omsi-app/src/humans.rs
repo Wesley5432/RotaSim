@@ -357,9 +357,8 @@ pub(crate) fn translate_lift_feedback(message: &str) -> String {
         (key, Some("stop"))
     } else if let Some((key, door)) = message.rsplit_once(" - open door ") {
         if let Ok(door) = door.parse::<u32>() {
-            let mut text = tr(key).into_owned();
-            text = format!("{text} - {}", tr_fill("open door {n}", &[("{n}", &door)]));
-            return text;
+            let text = tr(key).into_owned();
+            return format!("{text} - {}", tr_fill("open door {n}", &[("{n}", &door)]));
         }
         return tr(message).into_owned();
     } else {
