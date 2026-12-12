@@ -20,8 +20,11 @@ impl Bench {
             gpu *= 1.08;
         }
         gpu *= 1.0 + num(live, "mirror_size", 256.0) / 4096.0;
-        if on(live, "ssao", true) {
+        if ao_on(live) {
             gpu *= 1.12;
+        }
+        if text(live, "street_light", "auto") != "off" {
+            gpu *= 1.05;
         }
         gpu *= num(live, "shadow_size", 2048.0) / 2048.0 * 0.1 + 0.9;
         let render = scale(live);
@@ -82,7 +85,7 @@ fn run_on(machine: &mut Bench, settings: Value, target: u32, hw: Machine) -> (Ou
 }
 
 fn pc_1440p() -> Value {
-    json!({ "graphics": "enhanced", "msaa": 4, "mirror_size": 1024, "mirror_refresh": "full", "ssao": true, "shadows": true, "shadow_size": 2048, "render_scale": "auto", "max_obj_dist": "auto", "min_obj_size": 0.013, "max_fps": 1000, "sim_thread": true, "clouds": true, "cloud_quality": "high", "rain_quality": "high" })
+    json!({ "graphics": "enhanced", "msaa": 4, "mirror_size": 1024, "mirror_refresh": "full", "ssao": "auto", "street_light": "off", "shadows": true, "shadow_size": 2048, "render_scale": "auto", "max_obj_dist": "auto", "min_obj_size": 0.013, "max_fps": 1000, "sim_thread": true, "clouds": true, "cloud_quality": "high", "rain_quality": "high" })
 }
 
 fn changed(o: &Outcome, key: &str) -> Option<Value> {

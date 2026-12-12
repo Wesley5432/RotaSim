@@ -52,6 +52,8 @@ pub(crate) fn showroom_options(settings: &crate::settings::Settings) -> omsi_ren
     omsi_render::RenderOptions {
         msaa: settings.msaa.clamp(1, 4),
         ssao: false,
+        ssao_mode: omsi_render::AoMode::Off,
+        ssao_quality: omsi_render::AoQuality::Off,
         shadow_size: settings.shadow_size.min(
             if cfg!(any(target_os = "android", target_os = "ios")) {
                 512

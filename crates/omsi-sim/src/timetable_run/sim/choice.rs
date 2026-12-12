@@ -110,7 +110,14 @@ impl ScheduleSim {
                 let root = world.root().to_path_buf();
                 let ty = {
                     let pool = self.pool(&root, world, &group);
-                    pool.get((h % pool.len().max(1) as u64) as usize).cloned()?
+                    pool.get((h % pool.len().max(1) as u64) as usize).cloned()
+                };
+                // RotaSim: a group with no vehicle that loads (a mod the map asks for and the
+                // player has not got, a group name the ailists lack) left its tours off the
+                // road: they run with a bus of the map's other groups instead
+                let ty = match ty {
+                    Some(t) => t,
+                    None => self.stand_in(&group, h)?,
                 };
                 // The group names no depot file, so Omsi.exe leaves the bus's selected-hof
                 // index at 0: it runs with the depot of its own folder (see [`pool_depot`]).
@@ -137,19 +144,15 @@ impl ScheduleSim {
             };
             (e.number.clone(), plate)
         });
-        let drawn = ty.traffic_schemes();
-        let scheme = if let Some(e) = &entry {
+        let scheme = if ty.paint_schemes.is_empty() {
+            None
+        } else if let Some(e) = &entry {
             ty.paint_schemes
                 .iter()
                 .position(|s| s.name.trim_end() == e.paint.trim_end())
-                .or_else(|| {
-                    let first = drawn.first().copied();
-                    first.filter(|_| ty.def.default_paint.trim() == "<nouse>")
-                })
+                .or_else(|| (ty.def.default_paint.trim() == "<nouse>").then_some(0))
         } else {
-            drawn
-                .get(((h >> 42) % drawn.len().max(1) as u64) as usize)
-                .copied()
+            Some(((h >> 42) % ty.paint_schemes.len() as u64) as usize)
         };
         Some(Choice {
             ty,
@@ -194,30 +197,43 @@ impl ScheduleSim {
         tiles
     }
 
+    /// RotaSim: a bus for a tour of `group`, which has no vehicle that loads: one of the
+    /// map's other depot groups or pools (a road vehicle, not a train), drawn by `h`. Said
+    /// once a group in the log; None where the map has no bus at all.
+    fn stand_in(&self, group: &str, h: u64) -> Option<Arc<VehicleType>> {
+        let mut all: Vec<&Arc<VehicleType>> = self
+            .depots
+            .values()
+            .flatten()
+            .map(|(t, _, _)| t)
+            .chain(self.pools.values().flatten())
+            .filter(|t| !t.def.is_rail())
+            .collect();
+        all.sort_by(|a, b| a.def.path.cmp(&b.def.path));
+        all.dedup_by(|a, b| a.def.path == b.def.path);
+        let ty = all
+            .get((h % all.len().max(1) as u64) as usize)
+            .map(|t| (*t).clone());
+        static SAID: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+        let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+        if !said.iter().any(|g| g == group) {
+            said.push(group.to_string());
+            match &ty {
+                Some(t) => log::warn!(
+                    "AI group '{group}' has no vehicle that loads: its timetable tours run with {} and the map's other buses",
+                    t.def.path.display()
+                ),
+                None => log::warn!(
+                    "AI group '{group}' has no vehicle that loads, and the map no other bus: its timetable tours stay off the road"
+                ),
+            }
+        }
+        ty
+    }
+
     /// The depot vehicles of every AI group.
     pub fn depot_vehicles(&self) -> impl Iterator<Item = &DepotVehicle> {
         self.depots.values().flatten()
-    }
-
-    /// The cars of the timetable's trains, each with whether it is turned round.
-    pub fn train_cars(&self) -> impl Iterator<Item = &(Arc<VehicleType>, bool)> {
-        self.trains.values().flatten().flatten()
-    }
-
-    /// Whether departure `i` is driven by a train or a tram. A pool not read yet counts as one:
-    /// reading its vehicles here would hold up the frame.
-    pub(super) fn may_be_on_rails(&self, i: usize) -> bool {
-        let group = self.departures[i].ai_group.to_ascii_lowercase();
-        if self.trains.contains_key(&group) {
-            return true;
-        }
-        match self.depots.get(&group).filter(|v| !v.is_empty()) {
-            Some(depot) => depot.iter().any(|v| v.0.def.is_rail()),
-            None => self
-                .pools
-                .get(&group)
-                .is_none_or(|pool| pool.iter().any(|ty| ty.def.is_rail())),
-        }
     }
 
     /// The vehicles of the plain `[aigroup_2]` pools loaded so far.
@@ -288,14 +304,19 @@ impl ScheduleSim {
 /// of the map's own depots where its vehicle folder has it (the group is the map author's
 /// shortcut for a fleet the `[aigroup_depot]` groups name with a depot), else the folder's
 /// first `.hof` - what Omsi.exe uses for such a bus, whose selected-hof index stays 0
-/// ("the hofs are loaded in the order the folder lists them", [`omsi_vehicle::hof::first_depot`]).
+/// ("the hofs are loaded in the order the folder lists them", [`omsi_vehicle::hof::depot_files`]).
 ///
 /// A timetable bus is spawned with this depot file: with none it got no `SetLineTo`, no
 /// `AI_target_index` and no `ai_scheduled_settarget` trigger, and a mod bus that switches
 /// its destination picture on in that trigger (the HK roller blinds, the LED matrices)
 /// drove with a blank display instead of its destination.
 pub fn pool_depot(dir: &Path, map_depots: &[&str]) -> Option<omsi_vehicle::Hof> {
-    omsi_vehicle::hof::depot_like(dir, map_depots).or_else(|| omsi_vehicle::hof::first_depot(dir))
+    omsi_vehicle::hof::depot_like(dir, map_depots).or_else(|| {
+        let files = omsi_vehicle::hof::depot_files(dir);
+        // (the first file that loads: one unreadable depot must not leave the bus without
+        // the displays and the stops of the rest)
+        files.iter().find_map(|p| omsi_vehicle::Hof::load(p).ok())
+    })
 }
 
 /// The depot file an `[aigroup_depot]` names for a vehicle: a file of that name next to the
@@ -555,5 +576,37 @@ mod tests {
         assert_eq!(switched.number.as_ref().unwrap().0, "1234");
         assert_eq!(switched.number.as_ref().unwrap().1, "B-V 1234");
         assert_eq!(switched.scheme, Some(0));
+    }
+
+    /// RotaSim: a tour whose AI group has no vehicle that loads (a mod the map asks for and
+    /// the player has not got) runs with a bus of the map's other groups, not not at all.
+    #[test]
+    fn a_tour_of_a_group_without_vehicles_runs_with_another_bus() {
+        let ty = Arc::new(vehicle("Vehicles/bus.bus", "Standard"));
+        let world = crate::world_data::WorldData::default();
+        let mut sim = crate::timetable_run::sim::ScheduleSim::new(
+            std::path::Path::new(""),
+            &world,
+            &crate::SimClock::default(),
+        );
+        sim.departures.push(Departure {
+            time: 0.0,
+            trip: 0,
+            profile: 0,
+            line: "5106".into(),
+            ai_group: "missing_mod".into(),
+            tour: "1".into(),
+            mask: 1023,
+            spawned: false,
+            one_off: false,
+            yesterday: false,
+        });
+        assert!(sim.choose(0, &world).is_none(), "no bus on the map at all");
+        sim.depots.insert(
+            "depot".into(),
+            vec![(ty, vec![entry("1234", "", "")], None)],
+        );
+        let c = sim.choose(0, &world).expect("another group's bus");
+        assert!(c.ty.def.path.ends_with("bus.bus"));
     }
 }

@@ -10,6 +10,8 @@ pub(crate) struct Upscale {
     pub panel_pipeline: wgpu::RenderPipeline,
     pub layout: wgpu::BindGroupLayout,
     pub buf: wgpu::Buffer,
+    /// The plain graphics' FXAA pass's own parameters (see `Targets::classic_aa`).
+    pub buf_aa: wgpu::Buffer,
 }
 
 impl Upscale {
@@ -89,6 +91,7 @@ pub(crate) fn build(
         .flatten();
     let panel_pipeline = upscale_pipeline_for("fs_panel");
     let upscale_buf = uniform_buffer(device, "upscale params", 32);
+    let upscale_buf_aa = uniform_buffer(device, "upscale params (classic FXAA)", 32);
     Upscale {
         upscale_pipeline,
         under_cab_pipeline,
@@ -97,6 +100,7 @@ pub(crate) fn build(
         panel_pipeline,
         layout: upscale_layout,
         buf: upscale_buf,
+        buf_aa: upscale_buf_aa,
     }
 }
 

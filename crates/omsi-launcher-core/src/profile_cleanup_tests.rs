@@ -35,11 +35,23 @@ fn quality_presets_set_the_mode_and_keep_the_rest() {
             "enhanced",
             "enhanced",
             "enhanced",
+            "enhanced_plus",
             "enhanced_plus"
         ]
     );
     let names: Vec<&str> = graphics_presets().iter().map(|(n, _)| *n).collect();
-    assert_eq!(names, ["Low", "Medium", "High", "Extra", "Max", "Ultra"]);
+    assert_eq!(
+        names,
+        [
+            "Low",
+            "Medium",
+            "High",
+            "Extra",
+            "Max",
+            "Ultra",
+            "Photorealistic"
+        ]
+    );
     // Medium is what the game starts with
     let defaults = settings_from_text(None);
     let medium = &graphics_presets()[1].1;
@@ -98,6 +110,17 @@ fn the_presets_rise_in_steps() {
             .all(|(_, preset)| preset["volumetric_fog"] == json!(true)),
         "{p:?}"
     );
+    // Photorealistic alone draws the mirrors like the picture, shadows and spray in
+    // them; the lower presets switch both off, so descending clears them
+    let photo = &p[6].1;
+    assert_eq!(
+        (&photo["mirror_shadows"], &photo["mirror_particles"]),
+        (&json!(true), &json!(true))
+    );
+    for (name, preset) in &p[..6] {
+        assert_eq!(preset["mirror_shadows"], json!(false), "{name}");
+        assert_eq!(preset["mirror_particles"], json!(false), "{name}");
+    }
     for (name, preset) in &p {
         assert!(preset.get("video_memory").is_none(), "{name}");
         assert!(preset.get("cloud_quality").is_none(), "{name}");
@@ -106,15 +129,54 @@ fn the_presets_rise_in_steps() {
     }
 }
 
-/// Low is Vanilla: it starts with the sun's shadows off, keeps ambient occlusion and detail grain
-/// as they are, and leaves what is not graphics (the video memory) alone. The other presets start
-/// the shadows on; the player can change them after any preset.
+/// The edges smooth as the level rises: Low takes FXAA, Medium and up switch SMAA
+/// on, so an old `post_aa=off` no longer survives the preset that was chosen to
+/// smooth them; High and up take 4x MSAA and 16x anisotropy, Photorealistic 8x
+/// MSAA. A hand-set value round-trips through the file untouched by any preset.
+#[test]
+fn the_presets_smooth_the_edges() {
+    let p = graphics_presets();
+    assert_eq!(p[0].1["post_aa"], "fxaa", "Low");
+    for (name, preset) in &p[1..] {
+        assert_eq!(preset["post_aa"], "smaa", "{name}");
+    }
+    let msaa: Vec<i64> = p.iter().map(|(_, x)| x["msaa"].as_i64().unwrap()).collect();
+    assert_eq!(msaa, [1, 2, 4, 4, 4, 4, 8]);
+    let af: Vec<i64> = p
+        .iter()
+        .map(|(_, x)| x["anisotropy"].as_i64().unwrap())
+        .collect();
+    assert_eq!(af, [2, 8, 16, 16, 16, 16, 16]);
+    assert!(GRAPHICS_PROFILE_KEYS.contains(&"post_aa"));
+    // an old file's off is read, the High preset replaces it, and the save keeps SMAA once
+    let mut v = settings_from_text(Some("graphics=vanilla_plus\npost_aa=off\n"));
+    assert_eq!(v["post_aa"], "off");
+    apply_graphics_profile(&p[2].1, &mut v);
+    assert_eq!(v["post_aa"], "smaa");
+    let saved = settings_to_text(&v, Some("post_aa=off\n"));
+    assert_eq!(saved.matches("post_aa=").count(), 1, "{saved}");
+    assert_eq!(settings_from_text(Some(&saved))["post_aa"], "smaa");
+    // a hand-set FXAA is the player's own and survives a save untouched by any preset
+    let v = settings_from_text(Some("post_aa=fxaa\n"));
+    assert_eq!(
+        settings_from_text(Some(&settings_to_text(&v, None)))["post_aa"],
+        "fxaa"
+    );
+    assert_eq!(settings_from_text(None)["post_aa"], "smaa");
+}
+
+/// Low is Vanilla: it starts with the sun's shadows, the ambient occlusion and the
+/// detail grain off (Vanilla draws neither of the last two, and a higher preset's
+/// values do not stand for a later mode), and leaves what is not graphics (the
+/// video memory) alone. The other presets start them on; the player can change
+/// them after any preset.
 #[test]
 fn low_then_back_to_vanilla_plus_sets_then_restores_the_shadows() {
     let low = &graphics_presets()[0].1;
-    for k in ["ssao", "detail_textures", "ground_bump"] {
-        assert!(low.get(k).is_none(), "{k}");
+    for k in ["detail_textures", "ground_bump"] {
+        assert_eq!(low[k], json!(false), "{k}");
     }
+    assert_eq!(low["ssao"], json!("off"));
     assert_eq!(low["shadows"], json!(false));
     let mut v = settings_from_text(Some("graphics=vanilla_plus\nvideo_memory=3000\n"));
     apply_graphics_profile(low, &mut v);
@@ -133,8 +195,8 @@ fn low_then_back_to_vanilla_plus_sets_then_restores_the_shadows() {
         ),
         (
             &json!(false),
-            &json!(true),
-            &json!(true),
+            &json!("off"),
+            &json!(false),
             &json!(false),
             &json!(3000)
         )
@@ -144,7 +206,7 @@ fn low_then_back_to_vanilla_plus_sets_then_restores_the_shadows() {
     assert_eq!(effective_mode(&back), "vanilla_plus");
     assert_eq!(
         (&back["shadows"], &back["ssao"]),
-        (&json!(true), &json!(true))
+        (&json!(true), &json!("auto"))
     );
     // the options that cost most are off in the defaults and in every preset below Extra
     let defaults = settings_from_text(None);
@@ -200,17 +262,14 @@ fn a_phone_starts_from_the_games_phone_defaults() {
     for (k, x) in [
         ("msaa", json!(2)),
         ("anisotropy", json!(4)),
-        ("ssao", json!(false)),
+        ("ssao", json!("auto")),
+        ("rain_quality", json!("medium")),
         ("shadow_size", json!(1024)),
         ("mirror_size", json!(128)),
         ("max_fps", json!(60)),
         ("max_obj_dist", json!("900")),
         ("pax_density", json!(0.7)),
         ("navigator_corner", json!("top-center")),
-        ("mirror_refresh", json!("eco")),
-        ("detail_textures", json!(false)),
-        ("sim_thread", json!(false)),
-        ("min_fps", json!(0)),
     ] {
         assert_eq!(phone[k], x, "{k}");
         assert_eq!(saved[k], x, "{k}");
@@ -234,16 +293,15 @@ fn a_phone_starts_from_the_games_phone_defaults() {
             "msaa",
             "anisotropy",
             "ssao",
+            "rain_quality",
+            "vehicle_smoke",
+            "puddles",
             "shadow_size",
             "mirror_size",
             "max_fps",
-            "sim_thread",
             "max_obj_dist",
             "pax_density",
             "navigator_corner",
-            "mirror_refresh",
-            "detail_textures",
-            "min_fps",
         ]
         .contains(&k.as_str())
         {
@@ -259,7 +317,10 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
         "brightness",
         "night_brightness",
         "nightmap_glow",
+        "enhance_3d",
         "gpu_texture_compression",
+        "mirror_shadows",
+        "mirror_particles",
     ] {
         assert!(GRAPHICS_PROFILE_KEYS.contains(&k), "{k}");
     }
@@ -558,4 +619,88 @@ fn a_graphics_profile_copied_under_another_file_name_is_one_profile() {
     std::fs::remove_file(&copy).unwrap();
     assert!(graphics_profiles_in(&dir).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A preset is deterministic: every preset defines the same keys, so applying one
+/// after any other (or after hand-set values) leaves exactly that preset's values -
+/// descending Photorealistic -> Ultra does not keep the ray-traced bounce, the
+/// ground relief, the frosted windows or the mirrors' shadows and spray, and no
+/// preset leaves an upscaler or frame generation the player had switched on.
+/// What no preset defines (the snow on the roads, the video memory, the language)
+/// is the player's own and survives.
+#[test]
+fn applying_a_preset_is_deterministic() {
+    let presets = graphics_presets();
+    // the same keys in every preset: what one level switches on, the others set
+    let keys: Vec<std::collections::BTreeSet<&str>> = presets
+        .iter()
+        .map(|(_, p)| p.as_object().unwrap().keys().map(String::as_str).collect())
+        .collect();
+    for (name, k) in presets.iter().map(|(n, _)| n).zip(&keys) {
+        assert_eq!(k, &keys[0], "{name} defines other keys than Low");
+    }
+    // from every starting point - each preset, and hand-set extremes - applying a
+    // preset lands on the same values for every key it defines
+    for (name, preset) in &presets {
+        let mut landed = Vec::new();
+        for (_, before) in &presets {
+            let mut v = settings_from_text(None);
+            apply_graphics_profile(before, &mut v);
+            // (an upscaler and frame generation switched on by hand between presets)
+            v["upscaler"] = json!("dlss");
+            v["frame_generation"] = json!("dlss2x");
+            apply_graphics_profile(preset, &mut v);
+            landed.push(v);
+        }
+        for v in &landed[1..] {
+            for k in &keys[0] {
+                assert_eq!(v[*k], landed[0][*k], "{name}: {k} depends on the way there");
+            }
+        }
+        assert_eq!(landed[0]["upscaler"], "default", "{name}");
+        assert_eq!(landed[0]["frame_generation"], "off", "{name}");
+    }
+    // Photorealistic -> Ultra in particular: the top level's own switches go off
+    let mut v = settings_from_text(None);
+    apply_graphics_profile(&presets[6].1, &mut v);
+    apply_graphics_profile(&presets[5].1, &mut v);
+    for k in [
+        "rt_gi",
+        "ground_bump",
+        "window_frost",
+        "mirror_shadows",
+        "mirror_particles",
+    ] {
+        assert_eq!(v[k], json!(false), "Ultra after Photorealistic keeps {k}");
+    }
+    // anything -> Low: the cheapest picture, FXAA in SMAA's place, no upscaler
+    for (_, before) in &presets {
+        let mut v = settings_from_text(Some("road_snow=1\nvideo_memory=3000\nlanguage=PTB\n"));
+        apply_graphics_profile(before, &mut v);
+        v["upscaler"] = json!("fsr3");
+        v["frame_generation"] = json!("fsr3");
+        apply_graphics_profile(&presets[0].1, &mut v);
+        assert_eq!(effective_mode(&v), "vanilla");
+        assert_eq!(
+            (
+                &v["post_aa"],
+                &v["ssao"],
+                &v["detail_textures"],
+                &v["upscaler"],
+                &v["frame_generation"]
+            ),
+            (
+                &json!("fxaa"),
+                &json!("off"),
+                &json!(false),
+                &json!("default"),
+                &json!("off")
+            )
+        );
+        // what no preset defines stays the player's
+        assert_eq!(
+            (&v["road_snow"], &v["video_memory"], &v["language"]),
+            (&json!(true), &json!(3000), &json!("PTB"))
+        );
+    }
 }

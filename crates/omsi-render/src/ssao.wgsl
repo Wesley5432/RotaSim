@@ -3,7 +3,9 @@ struct SsaoParams {
     inv_proj: mat4x4<f32>,
     // x radius (m), y strength, z width, w height
     params: vec4<f32>,
-    // xy: projection's off-centre shift; z: AO size divisor; w: hemisphere samples
+    // xy: the projection's off-centre shift (m20, m21), zero for a symmetric frustum;
+    // z the AO's divisor of the picture's size (2 full, 4 cheap), w its hemisphere
+    // samples (12 full, 8 cheap)
     shift: vec4<f32>,
     // x the wide occlusion's reach (m), y its strength (0 = off), z the bounced light's
     // gain (0 = off), w the largest radiance a bounce is taken from (1 = 10 000 cd/m²)
@@ -37,8 +39,10 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VsOut {
     return out;
 }
 
+// the AO's divisor of the picture's size: the depth prepass is full size, the AO a
+// half (full) or a quarter (cheap) of it
 fn ao_div() -> i32 {
-    return max(1, i32(p.shift.z));
+    return max(i32(p.shift.z + 0.5), 1);
 }
 
 // view-space position of a pixel (reversed Z: the depth is 0 at the far plane)
@@ -123,7 +127,7 @@ fn fs_ssao(in: VsOut) -> @location(0) vec4<f32> {
     // moved as the head turned: close to the camera the radius shrinks with the distance.
     let radius = min(p.params.x, 0.3 + 0.1 * -pos.z);
     var occ = 0.0;
-    let count = clamp(i32(p.shift.w), 8, 12);
+    let count = max(i32(p.shift.w + 0.5), 1);
     for (var i = 0; i < count; i = i + 1) {
         let fi = f32(i);
         // a spiral over the hemisphere, denser near the middle
