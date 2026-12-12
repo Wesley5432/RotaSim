@@ -23,7 +23,7 @@ use std::path::Path;
 
 /// The project's update signing key (Ed25519, public). Its private half is the release
 /// workflow's secret `OPENOMSI_UPDATE_SIGNING_KEY`; see docs/VERSIONING.md, Signed updates.
-pub const UPDATE_KEY: &str = "ce46d04cbb2c10e7d81943e96d17287cb47728205db533ccaabf7d6419a64e78";
+pub const UPDATE_KEY: &str = "79fd839997b6db26614cf74624ea3e278a54381b3f4c5f9994c363487a27d1f4";
 
 /// The manifest's file name in a release.
 pub fn manifest_name(version: &str) -> String {
