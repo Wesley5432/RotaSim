@@ -139,9 +139,17 @@ impl KeyboardAxes {
             let r = (0.05 / self.lock_curvature.max(0.01)).clamp(0.05, 5.0);
             (r, r)
         } else {
+            // The return keeps its castor character: weak standing, strongest rolling
+            // slowly, easing off again at speed. The key's own pace must not follow it,
+            // though: tied to the return, the keys were slowest of all standing still
+            // (4.5 s from the middle to the lock), just when manoeuvring wants lock to
+            // lock quickly. Who turns the wheel standing still is the driver, so the key
+            // goes at its quickest there (0.5 of the lock a second, the middle to the
+            // lock in 2 s, as the gamepad's default) and slows steadily with speed,
+            // meeting the old pace at 15 km/h and keeping it from there up.
             let base = 0.8 / (1.0 + v / 45.0);
             let back = base * (0.25 + 0.75 * (v / 25.0).min(1.0));
-            ((back * 1.1).min(0.5 / (1.0 + v / 60.0)), back)
+            (0.5 / (1.0 + v / 60.0), back)
         };
         // `[redSteerSpd]`: the key's pace, and OMSI's return (the linear one), less at speed
         let red = self.red();
@@ -441,32 +449,75 @@ mod tests {
         assert!((0.5 * 1.5 * (-0.1f32 * 50.0 / 3.6).exp() - 0.187).abs() < 1e-3);
     }
 
+    /// The keys are quickest standing still, where manoeuvring wants lock to lock, and
+    /// slow steadily from there: half the lock a second at a standstill (the middle to
+    /// the lock in 2 s), the pace they always had from 15 km/h up. They used to follow
+    /// the castor return, which made them slowest of all standing still (4.5 s to the
+    /// lock). The return itself keeps its castor shape, weak standing and strongest
+    /// rolling slowly, and is no slower than it was at any speed.
     #[test]
     fn the_keys_turn_the_wheel_slower_the_faster_the_bus_goes() {
-        let turned = |v: f32| {
+        let paces = |v: f32| {
+            KeyboardAxes {
+                lock_curvature: 0.1,
+                speed_kmh: v,
+                ..Default::default()
+            }
+            .paces()
+        };
+        // (km/h, key pace, seconds middle to lock, return pace as it always was)
+        for (v, rate, secs, back) in [
+            (0.0, 0.5, 2.0, 0.2),
+            (5.0, 0.4615, 2.17, 0.288),
+            (10.0, 0.4286, 2.33, 0.36),
+            (15.0, 0.4, 2.5, 0.42),
+            (25.0, 0.3529, 2.83, 0.5143),
+            (50.0, 0.2727, 3.67, 0.3789),
+            (90.0, 0.2, 5.0, 0.2667),
+        ] {
+            let (got_rate, got_back) = paces(v);
+            assert!(
+                (got_rate - rate).abs() < 1e-3,
+                "{v} km/h: key pace {got_rate} against {rate}"
+            );
+            assert!(
+                (1.0 / got_rate - secs).abs() < 0.01,
+                "{v} km/h: {} s to the lock against {secs}",
+                1.0 / got_rate
+            );
+            assert!(
+                (got_back - back).abs() < 1e-3,
+                "{v} km/h: return pace {got_back} against {back}"
+            );
+        }
+        let mut last = f32::INFINITY;
+        for v in [0.0, 5.0, 10.0, 15.0, 25.0, 40.0, 50.0, 80.0, 90.0] {
+            let rate = paces(v).0;
+            assert!(rate < last, "{v} km/h: {rate} against {last}");
+            last = rate;
+        }
+        // and held, the key really gets there in that time
+        let turned = |v: f32, secs: f32| {
             let mut a = KeyboardAxes {
                 lock_curvature: 0.1,
                 speed_kmh: v,
                 ..Default::default()
             };
             a.right_key = true;
-            for _ in 0..10 {
+            for _ in 0..(secs * 100.0).round() as usize {
                 a.update(0.01);
             }
             a.steering
         };
-        let mut last = turned(15.0);
-        for v in [25.0, 40.0, 50.0, 80.0] {
-            assert!(turned(v) < last, "{v} km/h: {} against {last}", turned(v));
-            last = turned(v);
-        }
-        for v in [0.0, 5.0, 10.0, 11.6, 15.0] {
-            assert!(turned(v) <= 0.042, "{v} km/h: {}", turned(v));
-        }
         assert!(
-            (turned(50.0) - 0.05 / (1.0 + 50.0 / 60.0)).abs() < 1e-4,
-            "{}",
-            turned(50.0)
+            (turned(0.0, 2.0) - 1.0).abs() < 1e-3,
+            "standing: {}",
+            turned(0.0, 2.0)
+        );
+        assert!(
+            (turned(50.0, 1.0) - 0.5 / (1.0 + 50.0 / 60.0)).abs() < 1e-3,
+            "50 km/h: {}",
+            turned(50.0, 1.0)
         );
     }
 
@@ -879,7 +930,7 @@ mod tests {
     #[test]
     fn steering_returns_like_a_spring() {
         let step = 1.0 / 60.0;
-        // standing: full lock takes a few seconds, not the old 1.25 s
+        // standing: the key reaches full lock in about 2 s, for manoeuvring
         let mut s = KeyboardAxes::default();
         s.set(EngineAction::SteeringRight, true);
         let mut t_lock = None;
@@ -891,7 +942,7 @@ mod tests {
         }
         let t_lock = t_lock.expect("never reached full lock");
         assert!(
-            (2.5..=5.0).contains(&t_lock),
+            (1.9..=2.1).contains(&t_lock),
             "middle to full lock standing took {t_lock} s"
         );
         // at 30 km/h a second of the key is under half a lock, and slower still at 80
