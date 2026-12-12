@@ -29,5 +29,8 @@ fn a_two_axle_bus_rear_axle_countersteers_when_tagged() {
     }
     assert!(tagged < -0.01, "against the front: {tagged}");
     assert!(tagged.abs() < front.abs(), "less than the front");
-    assert!((rb.axle_steer(rear) - tagged).abs() < 0.05, "the model's variable with it");
+    assert!(
+        (rb.axle_steer(rear) - tagged).abs() < 0.05,
+        "the model's variable with it"
+    );
 }

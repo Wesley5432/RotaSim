@@ -165,13 +165,19 @@ fn ao_traced_at(frag: vec2<f32>, world: vec3<f32>, traced: vec4<f32>) -> f32 {
     return ao_upsampled(frag, world);
 }
 
+// The AO texture's divisor of the picture's size, as `camera.clouds.w` tells it:
+// 1 the full AO at half size, 1.25 the cheap one at a quarter (passes/setup.rs).
+fn ao_divisor() -> f32 {
+    return select(2.0, 4.0, camera.clouds.w > 1.1 && camera.clouds.w < 1.5);
+}
+
 fn bounce_at(frag: vec2<f32>, world: vec3<f32>) -> vec3<f32> {
     if (camera.clouds.w > 1.5) {
         return vec3<f32>(0.0);
     }
     let size = vec2<i32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
-    let base = vec2<i32>(floor(frag * 0.5 - vec2<f32>(0.5)));
+    let base = vec2<i32>(floor(frag / ao_divisor() - vec2<f32>(0.5)));
     var best = base;
     var best_d = 1e9;
     for (var j = 0; j < 2; j = j + 1) {
@@ -201,7 +207,7 @@ fn ao_at(frag: vec2<f32>, world: vec3<f32>) -> f32 {
 fn ao_upsampled(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     let size = vec2<i32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
-    let f = frag * 0.5 - vec2<f32>(0.5);
+    let f = frag / ao_divisor() - vec2<f32>(0.5);
     let base = vec2<i32>(floor(f));
     let fr = f - floor(f);
     let tol = 0.04 + 0.015 * z;

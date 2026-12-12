@@ -335,6 +335,10 @@ impl App {
     /// RotaSim: the 3D picture no larger than a hot phone's limits allow (`thermal`), and
     /// the driver told when the heat the game works at changes.
     fn thermal_frame(&mut self, cooling: Option<crate::thermal::Limits>) {
+        // (and the ambient occlusion down its ladder while hot, back when cool)
+        if let Some(r) = self.renderer.as_mut() {
+            r.set_ao_thermal_cap(crate::thermal::ao_cap());
+        }
         if let (Some(l), Some(r)) = (cooling, self.renderer.as_mut())
             && !omsi_cfg::flags::OMSI_FIXED_SCALE.is_set()
             && r.dynamic_scale() > l.scale + 1e-3

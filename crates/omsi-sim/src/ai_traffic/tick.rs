@@ -203,6 +203,9 @@ impl TrafficSim {
         self.set_visibility();
         let t_par = std::time::Instant::now();
         self.step_bodies(dt, &mut frames);
+        // bodies the planner let into each other near the player are eased apart
+        // before the pose is drawn or sampled (`separation`)
+        self.separate_ai(dt, player);
         self.tick_split = [
             (t_plan - t_start).as_secs_f64(),
             (t_par - t_plan).as_secs_f64(),

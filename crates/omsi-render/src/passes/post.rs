@@ -99,14 +99,31 @@ impl Renderer {
         };
         self.queue
             .write_buffer(&self.tone.post_buf, 0, bytemuck::bytes_of(&pu));
-        // (a mirror's small picture goes without FXAA)
+        // (a mirror's small picture goes without post anti-aliasing)
         // (nor does the picture an upscaler takes: it smooths the edges from its jittered frames)
-        let post_aa = with_overlays && !f.temporal_frame && self.options.fxaa && !f.env.no_fxaa;
-        // (SMAA in FXAA's place when the settings ask for it, see smaa.rs - with MSAA too:
-        // it keeps the picture sharp, and smooths what multisampling leaves, the edges of
-        // leaves, fences and wires cut out of their textures and the shading's own)
-        let smaa = post_aa && self.smaa_ready() && self.prepare_smaa((width, height));
-        let fxaa = (post_aa && self.options.msaa <= 1) || smaa;
+        // The choice is honoured at any MSAA (post_aa.rs): SMAA in FXAA's place when
+        // the settings ask for it - it keeps the picture sharp, and smooths what
+        // multisampling leaves, the edges of leaves, fences and wires cut out of
+        // their textures and the shading's own - and FXAA where SMAA could not be
+        // made or readied, as where FXAA itself was asked for.
+        let choice = PostAaChoice::of(self.options.fxaa, self.smaa_on);
+        let wanted = with_overlays && !f.temporal_frame && !f.env.no_fxaa;
+        let smaa_available = wanted
+            && choice == PostAaChoice::Smaa
+            && self.smaa_ready()
+            && self.prepare_smaa((width, height));
+        let effect = if wanted {
+            post_aa_effect(
+                PostAaPath::Enhanced,
+                self.options.msaa,
+                choice,
+                smaa_available,
+            )
+        } else {
+            PostAaEffect::None
+        };
+        let smaa = effect == PostAaEffect::Smaa;
+        let aa_pass = effect != PostAaEffect::None;
         if let Some(h) = self.targets.hdr_targets.get(&(width, height)) {
             let puddles = h.puddles.as_ref().filter(|_| puddles_on);
             let levels = h.down.len();
@@ -187,7 +204,7 @@ impl Renderer {
                 };
                 post_pass(encoder, &h.up[i], timer, &self.tone.post.up, &h.up_bg[i]);
             }
-            let final_view = if fxaa { &h.ldr } else { scene_view };
+            let final_view = if aa_pass { &h.ldr } else { scene_view };
             let tonemap_bg =
                 &puddles.map(|p| &p.tonemap_bg).unwrap_or(&h.tonemap_bg)[self.tone.adapt_front];
             post_pass(
@@ -213,7 +230,7 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(if fxaa {
+            pass.set_pipeline(if aa_pass {
                 &self.tone.post.tonemap_encoded
             } else {
                 &self.tone.post.tonemap
@@ -221,7 +238,7 @@ impl Renderer {
             pass.set_bind_group(0, tonemap_bg, &[]);
             pass.set_bind_group(1, &self.tone.lut_bg, &[]);
             pass.draw(0..3, 0..1);
-            if fxaa {
+            if aa_pass {
                 drop(pass);
                 let smaa_bg = if smaa {
                     self.encode_smaa(encoder, timers)
@@ -265,11 +282,12 @@ impl Renderer {
     }
 
     /// FSR 1 scales this view's picture up: asked for and built, the window's picture or an
-    /// eye's (not a mirror's, nor with vanilla FXAA), drawn smaller than its target.
+    /// eye's (not a mirror's, nor with the plain graphics' post anti-aliasing, which
+    /// presents the picture itself), drawn smaller than its target.
     pub(crate) fn fsr_draws(&self, f: &FrameCtx) -> bool {
         self.options.fsr1
             && (f.with_overlays || f.xr_view)
-            && !f.vanilla_fxaa
+            && f.classic_aa == PostAaEffect::None
             && f.motion_blur <= 0.0
             && f.scene_target.is_some()
             && f.width < f.full_w
@@ -277,20 +295,23 @@ impl Renderer {
             && self.scale.fsr.is_some()
     }
 
-    /// The textures' mip bias for this view (`CameraUniform::lod`): log2 of the scale while
-    /// FSR 1 scales its picture up (-0.58 at 67 %, -1 at 50 %), as AMD advises for FSR 1;
-    /// else 0. (The standard upscaler keeps the textures as they were: its sharpening does
-    /// its part, and the picture it gives is unchanged.)
+    /// The textures' mip bias for this view (`CameraUniform::lod`): log2 of the scale
+    /// while a spatial upscaler scales its picture up (-0.58 at 67 %, -1 at 50 %), as AMD
+    /// advises for FSR 1 - and now for the standard upscaler too, which is the default
+    /// and the path the governor and the thermal guard shrink the picture through: at a
+    /// bias of 0 its textures were sampled for the small picture and the cab went soft.
+    /// A picture drawn at the window's size, and a mirror, keep 0.
     pub(crate) fn fsr_mip_bias(&self, f: &FrameCtx) -> f32 {
         if f.temporal_frame {
             return self.temporal_textures_bias(f.width, f.full_w);
         }
         let off =
             omsi_cfg::flags::OMSI_NO_FSR_MIP_BIAS.is_set() || self.scale.fsr_mip_bias_off.get();
-        if !off && self.fsr_draws(f) {
-            (f.width as f32 / f.full_w.max(1) as f32)
-                .log2()
-                .clamp(-1.0, 0.0)
+        let scaled_up = (f.with_overlays || f.xr_view)
+            && f.scene_target.is_some()
+            && f.width < f.full_w;
+        if !off && scaled_up {
+            crate::temporal::standard_mip_bias(f.width, f.full_w)
         } else {
             0.0
         }
@@ -313,15 +334,158 @@ impl Renderer {
             self.temporal_end_of_scene(encoder, scene);
             return;
         }
-        if let Some((_, bg)) = &f.scene_target {
+        if let Some((scene_view, bg)) = &f.scene_target {
             // Opt-in FSR1 experiment. Use the existing scene scale setting for quality.
-            // Leave mirrors, offscreen views, vanilla FXAA and the default path untouched.
+            // Leave mirrors, offscreen views and the default path untouched; the plain
+            // graphics' post anti-aliasing presents the picture itself (`fsr_draws`).
             let full_h = f.target.texture().height();
             let fsr = self.fsr_draws(f);
+            // The plain graphics' post anti-aliasing (post_aa.rs), planned at the
+            // frame's start. At the window's size with no driving blur the smoothing
+            // pass presents the picture itself; smaller, or blurred, it smooths into
+            // the intermediate picture first and the upscale presents that - the
+            // scaling and sharpening kept, as Enhanced's post passes smooth before
+            // the upscale. SMAA that cannot be readied here falls back to FXAA.
+            let mut effect = f.classic_aa;
+            let direct = (width, height) == (full_w, full_h) && f.motion_blur <= 0.0;
+            let mut present_bg = bg.clone();
+            if effect == PostAaEffect::Smaa {
+                // (the picture as stored: its sRGB values are what SMAA's luma
+                // edges want, as the tone-mapped picture's are in Enhanced)
+                let raw = scene_view
+                    .texture()
+                    .create_view(&wgpu::TextureViewDescriptor {
+                        format: Some(self.format.remove_srgb_suffix()),
+                        ..Default::default()
+                    });
+                let mask = self.black_texture.view.clone();
+                let blend_bg = self
+                    .prepare_smaa_on(&raw, &mask, (width, height))
+                    .then(|| {
+                        // (the blend's sharpening is Enhanced+'s, from the post
+                        // uniform `encode_post` writes; the plain graphics leave
+                        // it at none, whatever an earlier Enhanced frame left)
+                        self.queue.write_buffer(
+                            &self.tone.post_buf,
+                            (std::mem::offset_of!(PostUniform, d) + 8) as u64,
+                            bytemuck::bytes_of(&0.0f32),
+                        );
+                        self.encode_smaa(encoder, timers).cloned()
+                    })
+                    .flatten();
+                match blend_bg {
+                    Some(blend_bg) if direct => {
+                        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                            label: Some("smaa blend"),
+                            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                                view: f.target,
+                                depth_slice: None,
+                                resolve_target: None,
+                                ops: wgpu::Operations {
+                                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                    store: wgpu::StoreOp::Store,
+                                },
+                            })],
+                            depth_stencil_attachment: None,
+                            timestamp_writes: pass_timer(
+                                timers.set.as_ref(),
+                                &mut timers.timed,
+                                "fxaa",
+                            ),
+                            occlusion_query_set: None,
+                            multiview_mask: None,
+                        });
+                        pass.set_pipeline(&self.tone.post.smaa_blend);
+                        pass.set_bind_group(0, &blend_bg, &[]);
+                        pass.draw(0..3, 0..1);
+                        if !overlays.is_empty() {
+                            pass.set_pipeline(&self.overlay_pipeline_1x);
+                            for (k, _) in overlays.iter().enumerate() {
+                                if let Some((_, _, bg, _)) = scene.overlay_res.get(k) {
+                                    pass.set_bind_group(0, bg, &[]);
+                                    pass.draw(0..6, 0..1);
+                                }
+                            }
+                        }
+                        return;
+                    }
+                    Some(blend_bg) => {
+                        let (mid_view, mid_bg) = self.classic_aa_target(width, height);
+                        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                            label: Some("smaa blend"),
+                            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                                view: &mid_view,
+                                depth_slice: None,
+                                resolve_target: None,
+                                ops: wgpu::Operations {
+                                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                    store: wgpu::StoreOp::Store,
+                                },
+                            })],
+                            depth_stencil_attachment: None,
+                            timestamp_writes: pass_timer(
+                                timers.set.as_ref(),
+                                &mut timers.timed,
+                                "fxaa",
+                            ),
+                            occlusion_query_set: None,
+                            multiview_mask: None,
+                        });
+                        pass.set_pipeline(&self.tone.post.smaa_blend);
+                        pass.set_bind_group(0, &blend_bg, &[]);
+                        pass.draw(0..3, 0..1);
+                        present_bg = mid_bg;
+                        effect = PostAaEffect::None;
+                    }
+                    None => effect = PostAaEffect::Fxaa,
+                }
+            }
+            if effect == PostAaEffect::Fxaa && !direct {
+                // FXAA at the picture's own size into the intermediate picture,
+                // with parameters of its own (`picture_group_with`); the upscale
+                // then scales, sharpens and blurs it as it would the scene's.
+                let (mid_view, mid_bg) = self.classic_aa_target(width, height);
+                self.queue.write_buffer(
+                    &self.scale.upscale_buf_aa,
+                    0,
+                    bytemuck::cast_slice(&[
+                        width as f32,
+                        height as f32,
+                        0.0,
+                        1.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                    ]),
+                );
+                let fxaa_bg = self.picture_group_with(&self.scale.upscale_buf_aa, scene_view);
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("fxaa"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &mid_view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: pass_timer(timers.set.as_ref(), &mut timers.timed, "fxaa"),
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                pass.set_pipeline(&self.scale.upscale_pipeline);
+                pass.set_bind_group(0, &fxaa_bg, &[]);
+                pass.draw(0..3, 0..1);
+                present_bg = mid_bg;
+                effect = PostAaEffect::None;
+            }
             // (RCAS: the slider's whole range onto 0..0.8 of AMD's lobe, `fsr1_rcas_strength`;
-            // a picture FSR does not draw - a mirror, vanilla FXAA - keeps the standard
-            // upscaler's own sharpening: the slider is RCAS's, and at its default the
-            // standard one's CAS ringed round the trees)
+            // a picture FSR does not draw - a mirror, the plain graphics' post
+            // anti-aliasing - keeps the standard upscaler's own sharpening: the slider
+            // is RCAS's, and at its default the standard one's CAS ringed round the trees)
             let sharpen = if fsr {
                 crate::fsr1_rcas_strength(self.options.fsr_sharpness)
             } else {
@@ -334,7 +498,12 @@ impl Renderer {
                     width as f32,
                     height as f32,
                     sharpen,
-                    if f.vanilla_fxaa { 1.0 } else { 0.0 },
+                    // (FXAA in the presenting pass itself, at the window's size)
+                    if effect == PostAaEffect::Fxaa {
+                        1.0
+                    } else {
+                        0.0
+                    },
                     f.motion_blur,
                     0.0,
                     0.0,
@@ -506,7 +675,7 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_pipeline(&self.scale.upscale_pipeline);
-            pass.set_bind_group(0, bg, &[]);
+            pass.set_bind_group(0, &present_bg, &[]);
             pass.draw(0..3, 0..1);
             if !overlays.is_empty() {
                 pass.set_pipeline(&self.overlay_pipeline_1x);

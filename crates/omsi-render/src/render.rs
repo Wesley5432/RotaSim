@@ -209,14 +209,76 @@ impl Renderer {
         }
     }
 
-    /// One step lighter on the graphics card, for a picture the card cannot keep up with at
-    /// the smallest render scale: SSAO off. What was switched off, or None when it is off.
-    pub fn lighten(&mut self) -> Option<&'static str> {
-        if self.options.ssao {
-            self.options.ssao = false;
-            return Some("ambient occlusion (SSAO) off");
+    /// The ambient occlusion as it draws now. (Options built before the quality existed
+    /// in tests say `ssao: true` with no quality: that is the full one.)
+    pub fn ao_quality(&self) -> AoQuality {
+        if !self.options.ssao {
+            AoQuality::Off
+        } else if self.options.ssao_quality == AoQuality::Off {
+            AoQuality::Full
+        } else {
+            self.options.ssao_quality
         }
-        None
+    }
+
+    fn set_ao_quality(&mut self, quality: AoQuality) {
+        self.options.ssao_quality = quality;
+        self.options.ssao = quality != AoQuality::Off;
+    }
+
+    /// The ambient occlusion a setting asks for on this chip, applied at once (the menu
+    /// and the optimiser): resolved against the chip's ceiling, so `auto` on a flagship
+    /// phone is the cheap one and `on` on OpenGL stays off.
+    pub fn set_ao_mode(&mut self, mode: AoMode) {
+        self.options.ssao_mode = mode;
+        let quality = match ceiling() {
+            Some(c) => c.ao_for(mode),
+            None => match mode {
+                AoMode::Off => AoQuality::Off,
+                _ => AoQuality::Full,
+            },
+        };
+        self.ao_wanted = quality;
+        self.set_ao_quality(quality.min(self.ao_thermal_cap));
+    }
+
+    /// One step lighter on the graphics card, for a picture the card cannot keep up with at
+    /// the smallest render scale: the ambient occlusion down its ladder, full to cheap to
+    /// off. What was switched, or None when it is off already.
+    pub fn lighten(&mut self) -> Option<&'static str> {
+        match self.ao_quality() {
+            AoQuality::Full => {
+                self.ao_wanted = AoQuality::Cheap;
+                self.set_ao_quality(AoQuality::Cheap);
+                Some("ambient occlusion (SSAO) cheap")
+            }
+            AoQuality::Cheap => {
+                self.ao_wanted = AoQuality::Off;
+                self.set_ao_quality(AoQuality::Off);
+                Some("ambient occlusion (SSAO) off")
+            }
+            AoQuality::Off => None,
+        }
+    }
+
+    /// The thermal guard's ceiling on the ambient occlusion: at most `cap` while the
+    /// device is hot, and back to what the setting resolves to once it cools (the
+    /// governor's `lighten` steps are not undone: they lowered the setting's own
+    /// resolution for this drive, which is kept beside the cap).
+    pub fn set_ao_thermal_cap(&mut self, cap: AoQuality) {
+        if cap >= self.ao_thermal_cap {
+            // cooling (or no change): back to the setting's resolution, capped anew
+            self.ao_thermal_cap = cap;
+            let wanted = self.ao_wanted.min(cap);
+            if wanted != self.ao_quality() {
+                self.set_ao_quality(wanted);
+            }
+        } else {
+            self.ao_thermal_cap = cap;
+            if self.ao_quality() > cap {
+                self.set_ao_quality(cap);
+            }
+        }
     }
 
     /// `Self::build` again with `options`: on ANGLE on the compiler thread of its own (see
@@ -388,13 +450,30 @@ impl Renderer {
 
     pub fn rebuild_with(&mut self, scene: &mut Scene, options: RenderOptions) -> bool {
         let options = match ceiling() {
-            Some(c) => RenderOptions {
-                msaa: c.msaa_for(options.msaa),
-                ssao: options.ssao && c.ssao,
-                shadow_size: options.shadow_size.clamp(256, c.shadow_size),
-                puddle_reflections: options.puddle_reflections && c.puddle_reflections,
-                ..options
-            },
+            Some(c) => {
+                // the AO a rebuild draws: what was asked, capped at the chip's most
+                // (a quality of off with the switch on is the old full one)
+                let asked = if !options.ssao {
+                    AoQuality::Off
+                } else if options.ssao_quality == AoQuality::Off {
+                    AoQuality::Full
+                } else {
+                    options.ssao_quality
+                };
+                let ao = asked.min(c.ao_max);
+                RenderOptions {
+                    msaa: c.msaa_for(options.msaa),
+                    ssao: ao != AoQuality::Off,
+                    ssao_quality: ao,
+                    anisotropy: options.anisotropy.min(c.anisotropy),
+                    ray_tracing: options.ray_tracing && c.ray_tracing,
+                    rt_gi: options.rt_gi && c.ray_tracing,
+                    rt_reduced: c.rt_reduced,
+                    shadow_size: options.shadow_size.clamp(256, c.shadow_size),
+                    puddle_reflections: options.puddle_reflections && c.puddle_reflections,
+                    ..options
+                }
+            }
             None => options,
         };
         // (an upscaler takes the place of the MSAA, whatever the settings say; the player's stays
@@ -494,6 +573,7 @@ impl Renderer {
         self.targets.ground = None;
         self.targets.hdr_targets.clear();
         self.targets.scale_targets.clear();
+        self.targets.classic_aa = None;
         self.targets.triple_targets = None;
         self.targets.glass_picture = None;
         self.targets.glass_mips = None;
@@ -545,6 +625,7 @@ impl Renderer {
             (self.nightmap_glow, self.enhance_3d, self.smaa_on);
         let (mesh_pages, frame_generation) = (self.mesh_pages, self.frame_generation.take());
         let (upscaler_retry, upscaler_retried) = (self.upscaler_retry, self.upscaler_retried);
+        let ao_thermal_cap = self.ao_thermal_cap;
         let rejected = self.errors.rejected.get();
         *self = Renderer {
             mesh_pages,
@@ -555,8 +636,13 @@ impl Renderer {
             smaa_on,
             upscaler_retry,
             upscaler_retried,
+            ao_thermal_cap,
             ..built
         };
+        // (a rebuild while the device is hot keeps the thermal ceiling on the AO)
+        if self.ao_quality() > ao_thermal_cap {
+            self.set_ao_quality(ao_thermal_cap);
+        }
         self.errors.rejected.set(rejected);
         scene.dirty = true;
         scene.model_buf = None;

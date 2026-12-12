@@ -1268,6 +1268,13 @@ impl Offscreen<'_> {
         omsi_sim::particles::set_road_water(
             (!snowing).then(|| puddles::road_water_hook(world, spray_wet)),
         );
+        // the standing water under the player's tyres, as the window installs it: a
+        // computer with the puddles drawn, never in snow
+        omsi_sim::puddle_grip::set_puddle_depth(
+            (!snowing
+                && omsi_sim::puddle_grip::enabled(crate::platform::MOBILE, &settings.puddles))
+            .then(|| puddles::puddle_depth_hook(world, spray_wet)),
+        );
         let server = crate::server::SERVER_MODE.load(std::sync::atomic::Ordering::Relaxed);
         if !server
             && (spray_wet > 0.0 || !spray.is_empty())

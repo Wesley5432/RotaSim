@@ -9,10 +9,7 @@
 //! Power Mode count as warm. `OMSI_NO_THERMAL_GUARD=1` turns it off.
 
 // (on a computer the readings of the phones go unused, but for the tests)
-#![cfg_attr(
-    not(any(target_os = "android", target_os = "ios")),
-    allow(dead_code)
-)]
+#![cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -47,6 +44,16 @@ impl Heat {
             Heat::Critical => (24, 0.5),
         };
         Some(Limits { fps, scale })
+    }
+
+    /// The ceiling this heat puts on the ambient occlusion: cheap while warm or hot,
+    /// off when severe, none when cool (the setting's own resolution stands).
+    pub fn ao_cap(self) -> omsi_render::AoQuality {
+        match self {
+            Heat::Cool => omsi_render::AoQuality::Full,
+            Heat::Warm | Heat::Hot => omsi_render::AoQuality::Cheap,
+            Heat::Severe | Heat::Critical => omsi_render::AoQuality::Off,
+        }
     }
 
     fn down(self) -> Heat {
@@ -191,6 +198,11 @@ pub fn limits() -> Option<Limits> {
     heat().limits()
 }
 
+/// The ceiling the device's heat puts on the ambient occlusion now.
+pub fn ao_cap() -> omsi_render::AoQuality {
+    heat().ao_cap()
+}
+
 /// A change of the heat the game works at not yet told the driver: the new heat.
 pub fn take_change() -> Option<Heat> {
     let heat = heat();
@@ -218,6 +230,16 @@ mod tests {
         assert_eq!(Heat::of_ios(0, true), Heat::Warm, "Low Power Mode");
         assert_eq!(Heat::of_ios(2, false), Heat::Severe);
         assert_eq!(Heat::of_ios(3, true), Heat::Critical);
+    }
+
+    #[test]
+    fn heat_caps_the_ambient_occlusion() {
+        use omsi_render::AoQuality;
+        assert_eq!(Heat::Cool.ao_cap(), AoQuality::Full);
+        assert_eq!(Heat::Warm.ao_cap(), AoQuality::Cheap);
+        assert_eq!(Heat::Hot.ao_cap(), AoQuality::Cheap);
+        assert_eq!(Heat::Severe.ao_cap(), AoQuality::Off);
+        assert_eq!(Heat::Critical.ao_cap(), AoQuality::Off);
     }
 
     #[test]

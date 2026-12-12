@@ -59,7 +59,7 @@ pub(crate) fn fingerprint(s: &crate::settings::Settings) -> String {
         s.graphics_api,
         s.msaa,
         s.anisotropy,
-        s.ssao as u8,
+        s.ssao_on() as u8,
         s.shadows as u8,
         s.shadow_size,
         s.mirror_size,

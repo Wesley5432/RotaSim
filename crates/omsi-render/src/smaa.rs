@@ -1,5 +1,6 @@
-//! SMAA 1x (smaa.wgsl, post.wgsl `fs_smaa_blend`) in the place of FXAA over the tone-mapped
-//! picture, the settings' `post_aa=smaa`: SMAA's luma edges, the blending weights its
+//! SMAA 1x (smaa.wgsl, post.wgsl `fs_smaa_blend`) in the place of FXAA over the
+//! picture as it is presented - the Enhanced path's tone-mapped one, the plain
+//! graphics' own - the settings' `post_aa=smaa`: SMAA's luma edges, the blending weights its
 //! area and search textures give each edge's shape (straight, diagonal, a corner), and the
 //! blend of each pixel with its neighbour by those weights. Sharper than FXAA (the
 //! textures are not blurred, only the edges) for two more small passes, on any card. The reference's textures (smaa/area.bin, smaa/search.bin: SMAA's AreaTex and
@@ -13,9 +14,13 @@ const AREA_SIZE: (u32, u32) = (160, 560);
 const SEARCH_SIZE: (u32, u32) = (64, 16);
 
 /// The edges and the weights of one picture size, and the three passes' bind groups.
+/// The picture read is the Enhanced path's tone-mapped one, or the plain graphics'
+/// own through a view that is not sRGB (its stored values are the sRGB encoding
+/// SMAA's luma edges want, as the tone-mapped one's are); `input` is that picture's
+/// texture, kept to tell a new picture of the same size from the old one.
 struct Targets {
     size: (u32, u32),
-    ldr: wgpu::TextureView,
+    input: wgpu::Texture,
     mask: wgpu::TextureView,
     edges: wgpu::TextureView,
     weights: wgpu::TextureView,
@@ -231,14 +236,26 @@ impl Renderer {
         let Some(hdr) = self.targets.hdr_targets.get(&(w, h)) else {
             return false;
         };
+        let (ldr, mask) = (hdr.ldr.clone(), hdr.mask.clone());
+        self.prepare_smaa_on(&ldr, &mask, (w, h))
+    }
+
+    /// The same over a picture given as it stands (the plain graphics', read through
+    /// a view that is not sRGB), with the screen mask the blend leaves alone - the
+    /// black texture where the path has no mask, as the plain graphics have none.
+    pub(crate) fn prepare_smaa_on(
+        &mut self,
+        input: &wgpu::TextureView,
+        mask: &wgpu::TextureView,
+        (w, h): (u32, u32),
+    ) -> bool {
         let Slot::Made(s) = &mut self.smaa else {
             return false;
         };
-        let (ldr, mask) = (&hdr.ldr, &hdr.mask);
         let fits = s
             .targets
             .as_ref()
-            .is_some_and(|t| t.size == (w, h) && t.ldr == *ldr && t.mask == *mask);
+            .is_some_and(|t| t.size == (w, h) && t.input == *input.texture() && t.mask == *mask);
         if !fits {
             let make = |label: &str, format: wgpu::TextureFormat| {
                 self.device
@@ -261,7 +278,7 @@ impl Renderer {
             };
             let edges = make("smaa edges", wgpu::TextureFormat::Rg8Unorm);
             let weights = make("smaa weights", wgpu::TextureFormat::Rgba8Unorm);
-            let edges_bg = s.group(&self.device, ldr);
+            let edges_bg = s.group(&self.device, input);
             let weights_bg = s.group(&self.device, &edges);
             let view = wgpu::BindingResource::TextureView;
             let blend_bg = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -274,7 +291,7 @@ impl Renderer {
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
-                        resource: view(ldr),
+                        resource: view(input),
                     },
                     wgpu::BindGroupEntry {
                         binding: 2,
@@ -296,7 +313,7 @@ impl Renderer {
             });
             s.targets = Some(Targets {
                 size: (w, h),
-                ldr: ldr.clone(),
+                input: input.texture().clone(),
                 mask: mask.clone(),
                 edges,
                 weights,
@@ -311,8 +328,8 @@ impl Renderer {
         true
     }
 
-    /// SMAA's edges and weights passes over the tone-mapped picture (after the tone map has
-    /// drawn it), and the bind group of its blend (post.wgsl `fs_smaa_blend`).
+    /// SMAA's edges and weights passes over the picture `prepare_smaa` readied (after
+    /// it has been drawn), and the bind group of its blend (post.wgsl `fs_smaa_blend`).
     pub(crate) fn encode_smaa(
         &self,
         encoder: &mut wgpu::CommandEncoder,

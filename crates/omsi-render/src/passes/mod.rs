@@ -160,7 +160,11 @@ pub(crate) struct FrameCtx<'a> {
     /// the 3D picture's size (smaller than the window's with a render scale)
     pub width: u32,
     pub height: u32,
-    pub vanilla_fxaa: bool,
+    /// The plain graphics' post anti-aliasing this frame (post_aa.rs): planned
+    /// at the frame's start, so the picture is drawn into its own target for
+    /// the pass that presents it (`encode_upscale`); `None` in Enhanced, whose
+    /// post passes decide for themselves, and where no post pass runs.
+    pub classic_aa: PostAaEffect,
     /// Driving motion blur of this frame (0 off .. 1 at full strength).
     pub motion_blur: f32,
     pub glass_on: bool,

@@ -485,6 +485,30 @@ impl AiBody {
         recoil_speed
     }
 
+    /// Nudge the body off its planned path by `delta` (world metres) without knocking it
+    /// loose: the soft AI↔AI separation (`ai_traffic::separation`) pushing two bodies that
+    /// have got into each other apart. It rides on the same `impact_offset` a player's
+    /// blow leaves, so the spring in `settle_collision` draws the car back onto its way
+    /// once nothing holds it off; the part of the spring's return velocity that runs
+    /// against the push is cancelled, as a contact constraint would, so a standing push
+    /// holds its ground instead of fighting the spring into a jitter. Returns the part
+    /// of `delta` that was applied (the offset keeps its usual 4 m bound), for the caller
+    /// to move the vehicle's pose by the same amount this step.
+    pub fn separation_nudge(&mut self, delta: DVec2) -> DVec2 {
+        if self.kind != MotionKind::Road || self.loose || !delta.is_finite() {
+            return DVec2::ZERO;
+        }
+        let before = self.impact_offset;
+        self.impact_offset = (before + delta).clamp_length_max(4.0);
+        let applied = self.impact_offset - before;
+        let n = applied.normalize_or_zero();
+        let against = self.impact_velocity.dot(n);
+        if against < 0.0 {
+            self.impact_velocity -= n * against;
+        }
+        applied
+    }
+
     fn settle_collision(&mut self, dt: f32) {
         if self.kind != MotionKind::Road || dt <= 0.0 {
             return;

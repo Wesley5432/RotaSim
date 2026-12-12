@@ -90,6 +90,14 @@ fn on(s: &Value, key: &str, default: bool) -> bool {
     }
 }
 
+/// The ambient occlusion is asked for (`auto` or `on`, the old boolean's true too).
+fn ao_on(s: &Value) -> bool {
+    match s.get("ssao") {
+        Some(Value::String(t)) => matches!(t.trim(), "auto" | "on" | "1" | "true" | "yes"),
+        _ => on(s, "ssao", true),
+    }
+}
+
 fn text<'a>(s: &'a Value, key: &str, default: &'a str) -> &'a str {
     s.get(key).and_then(Value::as_str).unwrap_or(default)
 }
@@ -183,15 +191,10 @@ pub fn lighter_steps(s: &Value, limit: Limit, m: &Machine) -> Vec<Step> {
             );
             // (the street light first: it is the cheaper cut, and turning the AO off takes it along)
             add(
-                mode == "enhanced"
-                    && on(s, "ssao", true)
-                    && text(s, "street_light", "off") != "off",
+                mode == "enhanced" && ao_on(s) && text(s, "street_light", "auto") != "off",
                 step("street_light", json!("off"), Apply::Now),
             );
-            add(
-                lit && on(s, "ssao", true),
-                step("ssao", json!(false), Apply::Now),
-            );
+            add(lit && ao_on(s), step("ssao", json!("off"), Apply::Now));
             add(
                 enhanced && on(s, "clouds", true) && text(s, "cloud_quality", "high") == "high",
                 step("cloud_quality", json!("low"), Apply::Now),
@@ -305,8 +308,8 @@ pub fn heavier_steps(s: &Value, start: &Value, m: &Machine) -> Vec<Step> {
         add(true, step("msaa", json!(n), Apply::Rebuild));
     }
     add(
-        lit && m.ssao && !on(s, "ssao", true),
-        step("ssao", json!(true), Apply::Now),
+        lit && m.ssao && !ao_on(s),
+        step("ssao", json!("auto"), Apply::Now),
     );
     let shadow = num(s, "shadow_size", 2048.0) as i64;
     add(

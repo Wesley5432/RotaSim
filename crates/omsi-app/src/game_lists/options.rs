@@ -711,7 +711,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "announce_departure" => s.announce_departure,
         "announce_approach" => s.announce_approach,
         "collision_pedestrians" => s.collision_pedestrians,
-        "ssao" => s.ssao,
+        "ssao" => s.ssao_on(),
         "detail_textures" => s.detail_textures,
         "clouds" => s.clouds,
         "ray_tracing" => s.ray_tracing_on,
@@ -1154,7 +1154,7 @@ fn toggle_set_graphics_and_controls(
 ) -> Option<(&'static str, String)> {
     match id {
         "ssao" => {
-            app.settings.ssao = on;
+            app.settings.ssao = if on { "on".into() } else { "off".into() };
             Some(("ssao", bit))
         }
         "detail_textures" => {

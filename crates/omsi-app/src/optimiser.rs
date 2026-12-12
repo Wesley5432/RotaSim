@@ -111,15 +111,21 @@ impl crate::App {
 
     pub(crate) fn picture_to_settings(&mut self, rebuild: bool) {
         let o = self.settings.render_options();
-        let Some(r) = self.renderer.as_mut() else { return };
-        r.options.render_scale = o.render_scale;
-        r.options.max_obj_dist = o.max_obj_dist;
-        r.options.min_obj_size = o.min_obj_size;
-        r.options.ssao = o.ssao && omsi_render::ceiling().is_none_or(|c| c.ssao);
-        r.options.street_light = o.street_light;
-        if let (true, Some(scene)) = (rebuild, self.scene.as_mut()) {
-            r.rebuild_with(scene, omsi_render::RenderOptions { msaa: o.msaa, shadow_size: o.shadow_size, ..r.options });
+        {
+            let Some(r) = self.renderer.as_mut() else { return };
+            r.options.render_scale = o.render_scale;
+            r.options.max_obj_dist = o.max_obj_dist;
+            r.options.min_obj_size = o.min_obj_size;
+            r.set_ao_mode(o.ssao_mode);
+            r.options.street_light = o.street_light;
+            if let (true, Some(scene)) = (rebuild, self.scene.as_mut()) {
+                r.rebuild_with(scene, omsi_render::RenderOptions { msaa: o.msaa, shadow_size: o.shadow_size, ..r.options });
+            }
         }
+        // (the distances tied together again over the raw options above: an
+        // optimiser step that lowers the view distance now also shrinks the
+        // streamer's radius at once instead of at the next start)
+        crate::game_lists::sync_draw_distances(self);
     }
 
     fn finish_optimiser(&mut self, outcome: Outcome) {

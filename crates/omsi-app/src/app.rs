@@ -597,7 +597,7 @@ impl App {
             );
             self.args.take_lan_config(&c);
         }
-        let renderer = self.renderer.take().expect("renderer");
+        let mut renderer = self.renderer.take().expect("renderer");
         let mut scene = renderer.new_scene();
         self.session.envir = omsi_content::Envir::load(&self.args.root.join("envir.cfg")).ok();
         // the weather cycle: a first weather that suits the month, the others after it
@@ -643,12 +643,16 @@ impl App {
             match opened.unwrap_or_else(|| open_world(&self.args)) {
                 Ok((w, cam, _)) => {
                     let w = Arc::new(w);
-                    let distance = self
-                        .args
-                        .view_distance
-                        .or_else(settings::view_distance)
-                        .unwrap_or(1200.0)
-                        .max(omsi_map::tile_size());
+                    let distance = tiles::tile_radius(
+                        self.args.view_distance.or_else(settings::view_distance),
+                    );
+                    // (the object distance capped by the tiles from the first
+                    // frame, as `sync_draw_distances` keeps it afterwards)
+                    renderer.options.max_obj_dist = tiles::object_distance(
+                        (self.settings.max_obj_dist >= 0.0)
+                            .then_some(self.settings.max_obj_dist as f64),
+                        distance,
+                    ) as f32;
                     w.set_fast_texture_loads(true);
                     let video = video_memory_limit(&self.settings);
                     let textures = texture_budget(video);

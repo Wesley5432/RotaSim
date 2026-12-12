@@ -156,7 +156,7 @@ impl Renderer {
         let Some(gbuf) = hdr.gbuf.as_ref() else {
             return;
         };
-        let half = (w.div_ceil(refl_div()), h.div_ceil(refl_div()));
+        let half = (w.div_ceil(rt.gate.refl_div), h.div_ceil(rt.gate.refl_div));
         if rt.refl.as_ref().is_none_or(|r| r.0 != half) {
             let mk = |label: &str| {
                 self.device

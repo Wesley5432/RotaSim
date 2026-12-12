@@ -211,7 +211,9 @@ impl ScheduleSim {
             .collect();
         all.sort_by(|a, b| a.def.path.cmp(&b.def.path));
         all.dedup_by(|a, b| a.def.path == b.def.path);
-        let ty = all.get((h % all.len().max(1) as u64) as usize).map(|t| (*t).clone());
+        let ty = all
+            .get((h % all.len().max(1) as u64) as usize)
+            .map(|t| (*t).clone());
         static SAID: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
         let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
         if !said.iter().any(|g| g == group) {
@@ -600,8 +602,10 @@ mod tests {
             yesterday: false,
         });
         assert!(sim.choose(0, &world).is_none(), "no bus on the map at all");
-        sim.depots
-            .insert("depot".into(), vec![(ty, vec![entry("1234", "", "")], None)]);
+        sim.depots.insert(
+            "depot".into(),
+            vec![(ty, vec![entry("1234", "", "")], None)],
+        );
         let c = sim.choose(0, &world).expect("another group's bus");
         assert!(c.ty.def.path.ends_with("bus.bus"));
     }

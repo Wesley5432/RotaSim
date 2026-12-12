@@ -150,6 +150,8 @@ impl Renderer {
                 msaa: 1,
                 anisotropy: 1,
                 ssao: false,
+                ssao_mode: AoMode::Off,
+                ssao_quality: AoQuality::Off,
                 compress_textures: false,
                 ..options
             }
@@ -197,6 +199,8 @@ impl Renderer {
                 gpu_memory::Ceiling {
                     msaa: 1,
                     ssao: false,
+                    ao_max: AoQuality::Off,
+                    ao_auto: AoQuality::Off,
                     shadow_size: most.shadow_size.min(2048),
                     ..most
                 }
@@ -963,11 +967,14 @@ impl Renderer {
                 &scene.material_layout,
             )
         });
-        let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));
+        let rt = options
+            .ray_tracing
+            .then(|| rt::RayTracer::new(&device, options.rt_reduced));
         let cookie_atlas = cookies::CookieAtlas::new();
         Renderer {
             targets: Targets {
                 scale_targets: HashMap::new(),
+                classic_aa: None,
                 triple_targets: None,
                 glass_picture: None,
                 glass_mips: None,
@@ -991,6 +998,7 @@ impl Renderer {
                 panel_pipeline: upscale.panel_pipeline,
                 upscale_layout: upscale.layout,
                 upscale_buf: upscale.buf,
+                upscale_buf_aa: upscale.buf_aa,
                 dynamic_scale: std::cell::Cell::new(1.0),
             },
             sky: SkyRes {
@@ -1148,6 +1156,14 @@ impl Renderer {
             flat_normal_texture: defaults.flat_normal_texture,
             format,
             shadow_blobs: options.shadow_blobs,
+            ao_wanted: if !options.ssao {
+                AoQuality::Off
+            } else if options.ssao_quality == AoQuality::Off {
+                AoQuality::Full
+            } else {
+                options.ssao_quality
+            },
+            ao_thermal_cap: AoQuality::Full,
             options,
             env_heading: Default::default(),
             blend_by_origin: false,

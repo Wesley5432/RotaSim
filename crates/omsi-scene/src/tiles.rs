@@ -7,6 +7,57 @@ use glam::DVec3;
 use omsi_map::tile_size;
 use std::path::PathBuf;
 
+/// The tile load radius when `view_distance` is `auto` (or unset/invalid), in metres:
+/// the launcher's "Default (1200 m)".
+pub const TILE_RADIUS_AUTO: f64 = 1200.0;
+/// The largest tile load radius the settings offer (the launcher's top choice). A
+/// larger request (a hand-edited file, the command line) is clamped to it, so the
+/// memory streaming may hold stays bounded by a known area; `--all`/`--radius`
+/// remain the way to load a whole map.
+pub const TILE_RADIUS_MAX: f64 = 2500.0;
+/// The object draw distance when `max_obj_dist` is `auto`, in metres: the original's
+/// high presets, and what the game drew by default before the distances were tied
+/// together - raising the tile radius alone does not raise this with it.
+pub const OBJECT_DISTANCE_AUTO: f64 = 900.0;
+
+/// The effective tile load radius for a requested `view_distance`: `None` (auto,
+/// unset) and non-positive or non-finite values take [`TILE_RADIUS_AUTO`]; a real
+/// request is clamped to one tile ..= [`TILE_RADIUS_MAX`] (the settings' range).
+pub fn tile_radius(requested: Option<f64>) -> f64 {
+    match requested {
+        Some(v) if v.is_finite() && v > 0.0 => v.clamp(tile_size(), TILE_RADIUS_MAX),
+        _ => TILE_RADIUS_AUTO,
+    }
+}
+
+/// The effective object draw distance for a requested `max_obj_dist` at tile load
+/// radius `tiles`, in metres. Objects only exist in loaded tiles, so the distance
+/// never exceeds the tile radius: an explicit request is capped by it (the settings
+/// offer objects to 3000 m but tiles only to 2500 m), `0` ("no limit") means "as
+/// far as the tiles reach", and `auto` (`None`) is [`OBJECT_DISTANCE_AUTO`] capped
+/// by the tiles - so at the defaults objects draw to 900 m inside 1200 m of tiles,
+/// exactly as before, and a smaller tile radius pulls the objects in with it.
+/// Surfaces and other any-distance instances are exempt from this in the culling,
+/// as they were. (An object in an edge tile can stand a tile diagonal beyond the
+/// load radius; it is culled by this cap like any other - the cap is the promise
+/// the settings make, not the far corner of the farthest tile.)
+pub fn object_distance(requested: Option<f64>, tiles: f64) -> f64 {
+    let tiles = tile_radius(Some(tiles));
+    match requested {
+        Some(v) if v.is_finite() && v > 0.0 => v.min(tiles),
+        // "no limit" (0, or an infinite request): bounded by the loaded tiles
+        Some(v) if v == 0.0 || v == f64::INFINITY => tiles,
+        // auto, and anything unusable (negative, NaN)
+        _ => OBJECT_DISTANCE_AUTO.min(tiles),
+    }
+}
+
+/// The radius beyond which loaded tiles are let go for load radius `load`: a tile
+/// and a half of hysteresis, so driving along the edge does not thrash tiles.
+fn unload_radius(load: f64) -> f64 {
+    load + tile_size() * 1.5
+}
+
 /// A finished batch from the worker: the prepared tiles, their statistics and how long the
 /// preparation took.
 /// A finished batch: the tiles asked for, what was made of them (a tile that could not be
@@ -101,6 +152,10 @@ pub struct Streamer {
     failed: hashbrown::HashSet<(i32, i32)>,
     /// The first area around the start: (tiles, of which uploaded).
     initial: Option<(hashbrown::HashSet<(i32, i32)>, usize)>,
+    /// The radius the first area was taken at, so its tiles stay askable (see
+    /// `missing`) even if `set_radius` shrinks the load radius below it while the
+    /// loading screen is still up.
+    initial_radius: f64,
     pub stats: crate::LoadStats,
     pub loaded_total: usize,
     pub unloaded_total: usize,
@@ -154,13 +209,14 @@ impl Streamer {
         for (i, t) in tiles.iter().enumerate() {
             tile_lookup.entry((t.0, t.1)).or_default().push(i);
         }
+        let load_radius = tile_radius(Some(load_radius));
         let (tx, rx) = std::sync::mpsc::channel();
         let mut s = Streamer {
             world,
             tiles,
             tile_lookup,
             load_radius,
-            unload_radius: load_radius + tile_size() * 1.5,
+            unload_radius: unload_radius(load_radius),
             tx,
             rx,
             inflight: false,
@@ -168,6 +224,7 @@ impl Streamer {
             requested: Default::default(),
             failed: Default::default(),
             initial: None,
+            initial_radius,
             stats: Default::default(),
             loaded_total: 0,
             unloaded_total: 0,
@@ -247,6 +304,31 @@ impl Streamer {
         log::info!("tile streaming: {} tiles to be read again", keys.len());
     }
 
+    /// Change the load radius while the game runs (`view_distance` picked in the
+    /// menu): the new radius is clamped as at the start (see [`tile_radius`]; a
+    /// non-positive or non-finite value means auto), the unload radius follows it,
+    /// and the next `update`s re-evaluate both ways - tiles newly in range are
+    /// asked for nearest first, tiles beyond the new unload radius are let go a
+    /// few a frame under the usual budget, and a tile still being prepared or
+    /// waiting for upload beyond it is dropped as one that went out of range.
+    /// The first area is exempt while it loads (see `missing`), so shrinking the
+    /// radius under the loading screen cannot strand it. Returns whether the
+    /// radius changed.
+    pub fn set_radius(&mut self, radius: f64) -> bool {
+        let radius = tile_radius(Some(radius));
+        if radius == self.load_radius {
+            return false;
+        }
+        log::info!(
+            "tile streaming: load radius {:.0} m -> {:.0} m",
+            self.load_radius,
+            radius
+        );
+        self.load_radius = radius;
+        self.unload_radius = unload_radius(radius);
+        true
+    }
+
     /// (uploaded, total) of the first area while it is still loading.
     pub fn initial_progress(&self) -> Option<(usize, usize)> {
         self.initial
@@ -258,16 +340,26 @@ impl Streamer {
     fn missing(&self, centers: &[DVec3]) -> Vec<(f64, (i32, i32, PathBuf))> {
         let loaded: hashbrown::HashSet<(i32, i32)> =
             self.world.loaded_tiles().into_iter().collect();
-        let in_range: Vec<&(i32, i32, PathBuf)> = tile_candidates(
-            &self.tile_lookup,
-            self.tiles.len(),
-            centers,
-            self.load_radius,
-        )
-        .into_iter()
-        .map(|i| &self.tiles[i])
-        .filter(|t| Self::nearest(centers, t.0, t.1) <= self.load_radius)
-        .collect();
+        // (while the first area loads its tiles stay in range whatever the load
+        // radius was set to meanwhile: the loading screen waits for exactly them,
+        // and the far ones are unloaded again once it is done)
+        let ask_radius = if self.initial.is_some() {
+            self.load_radius.max(self.initial_radius)
+        } else {
+            self.load_radius
+        };
+        let in_range: Vec<&(i32, i32, PathBuf)> =
+            tile_candidates(&self.tile_lookup, self.tiles.len(), centers, ask_radius)
+                .into_iter()
+                .map(|i| &self.tiles[i])
+                .filter(|t| {
+                    Self::nearest(centers, t.0, t.1) <= self.load_radius
+                        || self
+                            .initial
+                            .as_ref()
+                            .is_some_and(|(set, _)| set.contains(&(t.0, t.1)))
+                })
+                .collect();
         // (the area the parked cars of the options' cap are spread over)
         self.world.set_parked_area(in_range.len());
         let mut out: Vec<(f64, (i32, i32, PathBuf))> = in_range
@@ -667,6 +759,58 @@ impl Streamer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Auto and unusable requests take the default radius; real ones are clamped
+    /// to the settings' range (one tile ..= 2500 m).
+    #[test]
+    fn tile_radius_auto_and_clamps() {
+        assert_eq!(tile_radius(None), TILE_RADIUS_AUTO);
+        for bad in [0.0, -5.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(tile_radius(Some(bad)), TILE_RADIUS_AUTO, "{bad}");
+        }
+        assert_eq!(tile_radius(Some(1.0)), tile_size());
+        assert_eq!(tile_radius(Some(600.0)), 600.0);
+        assert_eq!(tile_radius(Some(2500.0)), TILE_RADIUS_MAX);
+        assert_eq!(tile_radius(Some(9000.0)), TILE_RADIUS_MAX);
+    }
+
+    /// Objects never draw beyond the loaded tiles, and auto keeps the old default
+    /// picture (900 m of objects in 1200 m of tiles) without growing with the
+    /// tile radius.
+    #[test]
+    fn object_distance_never_exceeds_the_tiles() {
+        // the defaults, unchanged
+        assert_eq!(object_distance(None, tile_radius(None)), 900.0);
+        // auto follows a smaller tile radius down, but not a larger one up
+        assert_eq!(object_distance(None, 600.0), 600.0);
+        assert_eq!(object_distance(None, 2500.0), OBJECT_DISTANCE_AUTO);
+        // an explicit request is capped by the tiles (3000 offered, 2500 of tiles)
+        assert_eq!(object_distance(Some(3000.0), 2500.0), 2500.0);
+        assert_eq!(object_distance(Some(3000.0), 1200.0), 1200.0);
+        assert_eq!(object_distance(Some(500.0), 1200.0), 500.0);
+        // "no limit" reaches as far as the tiles do, no farther
+        assert_eq!(object_distance(Some(0.0), 1200.0), 1200.0);
+        assert_eq!(object_distance(Some(f64::INFINITY), 900.0), 900.0);
+        // unusable requests are auto; an unusable tile radius is the default one
+        assert_eq!(object_distance(Some(-1.0), 1200.0), 900.0);
+        assert_eq!(object_distance(Some(f64::NAN), 1200.0), 900.0);
+        assert_eq!(object_distance(Some(3000.0), f64::NAN), TILE_RADIUS_AUTO);
+        // every combination stays within the tiles
+        for tiles in [300.0, 600.0, 900.0, 1200.0, 2500.0] {
+            for req in [None, Some(0.0), Some(300.0), Some(900.0), Some(3000.0)] {
+                assert!(object_distance(req, tiles) <= tile_radius(Some(tiles)));
+            }
+        }
+    }
+
+    /// The unload radius keeps its tile-and-a-half of hysteresis at any load
+    /// radius `set_radius` may move to.
+    #[test]
+    fn unload_radius_keeps_its_hysteresis() {
+        for load in [tile_size(), 600.0, TILE_RADIUS_AUTO, TILE_RADIUS_MAX] {
+            assert_eq!(unload_radius(load), load + tile_size() * 1.5);
+        }
+    }
 
     #[test]
     fn first_area_stall_log_is_delayed_and_rate_limited() {

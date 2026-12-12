@@ -156,6 +156,18 @@ pub(crate) fn temporal_mip_bias(render_w: u32, full_w: u32, extra: f32) -> f32 {
     ((render_w.max(1) as f32 / full_w.max(1) as f32).log2() + extra).clamp(-3.0, 0.0)
 }
 
+/// The textures' mip bias of a frame the standard upscaler (or FSR 1) scales up: the same
+/// log2 of the scale, but never past one mip level - a spatial upscale has no history to
+/// reconstruct the sharper level from, and past -1 the cab's textures shimmered instead.
+/// (The standard upscaler used to keep the bias at 0, so every picture the governor or
+/// the thermal guard shrank - the default path on a phone - sampled its textures for the
+/// small picture and went soft.)
+pub(crate) fn standard_mip_bias(render_w: u32, full_w: u32) -> f32 {
+    (render_w.max(1) as f32 / full_w.max(1) as f32)
+        .log2()
+        .clamp(-1.0, 0.0)
+}
+
 /// A picture of the window's size and format for frame generation: a plain UNORM resource (the
 /// sRGB-encoded numbers, as the upscaler's input), drawn through the renderer's sRGB view.
 fn hudless_target(

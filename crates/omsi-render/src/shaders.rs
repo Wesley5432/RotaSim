@@ -165,6 +165,21 @@ mod tests {
         }
     }
 
+    /// The AO shader at both qualities is one shader: the divisor and the sample
+    /// count ride in the uniform, so it must parse and validate as it stands.
+    #[test]
+    fn ssao_shader_parses_and_validates() {
+        let source = include_str!("ssao.wgsl");
+        assert!(source.contains("fn ao_div()"));
+        let module = naga::front::wgsl::parse_str(source).expect("SSAO WGSL must parse");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("SSAO WGSL must validate");
+    }
+
     /// A display's light map lifts it to its own colour (#2051); a roller blind's lamp is
     /// only a surface's light and keeps ADDSMOOTH's day/night factor (#3472). The GPU test
     /// in `light_maps` measures the two; this one runs without an adapter.
@@ -409,6 +424,8 @@ mod tests {
     /// And the FILM override: the rain films' pipelines compile nothing but the film.
     /// And without `roof_dry`, which only ever returned 0.
     /// And no rain on the traffic's panes under a snow cover, `glass_water` left out there.
+    /// And the AO at a quarter resolution where the chip asks for it cheap (`ao_divisor`),
+    /// and the Vanilla+ hemisphere: ambient light by how much a face looks at the sky.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -417,7 +434,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (183228, 527439724156958790));
+        assert_eq!((scene.len(), fnv1a(&scene)), (183956, 14155918114244008318));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (160362, 18113320747498877412)

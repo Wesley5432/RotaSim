@@ -3224,9 +3224,19 @@ pub fn effective_mode(v: &Value) -> &'static str {
 /// glow of lights, the street light and the reflections in full, Max every light's shadows and the
 /// mirrors drawn as the picture, Ultra Real-Time Ray Tracing on top of all of it. Each is a step up in cost and the
 /// light's own shadows (cached tiles, a handful of passes) are far from the dearest of them. The
-/// texture memory is left as it is. The edges smooth as the level rises too: Medium and up
-/// switch SMAA on (an old `post_aa=off` no longer survives the preset), High and up take
-/// 4x MSAA and 16x anisotropy, Photorealistic 8x MSAA.
+/// texture memory is left as it is. The edges smooth as the level rises too: Low takes
+/// FXAA, Medium and up switch SMAA on (an old `post_aa=off` no longer survives the
+/// preset), High and up take 4x MSAA and 16x anisotropy, Photorealistic 8x MSAA.
+///
+/// A preset is deterministic: every level defines the same keys, so applying one
+/// after any other - or after values set by hand - lands on exactly that level's
+/// picture. What only Photorealistic switches on (the ray-traced bounce, the
+/// ground's relief, the frosted windows, the mirrors' shadows and spray) the
+/// lower levels switch off, and no preset leaves an upscaler or frame generation
+/// standing: those replace the multisampling and post anti-aliasing a preset
+/// sets, so the player switches them on after the preset, as their own choice.
+/// What no preset defines - the snow on the roads, the texture memory - stays
+/// the player's, as does anything changed after a preset is applied.
 ///
 /// RotaSim: Photorealistic is Ultra and everything Enhanced draws for a picture closer to a
 /// photograph - the ray-traced bounce light, the ground's relief, road dirt where it lands, the
@@ -3256,13 +3266,15 @@ pub fn graphics_presets() -> [(&'static str, Value); 7] {
     let obj_dist = ["300", "auto", "auto", "auto", "1500", "1500", "2000"];
     let rain = ["low", "high", "high", "high", "high", "high", "high"];
     let light_shadows = ["off", "off", "street", "street", "all", "all", "all"];
-    let street_light = ["off", "off", "off", "auto", "on", "on", "on"];
+    let street_light = ["off", "auto", "auto", "auto", "on", "on", "on"];
     let puddles = ["off", "high", "low", "high", "high", "high", "high"];
     let mirror_quality = [
         "standard", "standard", "standard", "standard", "enhanced", "enhanced", "enhanced",
     ];
     // (the 3D enhancement: off up to Extra, a touch in Max and Ultra, full in Photorealistic)
     let enhance_3d = [0.0, 0.0, 0.0, 0.0, 0.5, 0.75, 1.0];
+    // (the post anti-aliasing: FXAA for Low's old PC, SMAA from Medium up)
+    let post_aa = ["fxaa", "smaa", "smaa", "smaa", "smaa", "smaa", "smaa"];
     std::array::from_fn(|i| {
         let low = i == 0;
         let preset = json!({
@@ -3270,35 +3282,32 @@ pub fn graphics_presets() -> [(&'static str, Value); 7] {
             "shadow_size": shadow[i], "clouds": true, "rain_quality": rain[i], "windy_trees": !low, "detailed_trees": !low,
             "view_distance": view[i], "min_obj_size": obj_size[i], "max_obj_dist": obj_dist[i],
             "mirror_size": mirror[i], "mirror_refresh": refresh[i], "mirror_quality": mirror_quality[i], "render_scale": scale[i],
-            "detail_textures": !low, "ssao": !low, "shadows": !low, "reflections": 1.0, "road_glare": 1.0, "traffic_headlights": 1.0,
+            "detail_textures": !low, "ssao": if low { "off" } else { "auto" }, "shadows": !low, "reflections": 1.0, "road_glare": 1.0, "traffic_headlights": 1.0,
             "light_shadows": light_shadows[i], "cloud_shadows": i >= 3, "light_glow": i >= 3, "volumetric_fog": true,
-            "street_light": street_light[i], "puddles": puddles[i], "enhance_3d": enhance_3d[i], "post_aa": "smaa",
+            "street_light": street_light[i], "puddles": puddles[i], "enhance_3d": enhance_3d[i], "post_aa": post_aa[i],
         });
         let mut preset = preset;
-        // (Photorealistic: all Enhanced has on top of Ultra)
-        if i == 6 {
-            for (k, x) in [
-                ("rt_gi", json!(true)),
-                ("ground_bump", json!(true)),
-                ("procedural_dirt", json!(true)),
-                ("rain_lights", json!(true)),
-                ("window_frost", json!(true)),
-                // (and the mirrors drawn like the picture: the sun's shadows and the
-                // smoke and spray in them, which no lower preset switches on)
-                ("mirror_shadows", json!(true)),
-                ("mirror_particles", json!(true)),
-            ] {
-                preset[k] = x;
-            }
-        }
-        // (Low is Vanilla, which draws no ambient occlusion or detail grain: it leaves them as
-        // they are, and the post anti-aliasing too. Sun shadows are a separate choice: Low
-        // starts them off, the other presets on. Medium and up switch SMAA on: a preset that
-        // left an old `post_aa=off` standing kept the jagged edges it was chosen to smooth)
-        if low {
-            for k in ["ssao", "detail_textures", "post_aa"] {
-                preset.as_object_mut().map(|o| o.remove(k));
-            }
+        // (every level defines these too, so descending clears what a higher
+        // level - or the player's hand - switched on: Photorealistic's own
+        // switches are off below it, the road dirt and the lights in the rain
+        // are on as they start, and no upscaler or frame generation survives
+        // a preset. Low likewise sets the ambient occlusion and the detail
+        // grain off above, where Vanilla draws neither, instead of leaving
+        // whatever a higher preset had set standing for a later mode)
+        for (k, x) in [
+            ("upscaler", json!("default")),
+            ("frame_generation", json!("off")),
+            ("rt_gi", json!(i == 6)),
+            ("ground_bump", json!(i == 6)),
+            ("procedural_dirt", json!(true)),
+            ("rain_lights", json!(true)),
+            ("window_frost", json!(i == 6)),
+            // (and the mirrors drawn like the picture in Photorealistic: the
+            // sun's shadows and the smoke and spray in them)
+            ("mirror_shadows", json!(i == 6)),
+            ("mirror_particles", json!(i == 6)),
+        ] {
+            preset[k] = x;
         }
         (
             [
@@ -3358,6 +3367,26 @@ fn light_shadows(x: &str) -> &'static str {
         "off" | "0" | "none" | "false" => "off",
         "all" | "2" | "every" | "max" => "all",
         _ => "street",
+    }
+}
+
+/// The ambient occlusion: `on` or `off`, else `auto` (as the game's
+/// `settings::ssao_mode`; the old boolean's 1 migrates to `auto`, its 0 to `off`).
+fn ssao_mode(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "on" | "true" | "yes" => "on",
+        "off" | "0" | "false" | "no" => "off",
+        _ => "auto",
+    }
+}
+
+/// The `ssao` line's word for a settings value, the old boolean included.
+fn ssao_word(v: &Value) -> &'static str {
+    match v.get("ssao") {
+        Some(Value::Bool(true)) => "auto",
+        Some(Value::Bool(false)) => "off",
+        Some(Value::String(x)) => ssao_mode(x),
+        _ => "auto",
     }
 }
 
@@ -3554,7 +3583,7 @@ fn graphics_and_interface_defaults(v: &mut Value) {
     v["fsr_quality"] = json!("quality");
     v["fsr_sharpness"] = json!(0.8);
     v["dlss_sharpness"] = json!(DLSS_SHARPNESS);
-    v["street_light"] = json!("off");
+    v["street_light"] = json!("auto");
     v["ray_tracing"] = json!(false);
     v["rt_gi"] = json!(false);
     v["light_shadows"] = json!("off");
@@ -3571,6 +3600,8 @@ fn graphics_and_interface_defaults(v: &mut Value) {
     v["puddles"] = json!("high"); // (apart: the literal above is at the json! macro's recursion limit)
     v["vehicle_smoke"] = json!("all");
     v["post_aa"] = json!("smaa");
+    v["rain_lights"] = json!(true);
+    v["window_frost"] = json!(false);
 }
 
 /// `passenger_weight_kg` or `passenger_weight_spread` as the settings text has it.
@@ -3620,7 +3651,7 @@ fn display_defaults(v: &mut Value) {
 }
 
 pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
-    let mut v = json!({ "msaa": 2, "anisotropy": 8, "ssao": true, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
+    let mut v = json!({ "msaa": 2, "anisotropy": 8, "ssao": "auto", "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
     v["rear_door_boarding"] = json!(false);
     // (#2037: five speakers for the [3d] sounds - set apart, the `json!` above is already as
     // deep as the macro may go)
@@ -3630,7 +3661,10 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         for (k, d) in [
             ("msaa", json!(2)),
             ("anisotropy", json!(4)),
-            ("ssao", json!(false)),
+            ("ssao", json!("auto")),
+            ("rain_quality", json!("medium")),
+            ("vehicle_smoke", json!("player")),
+            ("puddles", json!("low")),
             ("shadow_size", json!(1024)),
             ("mirror_size", json!(128)),
             ("max_fps", json!(60)),
@@ -3994,6 +4028,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "mirror_quality" => v[&k] = json!(mirror_quality(val)),
             "cloud_quality" => v[&k] = json!(cloud_quality(val)),
             "street_light" => v[&k] = json!(street_light(val)),
+            "ssao" | "ambient_occlusion" => v["ssao"] = json!(ssao_mode(val)),
             "ray_tracing" | "rt" => v["ray_tracing"] = json!(b(val)),
             "rt_gi" => v[&k] = json!(b(val)),
             "light_shadows" => v[&k] = json!(light_shadows(val)),
@@ -4050,8 +4085,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                     )
                 }
             }
-            "ssao"
-            | "shadows"
+            "shadows"
             | "shadow_blobs"
             | "lamp_shadows"
             | "navigator"
@@ -4977,7 +5011,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         "# RotaSim settings (written by the launcher)\nversion=6\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
         n("msaa", 2),
         n("anisotropy", 8),
-        b("ssao", true),
+        ssao_word(v),
         b("shadows", true),
         n("shadow_size", 2048),
         b("navigator", true),
@@ -5363,7 +5397,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         street_light(
             v.get("street_light")
                 .and_then(|x| x.as_str())
-                .unwrap_or("off")
+                .unwrap_or("auto")
         )
     ));
     // (experimental: the traced global illumination, with the ray tracing)

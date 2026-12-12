@@ -184,7 +184,14 @@ pub(super) fn own_card_vram_mb(info: &wgpu::AdapterInfo, vram: Option<u64>) -> u
         wgpu::DeviceType::DiscreteGpu => true,
         wgpu::DeviceType::Other => {
             info.backend == wgpu::Backend::Gl
-                && picture(info.backend, info.device_type, &info.name, vram) != Picture::Weak
+                && picture(
+                    info.backend,
+                    info.device_type,
+                    &info.name,
+                    vram,
+                    cfg!(target_os = "android"),
+                    cfg!(target_os = "ios"),
+                ) != Picture::Weak
         }
         _ => false,
     };
@@ -316,48 +323,223 @@ fn allowance_with_ram(
 }
 
 /// How much lighter than the settings ask a chip draws.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Picture {
-    /// a small or shared chip: no SSAO, no MSAA, shadow maps of at most 1024
+    /// a small or shared chip: no SSAO (unless asked for, cheap), no MSAA, shadow maps of
+    /// at most 1024, no ray tracing
     Weak,
-    /// a card of up to 4 GB: no SSAO, at most 2x MSAA and 2048 shadow maps
+    /// a card of up to 4 GB: cheap SSAO in `auto`, at most 2x MSAA and 2048 shadow maps,
+    /// ray tracing reduced
     Modest,
+    /// an iPhone's or an iPad's chip: like a modest card, but the ambient occlusion stays
+    /// cheap even when asked for (the thermal budget of a phone)
+    Ios,
+    /// a flagship Snapdragon (Adreno 730 or newer) on Android: what the preset asked for,
+    /// capped at 2x MSAA, 2048 shadow maps, 8x anisotropy and cheap SSAO; never ray
+    /// tracing or the street light in `auto` (a phone's thermal budget, however fast the
+    /// chip benchmarks)
+    FlagshipAndroid,
     AsAsked,
+}
+
+/// The Adreno model a driver name tells (`Adreno (TM) 830`, `Adreno 740`), if any. Pure,
+/// so the classification is testable without a phone. A name that is not an Adreno's, or
+/// an Adreno with no number, tells nothing.
+fn parse_adreno_model(name: &str) -> Option<u32> {
+    let lower = name.to_ascii_lowercase();
+    let rest = lower.split("adreno").nth(1)?;
+    // the first run of at least three digits after the word (skipping "(tm)" and the like)
+    let mut digits = String::new();
+    for c in rest.chars() {
+        if c.is_ascii_digit() {
+            digits.push(c);
+        } else if !digits.is_empty() {
+            break;
+        }
+    }
+    (digits.len() >= 3).then(|| digits.parse().ok()).flatten()
+}
+
+/// A flagship Snapdragon's Adreno (730 and up: the 8 Gen 2's chip and newer). The 720
+/// (7 Gen 3) and the 650 stay on the weak profile: fast in a benchmark is not the same
+/// as holding it for a whole drive, and this tier is deliberately conservative.
+fn flagship_adreno(name: &str) -> bool {
+    parse_adreno_model(name).is_some_and(|m| m >= 730)
 }
 
 /// A small or shared graphics chip (the processor's graphics outside a Mac, a phone, a
 /// card of up to 2.5 GB, on OpenGL one whose name tells it shared or whose memory nothing
-/// tells) is a weak one; a card of up to 4 GB, and an iPhone's or an iPad's, a modest one.
-/// (The settings' "High" on such a machine ran out of memory or at a dozen frames a second.)
+/// tells) is a weak one; a card of up to 4 GB a modest one; an iPhone's or an iPad's its
+/// own; a flagship Snapdragon on Android its own (it used to draw as the weakest Adreno
+/// there is). `android` and `ios` are parameters, not `cfg!`, so a desktop test can ask
+/// what a phone would get. (The settings' "High" on such a machine ran out of memory or
+/// at a dozen frames a second.)
 fn picture(
     backend: wgpu::Backend,
     device_type: wgpu::DeviceType,
     name: &str,
     vram: Option<u64>,
+    android: bool,
+    ios: bool,
 ) -> Picture {
     let gl = backend == wgpu::Backend::Gl;
+    if android {
+        // (on OpenGL the SSAO pipelines are not built at all and the driver is the old
+        // one: a flagship stays weak there rather than half-unlocked)
+        return if !gl && flagship_adreno(name) {
+            Picture::FlagshipAndroid
+        } else {
+            Picture::Weak
+        };
+    }
+    if ios {
+        return if gl { Picture::Weak } else { Picture::Ios };
+    }
     let shared = if gl { shared_chip_by_name(name) } else { None };
     let weak = (gl && (shared == Some(true) || vram.is_none()))
-        // (a phone's chip, whatever type its driver reports: some say "other")
-        || cfg!(target_os = "android")
         || (device_type == wgpu::DeviceType::IntegratedGpu && backend != wgpu::Backend::Metal)
         || vram.is_some_and(|v| v <= 2560);
     if weak {
         Picture::Weak
-    } else if vram.is_some_and(|v| v <= 4200) || cfg!(target_os = "ios") {
+    } else if vram.is_some_and(|v| v <= 4200) {
         Picture::Modest
     } else {
         Picture::AsAsked
     }
 }
 
+/// The ambient occlusion's quality as resolved for a chip: off, cheap (a quarter of the
+/// picture's pixels, 8 samples) or full (half the pixels, 12 samples; ssao.wgsl).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AoQuality {
+    #[default]
+    Off,
+    Cheap,
+    Full,
+}
+
+impl AoQuality {
+    /// The divisor of the picture's size the AO is worked out at (0 when off).
+    pub fn divisor(self) -> u32 {
+        match self {
+            AoQuality::Off => 0,
+            AoQuality::Cheap => 4,
+            AoQuality::Full => 2,
+        }
+    }
+
+    /// The hemisphere samples a pixel takes (0 when off).
+    pub fn samples(self) -> u32 {
+        match self {
+            AoQuality::Off => 0,
+            AoQuality::Cheap => 8,
+            AoQuality::Full => 12,
+        }
+    }
+
+    /// One step lighter (the governor's ladder): full to cheap to off.
+    pub fn lighter(self) -> AoQuality {
+        match self {
+            AoQuality::Full => AoQuality::Cheap,
+            _ => AoQuality::Off,
+        }
+    }
+}
+
+/// The `ssao` setting: `auto` (the chip decides), `on` (asked for, capped where a chip
+/// cannot hold the full one) or `off`. The old boolean file migrates 1 to `auto` and 0
+/// to `off` (settings.rs), so nobody who had it on loses it and nobody who had it off
+/// gets it back.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AoMode {
+    #[default]
+    Auto,
+    On,
+    Off,
+}
+
+impl AoMode {
+    pub fn parse(v: &str) -> AoMode {
+        match v.trim().to_ascii_lowercase().as_str() {
+            "on" | "1" | "true" | "yes" => AoMode::On,
+            "off" | "0" | "false" | "no" => AoMode::Off,
+            _ => AoMode::Auto,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AoMode::Auto => "auto",
+            AoMode::On => "on",
+            AoMode::Off => "off",
+        }
+    }
+}
+
+/// The ambient occlusion a chip draws for a setting, pure: `auto` is full on a card of
+/// its own, cheap on a modest card, a flagship Snapdragon and an iPhone, and off on a
+/// weak chip; `on` is respected where it is safe - cheap on a weak desktop chip, a
+/// flagship and an iPhone, full on a modest card - and stays off where it is not
+/// (OpenGL, the Intel-safe profile, an Android chip that is not a flagship: those
+/// arrive here as `ao_max` off, see [`ceiling_for`]). `ao_max` caps the result.
+fn ao_for(picture: Picture, mode: AoMode, ao_max: AoQuality) -> AoQuality {
+    let asked = match (picture, mode) {
+        (_, AoMode::Off) => AoQuality::Off,
+        (Picture::AsAsked, _) => AoQuality::Full,
+        (Picture::Modest, AoMode::Auto) => AoQuality::Cheap,
+        (Picture::Modest, AoMode::On) => AoQuality::Full,
+        (Picture::Ios | Picture::FlagshipAndroid, _) => AoQuality::Cheap,
+        (Picture::Weak, AoMode::Auto) => AoQuality::Off,
+        (Picture::Weak, AoMode::On) => AoQuality::Cheap,
+    };
+    asked.min(ao_max)
+}
+
+/// What ray tracing may cost on a chip at an output size: the reflections' divisor (one
+/// ray per `refl_div` x `refl_div` pixels) and how far meshes are traced. A modest card,
+/// or an output over about 3.7 megapixels (a 4K picture traced 8.3 million shadow and
+/// occlusion rays a frame), traces the reflections at a third and the scene to 280 m;
+/// a card of its own at up to 1440p is exactly as it was. Pure; decided when the ray
+/// tracer first draws (the output size is not known when the device opens) and kept for
+/// the session, as ray tracing itself is a next-start setting.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RtGate {
+    pub refl_div: u32,
+    pub range: f32,
+}
+
+pub(crate) fn rt_gate(modest: bool, pixels: u64, refl_full: bool) -> RtGate {
+    let reduced = modest || pixels > 3_700_000;
+    RtGate {
+        refl_div: if refl_full {
+            1
+        } else if reduced {
+            3
+        } else {
+            2
+        },
+        range: if reduced { 280.0 } else { 420.0 },
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Ceiling {
     pub msaa: u32,
+    /// Whether any ambient occlusion may run at all (`ao_max` is not off).
     pub ssao: bool,
+    /// The most ambient occlusion this chip may draw, however it is asked for.
+    pub ao_max: AoQuality,
+    /// What `ssao=auto` resolves to on this chip.
+    pub ao_auto: AoQuality,
     pub shadow_size: u32,
     pub sample_counts: u32,
     pub puddle_reflections: bool,
+    /// The most anisotropic filtering this chip may draw with.
+    pub anisotropy: u16,
+    /// Whether ray tracing may run at all (never on Android or a weak chip).
+    pub ray_tracing: bool,
+    /// Whether ray tracing is reduced whatever the output size (a modest card).
+    pub rt_reduced: bool,
 }
 
 impl Ceiling {
@@ -370,6 +552,17 @@ impl Ceiling {
             .or_else(|| [8, 4, 2, 1].into_iter().find(|&n| usable(n)))
             .unwrap_or(1)
     }
+
+    /// The ambient occlusion this chip draws for a setting (see [`ao_for`]).
+    pub fn ao_for(&self, mode: AoMode) -> AoQuality {
+        match mode {
+            AoMode::Auto => self.ao_auto,
+            AoMode::Off => AoQuality::Off,
+            // `on` asks for the full one, capped at what the chip may hold; where
+            // `auto` already gives the full one there is nothing more to ask.
+            AoMode::On => AoQuality::Full.min(self.ao_max),
+        }
+    }
 }
 
 pub(super) fn ceiling(info: &wgpu::AdapterInfo, vram: Option<u64>) -> Ceiling {
@@ -379,6 +572,8 @@ pub(super) fn ceiling(info: &wgpu::AdapterInfo, vram: Option<u64>) -> Ceiling {
         &info.name,
         vram,
         amd_opengl_on_windows(info),
+        cfg!(target_os = "android"),
+        cfg!(target_os = "ios"),
     )
 }
 
@@ -388,41 +583,89 @@ fn ceiling_for(
     name: &str,
     vram: Option<u64>,
     amd_gl: bool,
+    android: bool,
+    ios: bool,
 ) -> Ceiling {
-    let ssao = backend != wgpu::Backend::Gl;
+    let gl = backend == wgpu::Backend::Gl;
     let sample_counts = 1 | 2 | 4 | 8;
     if omsi_cfg::flags::OMSI_FULL_GPU.is_set() {
         return Ceiling {
             msaa: 8,
-            ssao,
+            ssao: !gl,
+            ao_max: if gl { AoQuality::Off } else { AoQuality::Full },
+            ao_auto: if gl { AoQuality::Off } else { AoQuality::Full },
             shadow_size: 8192,
             sample_counts,
             puddle_reflections: true,
+            anisotropy: 16,
+            ray_tracing: !android,
+            rt_reduced: false,
         };
     }
     let msaa = if amd_gl { 1 } else { 8 };
-    match picture(backend, device_type, name, vram) {
+    let pic = picture(backend, device_type, name, vram, android, ios);
+    // (the most AO the chip may hold: none on OpenGL - its pipelines are not built -
+    // none on an Android chip that is not a flagship, cheap on a weak desktop chip that
+    // was asked for it, on a flagship and on an iPhone, the full one elsewhere)
+    let ao_max = if gl || (android && pic != Picture::FlagshipAndroid) {
+        AoQuality::Off
+    } else {
+        match pic {
+            Picture::Weak | Picture::Ios | Picture::FlagshipAndroid => AoQuality::Cheap,
+            Picture::Modest | Picture::AsAsked => AoQuality::Full,
+        }
+    };
+    let ao_auto = ao_for(pic, AoMode::Auto, ao_max);
+    let base = Ceiling {
+        msaa,
+        ssao: ao_max != AoQuality::Off,
+        ao_max,
+        ao_auto,
+        shadow_size: 8192,
+        sample_counts,
+        puddle_reflections: true,
+        anisotropy: 16,
+        ray_tracing: !android,
+        rt_reduced: false,
+    };
+    match pic {
         Picture::Weak => Ceiling {
             msaa: 1,
-            ssao: false,
             shadow_size: 1024,
-            sample_counts,
             puddle_reflections: false,
+            ray_tracing: false,
+            ..base
         },
         Picture::Modest => Ceiling {
             msaa: msaa.min(2),
-            ssao: false,
             shadow_size: 2048,
-            sample_counts,
-            puddle_reflections: true,
+            rt_reduced: true,
+            ..base
         },
-        Picture::AsAsked => Ceiling {
-            msaa,
-            ssao,
-            shadow_size: 8192,
-            sample_counts,
-            puddle_reflections: true,
+        Picture::Ios => Ceiling {
+            msaa: msaa.min(2),
+            shadow_size: 2048,
+            rt_reduced: true,
+            ..base
         },
+        Picture::FlagshipAndroid => Ceiling {
+            msaa: msaa.min(2),
+            shadow_size: 2048,
+            anisotropy: 8,
+            ray_tracing: false,
+            ..base
+        },
+        Picture::AsAsked => base,
+    }
+}
+
+/// The anisotropy drawn with: 16 where a temporal upscaler that wants it runs, else as
+/// asked, never past the chip's ceiling.
+fn anisotropy_with_temporal(asked: u16, ceiling: u16, temporal_wants_full: bool) -> u16 {
+    if temporal_wants_full {
+        16.min(ceiling)
+    } else {
+        asked.min(ceiling)
     }
 }
 
@@ -434,8 +677,51 @@ pub(super) fn lighter_picture(
     vram: Option<u64>,
     options: RenderOptions,
 ) -> RenderOptions {
+    lighter_picture_on(
+        info,
+        vram,
+        options,
+        cfg!(target_os = "android"),
+        cfg!(target_os = "ios"),
+    )
+}
+
+fn lighter_picture_on(
+    info: &wgpu::AdapterInfo,
+    vram: Option<u64>,
+    options: RenderOptions,
+    android: bool,
+    ios: bool,
+) -> RenderOptions {
+    let ceiling = ceiling_for(
+        info.backend,
+        info.device_type,
+        &info.name,
+        vram,
+        amd_opengl_on_windows(info),
+        android,
+        ios,
+    );
+    let ao = ceiling.ao_for(options.ssao_mode);
+    // (DLSS and FSR 3 on Windows reconstruct from a smaller picture: their own guidance
+    // is the full 16x anisotropy with the mip bias, whatever the preset left it at; the
+    // chip's ceiling still caps it, and no other upscaler - and no phone - is raised)
+    let anisotropy = anisotropy_with_temporal(
+        options.anisotropy,
+        ceiling.anisotropy,
+        cfg!(windows)
+            && matches!(
+                options.temporal.map(|t| t.upscaler),
+                Some(TemporalUpscaler::Dlss | TemporalUpscaler::Fsr3)
+            ),
+    );
     let options = RenderOptions {
-        ssao: options.ssao && info.backend != wgpu::Backend::Gl,
+        ssao: ao != AoQuality::Off,
+        ssao_quality: ao,
+        anisotropy,
+        ray_tracing: options.ray_tracing && ceiling.ray_tracing,
+        rt_gi: options.rt_gi && ceiling.ray_tracing,
+        rt_reduced: ceiling.rt_reduced,
         ..options
     };
     if omsi_cfg::flags::OMSI_FULL_GPU.is_set() {
@@ -450,11 +736,23 @@ pub(super) fn lighter_picture(
     } else {
         options
     };
-    match picture(info.backend, info.device_type, &info.name, vram) {
+    match picture(
+        info.backend,
+        info.device_type,
+        &info.name,
+        vram,
+        android,
+        ios,
+    ) {
         Picture::Weak => {
             log::warn!(
-                "{}: a small or shared graphics chip - no SSAO, no MSAA, no puddle reflections, no ray tracing, shadow maps of at most 1024 (OMSI_FULL_GPU=1 keeps the settings)",
-                info.name
+                "{}: a small or shared graphics chip - no MSAA, no puddle reflections, no ray tracing, shadow maps of at most 1024{} (OMSI_FULL_GPU=1 keeps the settings)",
+                info.name,
+                if ao == AoQuality::Off {
+                    ", no ambient occlusion"
+                } else {
+                    ", cheap ambient occlusion as asked for"
+                }
             );
             // (ray tracing too: the processor's graphics of the newer laptops - Radeon 680M
             // and 780M, Intel Arc - offer ray queries, but the scene's acceleration structures
@@ -462,25 +760,37 @@ pub(super) fn lighter_picture(
             // they ran it out of memory and lost the device, at a few frames a second)
             RenderOptions {
                 msaa: 1,
-                ssao: false,
                 shadow_size: options.shadow_size.min(1024),
                 street_light: options.street_light.or(Some(false)),
                 puddle_reflections: false,
-                ray_tracing: false,
-                rt_gi: false,
                 ..options
             }
         }
-        Picture::Modest => {
+        Picture::Modest | Picture::Ios => {
             log::info!(
-                "{}: {} MB of its own - no SSAO, at most 2x MSAA and 2048 shadow maps (OMSI_FULL_GPU=1 keeps the settings)",
+                "{}: {} MB of its own - at most 2x MSAA and 2048 shadow maps, ambient occlusion {:?} (OMSI_FULL_GPU=1 keeps the settings)",
                 info.name,
-                vram.unwrap_or(0)
+                vram.unwrap_or(0),
+                ao
             );
             RenderOptions {
                 msaa: options.msaa.min(2),
-                ssao: false,
                 shadow_size: options.shadow_size.min(2048),
+                street_light: options.street_light.or(Some(false)),
+                ..options
+            }
+        }
+        Picture::FlagshipAndroid => {
+            log::info!(
+                "{}: a flagship Snapdragon (Adreno {:?}) - at most 2x MSAA, 2048 shadow maps and 8x anisotropy, cheap ambient occlusion, puddle reflections as asked, no ray tracing (OMSI_FULL_GPU=1 keeps the settings)",
+                info.name,
+                parse_adreno_model(&info.name)
+            );
+            RenderOptions {
+                msaa: options.msaa.min(2),
+                shadow_size: options.shadow_size.min(2048),
+                // (the street light's bounce is a phone's thermal budget spent on a
+                // second full picture a frame: `auto` stays off even here)
                 street_light: options.street_light.or(Some(false)),
                 ..options
             }
@@ -680,9 +990,31 @@ impl Renderer {
 #[cfg(all(test, not(target_os = "android")))]
 mod tests {
     use super::{
-        Ceiling, GpuMemory, Picture, Seen, allowance_with_ram, ceiling_for, chip_name,
-        dxgi_names_card, one_card, picture, shared_cap_mb, shared_chip_by_name,
+        AoMode, AoQuality, Ceiling, GpuMemory, Picture, Seen, allowance_with_ram,
+        anisotropy_with_temporal, ceiling_for as ceiling_on, chip_name, dxgi_names_card,
+        lighter_picture_on, one_card, parse_adreno_model, picture as picture_on, rt_gate,
+        shared_cap_mb, shared_chip_by_name,
     };
+
+    /// A desktop chip's picture (the phones pass their flags explicitly below).
+    fn picture(
+        backend: Backend,
+        device_type: DeviceType,
+        name: &str,
+        vram: Option<u64>,
+    ) -> Picture {
+        picture_on(backend, device_type, name, vram, false, false)
+    }
+
+    fn ceiling_for(
+        backend: Backend,
+        device_type: DeviceType,
+        name: &str,
+        vram: Option<u64>,
+        amd_gl: bool,
+    ) -> Ceiling {
+        ceiling_on(backend, device_type, name, vram, amd_gl, false, false)
+    }
     use wgpu::{Backend, DeviceType};
 
     /// The game's bound on the card: the setting and nine tenths of the driver's budget,
@@ -899,29 +1231,44 @@ mod tests {
             Ceiling {
                 msaa: 8,
                 ssao: true,
+                ao_max: AoQuality::Full,
+                ao_auto: AoQuality::Full,
                 shadow_size: 8192,
                 sample_counts: all,
-                puddle_reflections: true
+                puddle_reflections: true,
+                anisotropy: 16,
+                ray_tracing: true,
+                rt_reduced: false
             }
         );
         assert_eq!(
             c(Backend::Vulkan, DeviceType::DiscreteGpu, Some(4076), false),
             Ceiling {
                 msaa: 2,
-                ssao: false,
+                ssao: true,
+                ao_max: AoQuality::Full,
+                ao_auto: AoQuality::Cheap,
                 shadow_size: 2048,
                 sample_counts: all,
-                puddle_reflections: true
+                puddle_reflections: true,
+                anisotropy: 16,
+                ray_tracing: true,
+                rt_reduced: true
             }
         );
         assert_eq!(
             c(Backend::Dx12, DeviceType::IntegratedGpu, Some(8192), false),
             Ceiling {
                 msaa: 1,
-                ssao: false,
+                ssao: true,
+                ao_max: AoQuality::Cheap,
+                ao_auto: AoQuality::Off,
                 shadow_size: 1024,
                 sample_counts: all,
-                puddle_reflections: false
+                puddle_reflections: false,
+                anisotropy: 16,
+                ray_tracing: false,
+                rt_reduced: false
             }
         );
         assert_eq!(
@@ -929,9 +1276,14 @@ mod tests {
             Ceiling {
                 msaa: 1,
                 ssao: false,
+                ao_max: AoQuality::Off,
+                ao_auto: AoQuality::Off,
                 shadow_size: 8192,
                 sample_counts: all,
-                puddle_reflections: true
+                puddle_reflections: true,
+                anisotropy: 16,
+                ray_tracing: true,
+                rt_reduced: false
             }
         );
     }
@@ -941,9 +1293,14 @@ mod tests {
         let apple = Ceiling {
             msaa: 8,
             ssao: true,
+            ao_max: AoQuality::Cheap,
+            ao_auto: AoQuality::Cheap,
             shadow_size: 8192,
             sample_counts: 1 | 4,
             puddle_reflections: true,
+            anisotropy: 16,
+            ray_tracing: true,
+            rt_reduced: true,
         };
         assert_eq!(
             apple.msaa_for(2),
@@ -954,10 +1311,15 @@ mod tests {
         assert_eq!(apple.msaa_for(8), 4);
         let modest = Ceiling {
             msaa: 2,
-            ssao: false,
+            ssao: true,
+            ao_max: AoQuality::Full,
+            ao_auto: AoQuality::Cheap,
             shadow_size: 2048,
             sample_counts: 1 | 2 | 4 | 8,
             puddle_reflections: true,
+            anisotropy: 16,
+            ray_tracing: true,
+            rt_reduced: true,
         };
         assert_eq!(modest.msaa_for(4), 2);
         assert_eq!(modest.msaa_for(2), 2);
@@ -1169,5 +1531,251 @@ mod tests {
             None
         );
         assert_eq!(one_card(&[]), None);
+    }
+    /// A flagship Snapdragon no longer draws as the weakest Adreno there is, and no
+    /// other phone chip is unlocked by its name.
+    #[test]
+    fn a_flagship_snapdragon_is_its_own_tier() {
+        for (name, model) in [
+            ("Adreno (TM) 650", Some(650)),
+            ("Adreno 720", Some(720)),
+            ("Adreno (TM) 730", Some(730)),
+            ("Adreno (TM) 740", Some(740)),
+            ("Adreno (TM) 830", Some(830)),
+            ("Mali-G78", None),
+            ("", None),
+            ("Adreno", None),
+        ] {
+            assert_eq!(parse_adreno_model(name), model, "{name}");
+        }
+        let on_android = |name| {
+            picture_on(
+                Backend::Vulkan,
+                DeviceType::IntegratedGpu,
+                name,
+                None,
+                true,
+                false,
+            )
+        };
+        assert_eq!(on_android("Adreno (TM) 650"), Picture::Weak);
+        assert_eq!(on_android("Adreno 720"), Picture::Weak);
+        assert_eq!(on_android("Adreno (TM) 730"), Picture::FlagshipAndroid);
+        assert_eq!(on_android("Adreno (TM) 740"), Picture::FlagshipAndroid);
+        assert_eq!(on_android("Adreno (TM) 830"), Picture::FlagshipAndroid);
+        assert_eq!(on_android("Mali-G715"), Picture::Weak);
+        assert_eq!(on_android(""), Picture::Weak);
+        // on OpenGL a flagship stays weak: the SSAO pipelines are not built there
+        assert_eq!(
+            picture_on(
+                Backend::Gl,
+                DeviceType::Other,
+                "Adreno (TM) 830",
+                None,
+                true,
+                false
+            ),
+            Picture::Weak
+        );
+        // the ceiling: what the preset asked for, capped, and never ray tracing
+        let c = ceiling_on(
+            Backend::Vulkan,
+            DeviceType::IntegratedGpu,
+            "Adreno (TM) 830",
+            None,
+            false,
+            true,
+            false,
+        );
+        assert_eq!(c.msaa, 2);
+        assert_eq!(c.shadow_size, 2048);
+        assert_eq!(c.anisotropy, 8);
+        assert!(c.puddle_reflections);
+        assert!(!c.ray_tracing);
+        assert_eq!(c.ao_auto, AoQuality::Cheap);
+        assert_eq!(c.ao_max, AoQuality::Cheap);
+        // a non-flagship Android chip: no AO however it is asked for, no ray tracing
+        let c = ceiling_on(
+            Backend::Vulkan,
+            DeviceType::IntegratedGpu,
+            "Adreno (TM) 650",
+            None,
+            false,
+            true,
+            false,
+        );
+        assert_eq!(c.ao_max, AoQuality::Off);
+        assert_eq!(c.ao_for(AoMode::On), AoQuality::Off);
+        assert!(!c.ray_tracing && !c.puddle_reflections);
+    }
+
+    /// The flagship's lighter picture: the preset's own choices stand (puddle
+    /// reflections on), the caps bite, ray tracing and the street light's `auto` do not.
+    #[test]
+    fn a_flagships_picture_is_capped_not_weakened() {
+        let info = wgpu::AdapterInfo {
+            name: "Adreno (TM) 740".into(),
+            vendor: 0,
+            device: 0,
+            device_type: DeviceType::IntegratedGpu,
+            device_pci_bus_id: String::new(),
+            driver: String::new(),
+            driver_info: String::new(),
+            backend: Backend::Vulkan,
+            subgroup_min_size: 0,
+            subgroup_max_size: 0,
+            transient_saves_memory: false,
+        };
+        let asked = super::RenderOptions {
+            msaa: 4,
+            anisotropy: 16,
+            shadow_size: 4096,
+            ray_tracing: true,
+            rt_gi: true,
+            street_light: None,
+            puddle_reflections: true,
+            ..super::RenderOptions::default()
+        };
+        let o = lighter_picture_on(&info, None, asked, true, false);
+        assert_eq!(o.msaa, 2);
+        assert_eq!(o.anisotropy, 8);
+        assert_eq!(o.shadow_size, 2048);
+        assert!(o.puddle_reflections, "as the preset asked");
+        assert!(!o.ray_tracing && !o.rt_gi, "never on Android");
+        assert_eq!(o.street_light, Some(false), "auto stays off on a phone");
+        assert_eq!(o.ssao_quality, AoQuality::Cheap);
+        assert!(o.ssao);
+        // asked for explicitly, the street light is the player's to spend
+        let o = lighter_picture_on(
+            &info,
+            None,
+            super::RenderOptions {
+                street_light: Some(true),
+                ..asked
+            },
+            true,
+            false,
+        );
+        assert_eq!(o.street_light, Some(true));
+    }
+
+    /// `ssao=auto|on|off` against every tier: auto is full only on a card of its own,
+    /// cheap on a modest card, a flagship and an iPhone, off on a weak chip; `on` is
+    /// respected where safe and stays off on OpenGL and a non-flagship Android chip.
+    #[test]
+    fn the_ambient_occlusion_resolves_by_tier() {
+        let ceiling = |backend, device_type, name, vram, android, ios| {
+            ceiling_on(backend, device_type, name, vram, false, android, ios)
+        };
+        let big = ceiling(
+            Backend::Vulkan,
+            DeviceType::DiscreteGpu,
+            "",
+            Some(16304),
+            false,
+            false,
+        );
+        let modest = ceiling(
+            Backend::Vulkan,
+            DeviceType::DiscreteGpu,
+            "",
+            Some(4076),
+            false,
+            false,
+        );
+        let weak = ceiling(
+            Backend::Dx12,
+            DeviceType::IntegratedGpu,
+            "",
+            Some(8192),
+            false,
+            false,
+        );
+        let gl = ceiling(
+            Backend::Gl,
+            DeviceType::Other,
+            "AMD Radeon RX 7900 XT",
+            Some(20421),
+            false,
+            false,
+        );
+        let flagship = ceiling(
+            Backend::Vulkan,
+            DeviceType::IntegratedGpu,
+            "Adreno (TM) 830",
+            None,
+            true,
+            false,
+        );
+        let android_weak = ceiling(
+            Backend::Vulkan,
+            DeviceType::IntegratedGpu,
+            "Mali-G78",
+            None,
+            true,
+            false,
+        );
+        let iphone = ceiling(
+            Backend::Metal,
+            DeviceType::IntegratedGpu,
+            "Apple A17 Pro",
+            None,
+            false,
+            true,
+        );
+        use AoMode::{Auto, Off, On};
+        use AoQuality::{Cheap, Full};
+        for (c, auto, on) in [
+            (big, Full, Full),
+            (modest, Cheap, Full),
+            (weak, AoQuality::Off, Cheap),
+            (gl, AoQuality::Off, AoQuality::Off),
+            (flagship, Cheap, Cheap),
+            (android_weak, AoQuality::Off, AoQuality::Off),
+            (iphone, Cheap, Cheap),
+        ] {
+            assert_eq!(c.ao_for(Auto), auto, "{c:?}");
+            assert_eq!(c.ao_for(On), on, "{c:?}");
+            assert_eq!(c.ao_for(Off), AoQuality::Off, "{c:?}");
+        }
+        // the cheap one's shape, and the governor's ladder
+        assert_eq!((Cheap.divisor(), Cheap.samples()), (4, 8));
+        assert_eq!((Full.divisor(), Full.samples()), (2, 12));
+        assert_eq!(Full.lighter(), Cheap);
+        assert_eq!(Cheap.lighter(), AoQuality::Off);
+        // the setting's words, the old boolean's included
+        assert_eq!(AoMode::parse("auto"), Auto);
+        assert_eq!(AoMode::parse("1"), On);
+        assert_eq!(AoMode::parse("0"), Off);
+        assert_eq!(AoMode::parse("broken"), Auto);
+    }
+
+    /// Ray tracing's gate: a modest card or a picture over 3.7 megapixels traces the
+    /// reflections at a third and the scene to 280 m; a card of its own at 1440p is
+    /// exactly as it was.
+    #[test]
+    fn ray_tracing_is_reduced_on_a_modest_card_or_a_big_picture() {
+        let full = rt_gate(false, 2560 * 1440, false);
+        assert_eq!((full.refl_div, full.range), (2, 420.0));
+        assert_eq!(rt_gate(false, 1920 * 1080, false), full);
+        let reduced = rt_gate(true, 1920 * 1080, false);
+        assert_eq!((reduced.refl_div, reduced.range), (3, 280.0));
+        assert_eq!(rt_gate(false, 3840 * 2160, false), reduced, "4K");
+        assert_eq!(rt_gate(false, 3440 * 1440, false), reduced, "ultrawide 1440p is 4.95 Mpx");
+        // the full-reflections switch still wins the divisor, not the range
+        let asked = rt_gate(true, 3840 * 2160, true);
+        assert_eq!((asked.refl_div, asked.range), (1, 280.0));
+    }
+
+    #[test]
+    fn anisotropy_is_full_only_where_a_temporal_upscaler_wants_it() {
+        assert_eq!(anisotropy_with_temporal(8, 16, true), 16);
+        assert_eq!(
+            anisotropy_with_temporal(8, 8, true),
+            8,
+            "the ceiling caps it"
+        );
+        assert_eq!(anisotropy_with_temporal(8, 16, false), 8);
+        assert_eq!(anisotropy_with_temporal(16, 8, false), 8);
     }
 }

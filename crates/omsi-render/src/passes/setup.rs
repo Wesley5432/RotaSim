@@ -217,16 +217,31 @@ impl Renderer {
         } else {
             (full_w, full_h)
         };
-        // FXAA on the plain graphics too, where there is no multisampling to smooth the
-        // edges (the Enhanced path has it in its post passes): the picture is drawn into a
-        // texture of the window's size and smoothed on its way to the window, the HUD after
-        let vanilla_fxaa = with_overlays
+        // Post anti-aliasing on the plain graphics too (the Enhanced path has it in its
+        // post passes): the picture is drawn into a texture of its own and smoothed on
+        // its way to the window, the HUD after. The choice is honoured at any MSAA and
+        // any render scale (post_aa.rs); SMAA reads the picture's sRGB values as they
+        // are stored, which a plain-format window or OpenGL cannot hand it - FXAA then,
+        // as when its passes could not be made.
+        let classic_choice = PostAaChoice::of(self.options.fxaa, self.smaa_on);
+        let classic_aa = if with_overlays
             && !temporal_frame
-            && (width, height) == (full_w, full_h)
-            && self.options.fxaa
-            && self.options.msaa <= 1
             && !(lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced)
-            && !env.no_fxaa;
+            && !env.no_fxaa
+        {
+            let smaa_available = classic_choice == PostAaChoice::Smaa
+                && self.format.is_srgb()
+                && !gl_backend()
+                && self.smaa_ready();
+            post_aa_effect(
+                PostAaPath::Classic,
+                self.options.msaa,
+                classic_choice,
+                smaa_available,
+            )
+        } else {
+            PostAaEffect::None
+        };
         let blur = self.driving_blur_amount(with_overlays && projection.is_none());
         // Rain films are drawn after copying the clean current-frame scene. Classic
         // graphics need a sampleable scene target too, even without puddles or scaling.
@@ -271,7 +286,7 @@ impl Renderer {
         // (the classic picture with the puddles' reflections has its films drawn on its own
         // HDR target and copied from there: the window takes it straight from its present)
         let scaled = (width, height) != (full_w, full_h)
-            || vanilla_fxaa
+            || classic_aa != PostAaEffect::None
             || (glass_on && !masked_frame)
             || temporal_frame
             || blur > 0.0;
@@ -457,7 +472,7 @@ impl Renderer {
             temporal_frame,
             width,
             height,
-            vanilla_fxaa,
+            classic_aa,
             motion_blur: blur,
             glass_on,
             scaled,
@@ -685,7 +700,10 @@ impl Renderer {
                 lighting.cloud_density,
                 lighting.cloud_offset[0],
                 lighting.cloud_offset[1],
-                // (2: the traced lighting, full size, see `ao_at`)
+                // (2: the traced lighting, full size, see `ao_at`; 1 the AO at half
+                // size, 1.25 the cheap AO at a quarter: `ao_upsampled` reads the
+                // divisor back out of it, and every other test is a threshold the
+                // quarter value sits on the AO side of)
                 if rt_frame
                     && self.options.rt_gi
                     && self.rt.as_ref().is_some_and(|r| r.gi_view().is_some())
@@ -693,6 +711,8 @@ impl Renderer {
                     3.0
                 } else if rt_frame {
                     2.0
+                } else if ao_on && self.ao_quality() == AoQuality::Cheap {
+                    1.25
                 } else if ao_on {
                     1.0
                 } else {

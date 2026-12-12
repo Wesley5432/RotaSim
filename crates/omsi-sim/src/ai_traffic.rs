@@ -50,6 +50,7 @@ mod request_tests;
 #[cfg(test)]
 mod scenario_tests;
 pub mod scenery;
+pub mod separation;
 #[cfg(test)]
 pub(crate) mod service_tests;
 pub mod setup;

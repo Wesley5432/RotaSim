@@ -910,8 +910,7 @@ fn settings_defaults_and_automatic_values() {
     // current file's 0 is a choice and stays (and is written back as version 6)
     assert_eq!(settings_from_text(None)["realistic_road_physics"], true);
     assert_eq!(
-        settings_from_text(Some("version=5\nrealistic_road_physics=0\n"))
-            ["realistic_road_physics"],
+        settings_from_text(Some("version=5\nrealistic_road_physics=0\n"))["realistic_road_physics"],
         true
     );
     let chosen = settings_from_text(Some("version=6\nrealistic_road_physics=0\n"));
