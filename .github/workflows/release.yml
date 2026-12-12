@@ -1,7 +1,8 @@
 # Builds openOMSI for Windows and Linux (x64, ARM64), macOS (Apple silicon, Intel) and Android
 # (plus the dedicated server for Linux and Windows) when a maintainer runs it from main
-# (Actions -> Release -> Run workflow) and publishes them as the beta (pre-release)
-# v<MAJOR.MINOR.PATCH>; promote.yml makes a tested beta the stable release. A push to main
+# (Actions -> Release -> Run workflow) and publishes them as v<MAJOR.MINOR.PATCH> on the
+# channel chosen there: beta (pre-release, the default) or stable; promote.yml makes a
+# tested beta the stable release. A push to main
 # builds every platform and publishes nothing. See docs/VERSIONING.md.
 # Pull requests build Windows x64, macOS (Apple silicon), Linux x64 and Android, without publishing;
 # the label ci:all-platforms builds all seven (from the next push or run).
@@ -26,6 +27,11 @@ on:
         description: Also build the optional Inno Setup Windows installer
         type: boolean
         default: false
+      channel:
+        description: Publish as beta (pre-release, testers) or stable (everyone)
+        type: choice
+        default: beta
+        options: [beta, stable]
 
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
@@ -610,9 +616,19 @@ jobs:
           printf '302a300506032b6570032100%s' "$key" | xxd -r -p > "$RUNNER_TEMP/update-key.der"
           xxd -r -p "$m.sig" > "$RUNNER_TEMP/manifest.sig"
           openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey "$RUNNER_TEMP/update-key.der" -in "$m" -sigfile "$RUNNER_TEMP/manifest.sig"
-      - name: Publish v${{ needs.version.outputs.version }} (beta)
+      - name: Publish v${{ needs.version.outputs.version }} (${{ inputs.channel || 'beta' }})
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          ONLY: ${{ inputs.only }}
         run: |
           ls -l out
+          channel="$CHANNEL"
+          if [ -z "$channel" ]; then channel=beta; fi
+          if [ "$channel" = stable ] && [ -n "$ONLY" ] && [ "$ONLY" != all ]; then
+            echo "::error::a stable release needs every platform (only=all): a one-platform release cannot be the stable one"
+            exit 1
+          fi
+          echo "Publishing v$VERSION on the $channel channel"
           if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
             gh release delete "v$VERSION" --yes
           fi
@@ -634,8 +650,10 @@ jobs:
           cd out
           files=$(ls *.zip *.apk *.dmg *.exe *-manifest.json *-manifest.json.sig 2>/dev/null || true)
           sha256sum $files > SHA256SUMS
+          prerelease=""
+          if [ "$channel" != stable ]; then prerelease=--prerelease; fi
           gh release create "v$VERSION" $files SHA256SUMS \
             --verify-tag \
-            --prerelease \
+            $prerelease \
             --title "RotaSim $VERSION" \
             --notes-file ../notes.md
