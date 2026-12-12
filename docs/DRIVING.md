@@ -288,6 +288,11 @@ macOS does not let a game keep the cursor in its window). A graphics tablet's pe
 
 ### The steering keys
 
+By default the steering keys turn the wheel quickest standing still — from the middle to
+full lock in about 2 seconds, for manoeuvring in a terminus — and more slowly the faster
+the bus goes, about 3.7 seconds to full lock at 50 km/h. Let go, and the wheel comes back
+by itself as the castor pulls it: slowly standing still, more strongly while rolling.
+
 Three switches in **Settings → Driving** change how the steering keys behave (all off by
 default):
 
