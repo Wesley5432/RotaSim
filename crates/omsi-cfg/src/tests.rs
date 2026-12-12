@@ -321,6 +321,13 @@ fn utf16() {
     }
     let f = CfgFile::from_bytes("g.cfg", &b);
     assert_eq!(f.lines, vec!["[name]", "Grundorf"]);
+    // the same file saved big-endian, as some editors offer beside Windows' little-endian
+    let mut b = vec![0xFE, 0xFF];
+    for c in "[name]\r\nGrundorf".encode_utf16() {
+        b.extend_from_slice(&c.to_be_bytes());
+    }
+    let f = CfgFile::from_bytes("g.cfg", &b);
+    assert_eq!(f.lines, vec!["[name]", "Grundorf"]);
 }
 
 /// A pack dropped into `Mods/` is used where it lies, before the content folder's own tree

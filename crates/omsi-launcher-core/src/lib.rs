@@ -3224,7 +3224,9 @@ pub fn effective_mode(v: &Value) -> &'static str {
 /// glow of lights, the street light and the reflections in full, Max every light's shadows and the
 /// mirrors drawn as the picture, Ultra Real-Time Ray Tracing on top of all of it. Each is a step up in cost and the
 /// light's own shadows (cached tiles, a handful of passes) are far from the dearest of them. The
-/// texture memory is left as it is.
+/// texture memory is left as it is. The edges smooth as the level rises too: Medium and up
+/// switch SMAA on (an old `post_aa=off` no longer survives the preset), High and up take
+/// 4x MSAA and 16x anisotropy, Photorealistic 8x MSAA.
 ///
 /// RotaSim: Photorealistic is Ultra and everything Enhanced draws for a picture closer to a
 /// photograph - the ray-traced bounce light, the ground's relief, road dirt where it lands, the
@@ -3243,9 +3245,9 @@ pub fn graphics_presets() -> [(&'static str, Value); 7] {
         "enhanced",
         "enhanced",
     ];
-    let msaa = [1, 2, 2, 4, 4, 4, 4];
+    let msaa = [1, 2, 4, 4, 4, 4, 8];
     let scale = ["0.75", "auto", "auto", "auto", "auto", "auto", "auto"];
-    let anisotropy = [2, 8, 8, 8, 16, 16, 16];
+    let anisotropy = [2, 8, 16, 16, 16, 16, 16];
     let shadow = [512, 2048, 2048, 2048, 4096, 4096, 4096];
     let mirror = [128, 256, 256, 512, 512, 512, 512];
     let refresh = ["eco", "full", "full", "full", "full", "full", "full"];
@@ -3270,7 +3272,7 @@ pub fn graphics_presets() -> [(&'static str, Value); 7] {
             "mirror_size": mirror[i], "mirror_refresh": refresh[i], "mirror_quality": mirror_quality[i], "render_scale": scale[i],
             "detail_textures": !low, "ssao": !low, "shadows": !low, "reflections": 1.0, "road_glare": 1.0, "traffic_headlights": 1.0,
             "light_shadows": light_shadows[i], "cloud_shadows": i >= 3, "light_glow": i >= 3, "volumetric_fog": true,
-            "street_light": street_light[i], "puddles": puddles[i], "enhance_3d": enhance_3d[i],
+            "street_light": street_light[i], "puddles": puddles[i], "enhance_3d": enhance_3d[i], "post_aa": "smaa",
         });
         let mut preset = preset;
         // (Photorealistic: all Enhanced has on top of Ultra)
@@ -3290,9 +3292,11 @@ pub fn graphics_presets() -> [(&'static str, Value); 7] {
             }
         }
         // (Low is Vanilla, which draws no ambient occlusion or detail grain: it leaves them as
-        // they are. Sun shadows are a separate choice: Low starts them off, the other presets on)
+        // they are, and the post anti-aliasing too. Sun shadows are a separate choice: Low
+        // starts them off, the other presets on. Medium and up switch SMAA on: a preset that
+        // left an old `post_aa=off` standing kept the jagged edges it was chosen to smooth)
         if low {
-            for k in ["ssao", "detail_textures"] {
+            for k in ["ssao", "detail_textures", "post_aa"] {
                 preset.as_object_mut().map(|o| o.remove(k));
             }
         }
@@ -3326,6 +3330,16 @@ pub fn puddles(x: &str) -> &'static str {
         "off" | "0" | "none" => "off",
         "low" => "low",
         _ => "high",
+    }
+}
+
+/// The post anti-aliasing: `off`, `smaa`, else `fxaa` (as the game's `settings::post_aa`;
+/// a file without the line keeps the default, SMAA, in `graphics_and_interface_defaults`).
+fn post_aa(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "off" | "0" | "none" | "false" => "off",
+        "smaa" => "smaa",
+        _ => "fxaa",
     }
 }
 
@@ -3556,6 +3570,7 @@ fn graphics_and_interface_defaults(v: &mut Value) {
     v["traffic_headlights"] = json!(1.0);
     v["puddles"] = json!("high"); // (apart: the literal above is at the json! macro's recursion limit)
     v["vehicle_smoke"] = json!("all");
+    v["post_aa"] = json!("smaa");
 }
 
 /// `passenger_weight_kg` or `passenger_weight_spread` as the settings text has it.
@@ -3986,6 +4001,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "rain_quality" => v[&k] = json!(rain_quality(val)),
             "vehicle_smoke" => v[&k] = json!(vehicle_smoke(val)),
             "puddles" => v[&k] = json!(puddles(val)),
+            "post_aa" => v[&k] = json!(post_aa(val)),
             "upscaler" => v[&k] = json!(upscaler_word(val)),
             "upscale_quality" => v[&k] = json!(omsi_cfg::upscaler_files::quality_word(val)),
             "frame_generation" => {
@@ -5597,7 +5613,8 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         head_tracking_value("head_tracking_dead_zone", v.get("head_tracking_dead_zone").and_then(|x| x.as_f64())),
     ));
     text.push_str(&format!(
-        "upscaler={}\nupscale_quality={}\nframe_generation={}\nfsr_quality={}\nfsr_sharpness={}\ndlss_sharpness={}\n",
+        "post_aa={}\nupscaler={}\nupscale_quality={}\nframe_generation={}\nfsr_quality={}\nfsr_sharpness={}\ndlss_sharpness={}\n",
+        post_aa(v.get("post_aa").and_then(|x| x.as_str()).unwrap_or("smaa")),
         upscaler_word(v.get("upscaler").and_then(|x| x.as_str()).unwrap_or("")),
         omsi_cfg::upscaler_files::quality_word(
             v.get("upscale_quality")

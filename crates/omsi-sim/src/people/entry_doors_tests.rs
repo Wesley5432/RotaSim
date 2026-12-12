@@ -394,3 +394,42 @@ fn player_default_as_bus_ticket_buyers_keep_fallback_when_all_doors_are_noticket
     h.entry_doors = EntryDoors::AsBus;
     assert!(door_chosen(&mut h, &bus).is_some());
 }
+
+/// A car or lorry mod (the app-driver and trucker modes) that ships
+/// `Model/passengercabin.cfg` and `Model/paths.cfg` without declaring
+/// `[passengercabin]` / `[paths]` in its .bus - or declaring files that are not
+/// there - still gets its cabin: the passenger walks the mod's own path network
+/// to its own seat instead of the vehicle having no cabin at all.
+#[test]
+fn an_undeclared_cabin_in_the_model_folder_is_found() {
+    for (tag, bus) in [
+        ("undeclared", "[boundingbox]\n1.9\n4.5\n1.6\n0\n0\n0.8\n"),
+        (
+            "missing-declared",
+            "[boundingbox]\n1.9\n4.5\n1.6\n0\n0\n0.8\n\n[passengercabin]\nModel/gone.cfg\n\n[paths]\nModel/gone_paths.cfg\n",
+        ),
+    ] {
+        let dir =
+            std::env::temp_dir().join(format!("omsi-cabin-discovery-{tag}-{}", std::process::id()));
+        let model = dir.join("Model");
+        std::fs::create_dir_all(&model).unwrap();
+        std::fs::write(dir.join("car.bus"), bus).unwrap();
+        std::fs::write(
+            model.join("paths.cfg"),
+            "[pathpnt]\n0.8\n1.2\n0.3\n\n[pathpnt]\n0.3\n1.2\n0.4\n\n[pathlink]\n0\n1\n",
+        )
+        .unwrap();
+        std::fs::write(
+            model.join("passengercabin.cfg"),
+            "[entry]\n0\n\n[exit]\n0\n\n[passpos]\n0.35\n0.6\n0.75\n0.45\n0\n",
+        )
+        .unwrap();
+        let def = omsi_vehicle::Vehicle::load(&dir.join("car.bus")).unwrap();
+        let cabin = Cabin::load_train(&[(&def, Vec3::ZERO, f32::INFINITY, false)])
+            .unwrap_or_else(|| panic!("{tag}: no cabin"));
+        assert_eq!(cabin.entries.len(), 1, "{tag}");
+        assert_eq!(cabin.seats.len(), 1, "{tag}");
+        assert_eq!(cabin.graph.points.len(), 2, "{tag}: the mod's own paths");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}

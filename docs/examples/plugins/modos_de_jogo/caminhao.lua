@@ -196,6 +196,44 @@ local function entregar()
 end
 
 -- ---------------------------------------------------------------------------------------
+-- A carga dinâmica no mod
+--
+-- Um mod de caminhão que modela a carga (caçamba, baú, tanque) pode mostrar/esconder ou
+-- animar a malha dela pela variável de script `carga_dinamica` (0 = vazio, 1 = cheio;
+-- também aceitamos `dynamic_load` e `cargo_load`): durante o carregamento ela sobe de 0
+-- a 1, na entrega fica 1 e no descarregamento desce a 0, para a carga aparecer aos
+-- poucos em vez de surgir pronta. Mod sem nenhuma dessas variáveis: nada acontece, o
+-- frete segue como antes (só o peso na física).
+
+local VARIAVEIS_CARGA = { "carga_dinamica", "dynamic_load", "cargo_load" }
+local carga_mostrada = nil -- última fração mandada ao mod
+
+local function mostrar_carga(fracao)
+  fracao = math.max(0, math.min(1, fracao or 0))
+  if carga_mostrada and math.abs(carga_mostrada - fracao) < 0.01 and fracao ~= 0 and fracao ~= 1 then
+    return
+  end
+  carga_mostrada = fracao
+  if not (omsi.bus and omsi.bus.get_vars and omsi.bus.set_vars) then return end
+  local ok, vars = pcall(omsi.bus.get_vars, VARIAVEIS_CARGA)
+  if not ok or type(vars) ~= "table" then return end
+  local valores = {}
+  for _, nome in ipairs(VARIAVEIS_CARGA) do
+    if vars[nome] ~= nil then valores[nome] = fracao end
+  end
+  if next(valores) then pcall(omsi.bus.set_vars, valores) end
+end
+
+--- A fração da carga a mostrar agora, pelo estado do frete.
+local function fracao_da_carga()
+  if not frete then return 0 end
+  if estado == "carregando" then return relogio / math.max(1, frete.carregar) end
+  if estado == "entrega" then return 1 end
+  if estado == "descarregando" then return 1 - relogio / math.max(1, frete.carregar * 0.8) end
+  return 0
+end
+
+-- ---------------------------------------------------------------------------------------
 -- O peso da carga
 
 --- Com carga, o veículo responde como um mais pesado: a cada quadro tira uma parte da
@@ -606,6 +644,7 @@ function M.quadro(dt)
       entregar()
     end
   end
+  mostrar_carga(fracao_da_carga())
   acumulado = acumulado + dt
   if acumulado >= 0.4 then
     acumulado = 0

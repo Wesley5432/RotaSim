@@ -129,6 +129,42 @@ fn the_presets_rise_in_steps() {
     }
 }
 
+/// The edges smooth as the level rises: Medium and up switch SMAA on, so an old
+/// `post_aa=off` no longer survives the preset that was chosen to smooth them; High and
+/// up take 4x MSAA and 16x anisotropy, Photorealistic 8x MSAA. Low leaves the post
+/// anti-aliasing as the player has it, and a hand-set value round-trips through the file.
+#[test]
+fn the_presets_smooth_the_edges() {
+    let p = graphics_presets();
+    assert!(p[0].1.get("post_aa").is_none(), "Low");
+    for (name, preset) in &p[1..] {
+        assert_eq!(preset["post_aa"], "smaa", "{name}");
+    }
+    let msaa: Vec<i64> = p.iter().map(|(_, x)| x["msaa"].as_i64().unwrap()).collect();
+    assert_eq!(msaa, [1, 2, 4, 4, 4, 4, 8]);
+    let af: Vec<i64> = p
+        .iter()
+        .map(|(_, x)| x["anisotropy"].as_i64().unwrap())
+        .collect();
+    assert_eq!(af, [2, 8, 16, 16, 16, 16, 16]);
+    assert!(GRAPHICS_PROFILE_KEYS.contains(&"post_aa"));
+    // an old file's off is read, the High preset replaces it, and the save keeps SMAA once
+    let mut v = settings_from_text(Some("graphics=vanilla_plus\npost_aa=off\n"));
+    assert_eq!(v["post_aa"], "off");
+    apply_graphics_profile(&p[2].1, &mut v);
+    assert_eq!(v["post_aa"], "smaa");
+    let saved = settings_to_text(&v, Some("post_aa=off\n"));
+    assert_eq!(saved.matches("post_aa=").count(), 1, "{saved}");
+    assert_eq!(settings_from_text(Some(&saved))["post_aa"], "smaa");
+    // a hand-set FXAA is the player's own and survives a save untouched by any preset
+    let v = settings_from_text(Some("post_aa=fxaa\n"));
+    assert_eq!(
+        settings_from_text(Some(&settings_to_text(&v, None)))["post_aa"],
+        "fxaa"
+    );
+    assert_eq!(settings_from_text(None)["post_aa"], "smaa");
+}
+
 /// Low is Vanilla: it starts with the sun's shadows off, keeps ambient occlusion and detail grain
 /// as they are, and leaves what is not graphics (the video memory) alone. The other presets start
 /// the shadows on; the player can change them after any preset.

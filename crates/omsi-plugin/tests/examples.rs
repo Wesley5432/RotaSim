@@ -453,6 +453,8 @@ fn the_game_modes_run_a_ride_and_a_freight_job() {
     .collect();
     let mut g = Game::new();
     g.vars.insert("Velocity".into(), 0.0);
+    // a lorry mod that models its load: the dynamic-cargo variable it animates by
+    g.vars.insert("carga_dinamica".into(), 0.0);
     let mut seen = BTreeSet::new();
     let mut toasts: Vec<String> = Vec::new();
     let mut step = |p: &mut Plugins, g: &mut Game, n: usize, toasts: &mut Vec<String>| {
@@ -580,8 +582,16 @@ fn the_game_modes_run_a_ride_and_a_freight_job() {
                 .map(|(a, _)| a.to_string())
         })
         .unwrap_or_else(|| panic!("never loaded: {toasts:?}"));
+    assert_eq!(
+        g.vars["carga_dinamica"], 1.0,
+        "loaded: the mod is told the load is on"
+    );
     at(&mut g, &unload_at);
     step(&mut p, &mut g, 200, &mut toasts);
+    assert_eq!(
+        g.vars["carga_dinamica"], 0.0,
+        "delivered: the mod is told the load is off"
+    );
     no_errors(&g);
     assert!(
         toasts.iter().any(|t| t.contains("entregue em")),

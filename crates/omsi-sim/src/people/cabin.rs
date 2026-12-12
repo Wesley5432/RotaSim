@@ -304,18 +304,44 @@ impl Cabin {
     /// sections behind joined on as far as they have a cabin and a path network.
     pub fn load_train(parts: &[TrainPart<'_>]) -> Option<Cabin> {
         let (lead, _, _, _) = parts.first()?;
+        // (a car or lorry mod - the app-driver and trucker modes drive those - often ships
+        // `Model/passengercabin.cfg` and `Model/paths.cfg` without declaring
+        // `[passengercabin]` / `[paths]` in its .bus, or declares a file that is not
+        // there: the conventional names are tried next, so the passenger still walks the
+        // mod's own path network to its own seats instead of the vehicle having no cabin)
         let load_cabin = |def: &omsi_vehicle::Vehicle| -> Option<PassengerCabin> {
-            let rel = def.passenger_cabin.as_ref()?;
-            PassengerCabin::load(&omsi_cfg::resolve_path(def.dir(), rel))
+            let declared = def
+                .passenger_cabin
+                .as_ref()
+                .map(|rel| omsi_cfg::resolve_path(def.dir(), rel));
+            let found = declared
+                .filter(|p| omsi_cfg::vfs::is_file(p))
+                .or_else(|| {
+                    ["Model/passengercabin.cfg", "passengercabin.cfg"]
+                        .iter()
+                        .map(|rel| omsi_cfg::resolve_path(def.dir(), rel))
+                        .find(|p| omsi_cfg::vfs::is_file(p))
+                })?;
+            PassengerCabin::load(&found)
                 .map_err(|e| log::warn!("{e}"))
                 .ok()
         };
         let load_paths = |def: &omsi_vehicle::Vehicle| {
-            def.paths.as_ref().and_then(|rel| {
-                omsi_vehicle::VehiclePaths::load(&omsi_cfg::resolve_path(def.dir(), rel))
-                    .map_err(|e| log::warn!("{e}"))
-                    .ok()
-            })
+            let declared = def
+                .paths
+                .as_ref()
+                .map(|rel| omsi_cfg::resolve_path(def.dir(), rel));
+            let found = declared
+                .filter(|p| omsi_cfg::vfs::is_file(p))
+                .or_else(|| {
+                    ["Model/paths.cfg", "paths.cfg"]
+                        .iter()
+                        .map(|rel| omsi_cfg::resolve_path(def.dir(), rel))
+                        .find(|p| omsi_cfg::vfs::is_file(p))
+                })?;
+            omsi_vehicle::VehiclePaths::load(&found)
+                .map_err(|e| log::warn!("{e}"))
+                .ok()
         };
         let data = load_cabin(lead)?;
         let mut points: Vec<Vec3> = Vec::new();
