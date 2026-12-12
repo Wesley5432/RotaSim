@@ -9,10 +9,14 @@ literal \\n instead of line breaks, everything on one line, surrounding
 quotes or whitespace. Content that is not a PEM private key at all is
 written through unchanged, so openssl reports the real problem.
 
-The key itself is never printed.
+The private key itself is never printed. The corresponding public key
+(which is also built into the programs as UPDATE_KEY, so it is not a
+secret) is printed, so a mismatch can be fixed by putting that public
+key in the code instead of generating yet another pair.
 """
 import os
 import re
+import subprocess
 import sys
 
 
@@ -43,6 +47,19 @@ def main() -> int:
     os.fchmod(fd, 0o600)  # in case the file already existed with wider mode
     with os.fdopen(fd, "w") as f:
         f.write(normalize(raw))
+    # Best effort: print only the public half. If the key is unusable,
+    # stay quiet here and let the workflow's openssl step report it.
+    try:
+        der = subprocess.run(
+            ["openssl", "pkey", "-in", sys.argv[1], "-pubout", "-outform", "DER"],
+            capture_output=True,
+            timeout=10,
+            check=True,
+        ).stdout
+        if len(der) >= 32:
+            print(f"Public key matching the secret: {der[-32:].hex()}")
+    except Exception:
+        pass
     return 0
 
 
