@@ -130,7 +130,12 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     }
     // (and the PBR set's own occlusion map, on the same indirect light)
     ao = ao * pbr.ao;
-    var diffuse = camera.sun_color.rgb * camera.sun_dir.w * ndl * shadow + (camera.sky_color.rgb * from_above * (0.6 + 0.4 * shadow) + camera.ambient.xyz) * ao;
+    // the analytic hemisphere: the sky from above, the ground's weaker bounce from
+    // below (the ambient term fading to three quarters facing down), for the pictures
+    // without the street light's traced bounce - Vanilla+ and a phone's Enhanced-off
+    // path. The classic picture keeps OMSI 2's flat ambient exactly.
+    let hemisphere = select(1.0, mix(0.75, 1.0, from_above), camera.sky_color.w < 0.5);
+    var diffuse = camera.sun_color.rgb * camera.sun_dir.w * ndl * shadow + (camera.sky_color.rgb * from_above * (0.6 + 0.4 * shadow) + camera.ambient.xyz * hemisphere) * ao;
     var albedo = tex.rgb;
     if (RICH && pbr_set(1u)) {
         // [matl_basecolor] or a glTF material's base colour factor: the colour the texture
@@ -187,7 +192,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // lamps, and its ambient colour with the ambient light (C) and the headlight's ambient
     // light. Omsi.exe makes every o3d slot's ambient white (0x7c62f8), so a white sign
     // texture on a green material shows white in the shade, not green.
-    let ambient_light = camera.ambient.xyz * ao + in.spot_ambient;
+    let ambient_light = camera.ambient.xyz * hemisphere * ao + in.spot_ambient;
     let mat_light = material.color.rgb * (light - ambient_light) + material.ambient.rgb * ambient_light;
     let light_mapped = material.params2.x > 0.5 && material.extra.x < 0.5;
     // The low-range Vanilla+ target has no exposure/tonemapping. Saturate the

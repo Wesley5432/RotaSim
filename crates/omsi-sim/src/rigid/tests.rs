@@ -1633,6 +1633,85 @@ fn the_surface_decides_how_far_a_braking_bus_goes() {
     assert!(grass > dry * 1.5, "grass {grass}");
 }
 
+/// Standing water under the tyres takes grip off the player's bus (see `puddle_grip`):
+/// sampled once a frame through the hook, eased in over the road, and gone again when
+/// no hook is installed - a phone, or the puddles switched off.
+#[test]
+fn a_puddle_takes_grip_off_the_tyres_in_it() {
+    use crate::puddle_grip::{grip_factor, sample_wheels, set_puddle_depth};
+    let mut rb = RigidBody::from_definition(&bus(), &[]);
+    rb.realistic = false; // OMSI 2's model too: the water is the road, not the setting
+    rb.place(DVec3::ZERO, 0.0);
+    rb.friction = crate::vehicle::weather::road_grip(1.0, 15.0); // wet: 0.6
+    let g = road(1e9, 0.0);
+    run(&mut rb, 1.0, 0.0, 0.0, &g);
+    let v = 50.0 / 3.6;
+    // a frame as `step_rigid` runs it: sample the water, then step, speed held
+    let mut frame = |rb: &mut RigidBody| {
+        sample_wheels(rb);
+        rb.velocity = rb.orientation.mul_vec3(Vec3::Y) * v;
+        for w in rb.wheels.iter_mut() {
+            w.spin = v / w.radius;
+        }
+        rb.step(1.0 / 60.0, 0.0, &[0.0; 4], 0.0, &g);
+    };
+    let scales = |rb: &RigidBody| rb.wheels.iter().map(|w| w.mu_scale).collect::<Vec<_>>();
+
+    // no hook (a phone, puddles off): the wet grip stands, untouched
+    set_puddle_depth(None);
+    for _ in 0..30 {
+        frame(&mut rb);
+    }
+    let dry_of_puddles = scales(&rb);
+
+    // deep water under the left tyres only: those lose grip, the right ones keep theirs
+    set_puddle_depth(Some(std::sync::Arc::new(
+        |x, _, _| {
+            if x < 0.0 { 1.0 } else { 0.0 }
+        },
+    )));
+    frame(&mut rb);
+    let first = scales(&rb); // eased in, not a step: one frame is not the whole loss
+    for _ in 0..60 {
+        frame(&mut rb);
+    }
+    let left_in_water = scales(&rb);
+    let targets: Vec<f32> = rb.wheels.iter().map(|w| w.puddle_target).collect();
+
+    // the hook gone again (puddles switched off): the grip comes back whole
+    set_puddle_depth(None);
+    for _ in 0..90 {
+        frame(&mut rb);
+    }
+    let restored = scales(&rb);
+    set_puddle_depth(None);
+
+    assert!(
+        dry_of_puddles.iter().all(|&s| s == 1.0),
+        "no hook, no loss: {dry_of_puddles:?}"
+    );
+    let want = grip_factor(1.0, v);
+    assert!(
+        targets.iter().any(|&t| t == 1.0) && targets.iter().any(|&t| t == 0.0),
+        "the water is where the hook says: {targets:?}"
+    );
+    for (i, &s) in left_in_water.iter().enumerate() {
+        if targets[i] > 0.0 {
+            assert!(
+                (s - want).abs() < 0.02,
+                "tyre {i} in deep water at 50 km/h: {s} vs {want}"
+            );
+            assert!(first[i] > s, "tyre {i} eases in: {} then {s}", first[i]);
+        } else {
+            assert_eq!(s, 1.0, "tyre {i} on wet asphalt keeps its grip");
+        }
+    }
+    assert!(
+        restored.iter().all(|&s| s > 0.99),
+        "hook gone, grip back: {restored:?}"
+    );
+}
+
 /// The vehicle's scripts already put the still-air drag on its brakes (bremse.osc), so the body
 /// adds only what the weather changes: a headwind slows a coasting bus more, a tailwind less, a
 /// denser air more, and the air of the scripts nothing at all.

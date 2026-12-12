@@ -24,15 +24,23 @@ impl Renderer {
                     camera.near,
                 )
             });
+            let ao_quality = self.ao_quality();
+            let divisor = ao_quality.divisor().max(2);
             let u = SsaoUniform {
                 inv_proj: proj.inverse().to_cols_array_2d(),
                 params: [
                     1.0,
                     1.4,
-                    width.div_ceil(2) as f32,
-                    height.div_ceil(2) as f32,
+                    width.div_ceil(divisor) as f32,
+                    height.div_ceil(divisor) as f32,
                 ],
-                shift: [proj.z_axis.x, proj.z_axis.y, 0.0, 0.0],
+                // zw: the AO's divisor and its hemisphere samples (ssao.wgsl)
+                shift: [
+                    proj.z_axis.x,
+                    proj.z_axis.y,
+                    divisor as f32,
+                    ao_quality.samples().max(8) as f32,
+                ],
                 wide: if f.enhanced_frame {
                     occlusion_tuning(self.street_light())
                 } else {

@@ -303,17 +303,52 @@ pub fn water_spray(w: &Water) -> f32 {
 /// `omsi_sim::particles::set_road_water`): the water spray at world (x, y, z) on the wet
 /// roads of `world` (none where a bridge or a canopy keeps the rain off, `roofed_at`).
 pub fn road_water_hook(world: &crate::World, wetness: f32) -> omsi_sim::particles::RoadWater {
+    water_hook(world, wetness, water_spray)
+}
+
+/// How deep in standing water a tyre at world (x, y, z) stands (see
+/// `omsi_sim::puddle_grip::set_puddle_depth`): the puddle mask times its depth, so the
+/// rim counts for next to nothing and well inside counts whole; none under a bridge or
+/// a canopy (`roofed_at`), where the road the picture draws is dry.
+pub fn puddle_depth_hook(world: &crate::World, wetness: f32) -> omsi_sim::puddle_grip::PuddleDepth {
+    water_hook(world, wetness, |w| w.puddle * w.depth)
+}
+
+/// A hook reading the water at a world point off `world`'s wet roads, as `of` makes of
+/// it: nothing on a dry road, and nothing where a roof keeps the rain off.
+fn water_hook(
+    world: &crate::World,
+    wetness: f32,
+    of: fn(&Water) -> f32,
+) -> omsi_sim::particles::RoadWater {
     let data = world.data.clone();
     std::sync::Arc::new(move |x, y, z| {
         if wetness <= 0.0 {
             return 0.0;
         }
         let d = data.peek();
-        if d.roofed_at(x, y, z) {
-            return 0.0;
-        }
-        water_spray(&water_at(x, y, d.wet_road_at(x, y, wetness)))
+        hook_value(
+            wetness,
+            d.roofed_at(x, y, z),
+            || water_at(x, y, d.wet_road_at(x, y, wetness)),
+            of,
+        )
     })
+}
+
+/// What a water hook answers: 0 on a dry road or under a roof, else `of` the water
+/// there (asked only then - the mask is the costly part).
+fn hook_value(
+    wetness: f32,
+    roofed: bool,
+    water: impl FnOnce() -> Water,
+    of: fn(&Water) -> f32,
+) -> f32 {
+    if wetness <= 0.0 || roofed {
+        0.0
+    } else {
+        of(&water())
+    }
 }
 
 /// The key of a LAN player's vehicle (`| id`) beside the AI's (their ids + 1) and the
@@ -933,6 +968,32 @@ mod tests {
         // and the hash is the shader's integer one: cells a period apart are the same cell
         assert_eq!(hash_cell(3.0, 5.0, 220.0), hash_cell(223.0, -215.0, 220.0));
         assert!((0.0..=1.0).contains(&hash_cell(17.0, 4.0, 900.0)));
+    }
+
+    #[test]
+    fn the_depth_hook_reads_nothing_under_a_roof_or_on_a_dry_road() {
+        let depth = |w: &Water| w.puddle * w.depth;
+        let deep = || Water {
+            puddle: 1.0,
+            depth: 1.0,
+            wet: 1.0,
+        };
+        // under a bridge or a canopy the drawn road is dry: no depth, mask unasked
+        assert_eq!(hook_value(1.0, true, deep, depth), 0.0);
+        assert_eq!(hook_value(0.0, false, deep, depth), 0.0);
+        // out in the rain: the mask times the depth - whole well inside, next to
+        // nothing at the rim, nothing on wet asphalt between the puddles
+        assert_eq!(hook_value(1.0, false, deep, depth), 1.0);
+        let rim = || Water {
+            puddle: 0.5,
+            depth: 0.05,
+            wet: 1.0,
+        };
+        assert!(hook_value(1.0, false, rim, depth) < 0.03);
+        assert_eq!(
+            hook_value(1.0, false, || wet_road(0.0, 0.0, 0.0), depth),
+            0.0
+        );
     }
 
     #[test]

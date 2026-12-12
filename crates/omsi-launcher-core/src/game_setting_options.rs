@@ -2,6 +2,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
         "street_light" => vec![("auto", "Auto"), ("on", "On"), ("off", "Off")],
+        "ssao" => vec![("auto", "Auto"), ("on", "On"), ("off", "Off")],
         "rain_quality" => vec![("high", "High"), ("medium", "Medium"), ("low", "Low")],
         "post_aa" => vec![("fxaa", "FXAA"), ("smaa", "SMAA"), ("off", "Off")],
         "vehicle_smoke" => vec![

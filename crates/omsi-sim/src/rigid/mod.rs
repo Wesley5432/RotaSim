@@ -232,6 +232,12 @@ pub struct RigidWheel {
     pub surface_was: u8,
     pub surface_mix: f32,
     pub mu_scale: f32,
+    /// The standing water under the tyre (see `puddle_grip`): the depth the hook last
+    /// sampled for it (once a frame) and the depth in force, eased towards it over the
+    /// road travelled as `surface_mix` eases a surface, so a puddle's rim is not a step
+    /// in the grip. Both 0 where no hook is installed (a phone, puddles off).
+    pub puddle_target: f32,
+    pub puddle_depth: f32,
     pub rough: f32,
     /// Horizontal push (N) of a step the tyre climbs or a wall it stands against.
     pub step_force: f32,

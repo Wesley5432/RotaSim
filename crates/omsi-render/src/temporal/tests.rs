@@ -1,4 +1,6 @@
-use super::frame::{halton, jitter_phases, opaque, sl_matrix, temporal_mip_bias};
+use super::frame::{
+    halton, jitter_phases, opaque, sl_matrix, standard_mip_bias, temporal_mip_bias,
+};
 use super::*;
 use glam::{Mat4, Vec3};
 
@@ -100,6 +102,18 @@ fn a_screenshot_keeps_the_colours_and_is_opaque() {
         opaque(vec![1, 2, 3, 0, 4, 5, 6, 128]),
         [1, 2, 3, 255, 4, 5, 6, 255]
     );
+}
+
+/// The standard upscaler's bias: the log of the scale, never past one mip level (a
+/// spatial upscale has no history to reconstruct a sharper level from), and 0 at the
+/// window's own size.
+#[test]
+fn the_standard_upscalers_mip_bias_is_the_log_of_the_scale_capped() {
+    assert_eq!(standard_mip_bias(2560, 2560), 0.0);
+    assert_eq!(standard_mip_bias(1280, 2560), -1.0);
+    assert_eq!(standard_mip_bias(640, 2560), -1.0, "capped at one level");
+    assert!((standard_mip_bias(1707, 2560) + 0.585).abs() < 0.01, "67 %");
+    assert_eq!(standard_mip_bias(3840, 2560), 0.0, "never positive");
 }
 
 #[test]

@@ -440,8 +440,16 @@ impl OmsiAnim {
                 a[0] = 60.0 + extra;
                 a[1] = 60.0 + extra;
                 // (a `[links]` hip at no height divided the feet's spread by zero)
-                let hip_h = if (0.30..=1.40).contains(&rig.hip.y) { rig.hip.y } else { 0.92 };
-                let feet_dist = if rig.feet_dist.is_finite() { rig.feet_dist.clamp(-0.5, 0.5) } else { 0.04 };
+                let hip_h = if (0.30..=1.40).contains(&rig.hip.y) {
+                    rig.hip.y
+                } else {
+                    0.92
+                };
+                let feet_dist = if rig.feet_dist.is_finite() {
+                    rig.feet_dist.clamp(-0.5, 0.5)
+                } else {
+                    0.04
+                };
                 let spread = -(feet_dist / (1.5 * hip_h)) / DEG;
                 a[2] = spread;
                 a[3] = spread;
@@ -883,7 +891,16 @@ mod tests {
     fn sitting_on_an_absurd_seat_height_stays_a_sane_pose() {
         let seated = |r: &OmsiRig, seat_height: f32| {
             let mut an = OmsiAnim::default();
-            an.advance(r, &AnimInput { kind: 2, room_height: 50.0, seat_height, dt_ms: 16.0, ..Default::default() });
+            an.advance(
+                r,
+                &AnimInput {
+                    kind: 2,
+                    room_height: 50.0,
+                    seat_height,
+                    dt_ms: 16.0,
+                    ..Default::default()
+                },
+            );
             an.angles
         };
         let r = rig();
@@ -905,8 +922,8 @@ mod tests {
                 height: 1.77,
                 feet_dist: 0.04,
                 links: vec![
-                    0.09, 0.0, 0.92, 0.09, -0.03, 0.53, 0.02, 1.17, 0.18, -0.05, 1.43,
-                    0.44, -0.04, 1.41, -0.02, 1.55, 0.69, -0.03, 1.43, 0.9, -0.03, 1.43,
+                    0.09, 0.0, 0.92, 0.09, -0.03, 0.53, 0.02, 1.17, 0.18, -0.05, 1.43, 0.44, -0.04,
+                    1.41, -0.02, 1.55, 0.69, -0.03, 1.43, 0.9, -0.03, 1.43,
                 ],
                 walk_param: [1.4, 80.0, 1.0, 1.0, 0.0],
                 ..Default::default()

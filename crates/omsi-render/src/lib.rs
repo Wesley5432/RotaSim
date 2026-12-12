@@ -23,7 +23,7 @@ mod cookies;
 pub use cookies::{COOKIE_LAYERS, Cookie};
 mod glass_mips;
 mod gpu_memory;
-pub use gpu_memory::{Ceiling, GpuMemory, card_vram_mb, set_system_memory_mb};
+pub use gpu_memory::{AoMode, AoQuality, Ceiling, GpuMemory, card_vram_mb, set_system_memory_mb};
 mod device_selection;
 mod passes;
 use gpu_memory::adapter_vram_mb;
@@ -40,6 +40,7 @@ mod loading_bar;
 pub use loading_bar::LoadingBar;
 pub mod pipeline_cache;
 mod pipelines;
+mod post_aa;
 mod precip;
 mod puddles;
 mod render;
@@ -61,6 +62,7 @@ mod vol_fog;
 pub(crate) use frame_plan::*;
 pub use gpu::*;
 pub use lighting::*;
+pub(crate) use post_aa::{PostAaChoice, PostAaEffect, PostAaPath, post_aa_effect};
 pub(crate) use render::*;
 pub use resources::*;
 pub use scene::*;
@@ -226,6 +228,11 @@ pub struct Renderer {
     plain_blur_pipeline: Option<wgpu::RenderPipeline>,
     /// The settings this renderer was built with.
     pub options: RenderOptions,
+    /// The ambient occlusion the setting resolves to, before the thermal cap: what a
+    /// cooling device gets back (the governor's `lighten` lowers this too).
+    ao_wanted: AoQuality,
+    /// The thermal guard's ceiling on the ambient occlusion now (full: no ceiling).
+    ao_thermal_cap: AoQuality,
     puddles: Option<puddles::Pipelines>,
     /// The projection's width over height while a picture is drawn into a texture (see
     /// `render_to_texture`), whatever the texture's own shape.
@@ -338,8 +345,17 @@ pub struct RenderOptions {
     pub anisotropy: u16,
     /// Sun shadow map size per cascade (1024, 2048, 4096).
     pub shadow_size: u32,
-    /// Screen-space ambient occlusion.
+    /// Screen-space ambient occlusion is on (resolved from `ssao_mode` for this chip).
     pub ssao: bool,
+    /// The `ssao` setting as asked for: `auto` lets the chip decide, `on` asks for it
+    /// (capped where a chip cannot hold the full one), `off` none.
+    pub ssao_mode: AoMode,
+    /// The ambient occlusion as resolved: off, cheap (quarter size, 8 samples) or full
+    /// (half size, 12 samples). `ssao` is this being not off.
+    pub ssao_quality: AoQuality,
+    /// Ray tracing reduced whatever the output size (a modest card; see
+    /// `gpu_memory::rt_gate`): set when the device opens, not a setting.
+    pub rt_reduced: bool,
     /// The 3D picture of the window drawn at this fraction of its size and scaled up
     /// (0.5..1); 0 = automatic: full size up to `AUTO_SCALE_PIXELS`, smaller above.
     pub render_scale: f32,
@@ -446,6 +462,9 @@ impl Default for RenderOptions {
             anisotropy: 8,
             shadow_size: SHADOW_SIZE,
             ssao: true,
+            ssao_mode: AoMode::Auto,
+            ssao_quality: AoQuality::Full,
+            rt_reduced: false,
             render_scale: 0.0,
             fsr1: false,
             temporal: None,

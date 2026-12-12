@@ -89,7 +89,7 @@ pub(super) fn gi_params(on: bool, history: bool, seen: bool) -> [f32; 4] {
 impl GiPipes {
     /// Made when the GI is first asked for (an error scope round it: a driver that refuses
     /// them leaves the GI off and the rest of the ray tracing as it is).
-    pub(super) fn new(device: &wgpu::Device) -> Result<GiPipes, String> {
+    pub(super) fn new(device: &wgpu::Device, refl_div: u32) -> Result<GiPipes, String> {
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let params = wgpu::BindGroupLayoutEntry {
             binding: 0,
@@ -191,7 +191,7 @@ impl GiPipes {
                 },
             ],
         });
-        let div = [("REFL_DIV", refl_div() as f64)];
+        let div = [("REFL_DIV", refl_div as f64)];
         let pipes = |layout: &wgpu::BindGroupLayout, source: String, entries: &[&str]| {
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("rt gi"),
@@ -267,7 +267,7 @@ impl RayTracer {
                 self.gi_failed = true;
                 return false;
             }
-            match GiPipes::new(device) {
+            match GiPipes::new(device, self.gate.refl_div) {
                 Ok(p) => self.gi_pipes = Some(p),
                 Err(e) => {
                     log::warn!("ray-traced global illumination unavailable: {e}");

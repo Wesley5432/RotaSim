@@ -11,6 +11,36 @@ fn traced_away_from_maps(rt_frame: bool, moon_shadows: bool, mirror_shadow_maps:
     rt_frame && !moon_shadows && !mirror_shadow_maps
 }
 
+/// The farthest the far shadow cascade reaches, however far objects draw: at the
+/// usual 2048 map its texels are then 3000/2048 = 1.46 m (against 0.68 m at the old
+/// fixed 700 m) - coarse, but the far cascade only takes casters of 6 m radius and
+/// up (`plan_shadow_casters`), so what it draws there is buildings' and trees'
+/// masses, and a metre-and-a-half texel still grounds them. The cost is bounded
+/// with it: the cascade is redrawn every fourth frame, and its caster area grows
+/// with the square of the range.
+pub(crate) const SHADOW_FAR_MAX: f32 = 1500.0;
+
+/// The far cascade's range for object draw distance `max_obj_dist` (m, 0 = no
+/// limit) and shadow map `shadow_size` (texels a side): the cascade follows the
+/// objects - a street drawn to 1500 m no longer loses the sun's shadows at the old
+/// fixed 700 m - but never shrinks below that 700 m ([`SHADOW_RANGE_FAR`], the
+/// picture every existing setting had) and never grows past a texel budget: the
+/// range is capped so a far texel stays about 1.5 m or finer, which is what keeps
+/// a weak card (a 512 or 1024 map, the settings such a card runs) from paying for
+/// a giant, blocky cascade - at 1024 the cap is 768 m, barely past today's 700,
+/// and only a 2048-or-better map reaches [`SHADOW_FAR_MAX`]. "No limit" and
+/// unusable distances keep the old 700 m here; in the game the object distance is
+/// already bounded by the loaded tiles before it reaches the renderer, so the
+/// cascade follows that bound.
+pub(crate) fn shadow_far_range(max_obj_dist: f32, shadow_size: u32) -> f32 {
+    let cap = (shadow_size as f32 * 0.75).clamp(SHADOW_RANGE_FAR, SHADOW_FAR_MAX);
+    if max_obj_dist.is_finite() && max_obj_dist > 0.0 {
+        max_obj_dist.clamp(SHADOW_RANGE_FAR, cap)
+    } else {
+        SHADOW_RANGE_FAR
+    }
+}
+
 /// The shadow cascades of a frame (see `Renderer::plan_shadow_cache`).
 pub(crate) struct ShadowPlan {
     pub moon_shadows: bool,
@@ -18,6 +48,9 @@ pub(crate) struct ShadowPlan {
     pub draw_shadows: bool,
     pub redraw_near: bool,
     pub redraw_far: bool,
+    /// The far cascade's range this frame ([`shadow_far_range`]), for its matrix
+    /// and for the casters gathered into it.
+    pub far_range: f32,
     pub light_view_proj: Mat4,
     pub light_view_proj_far: Mat4,
     pub light_view_proj_close: Mat4,
@@ -35,18 +68,29 @@ pub(crate) struct ShadowPlan {
 /// quarter of its own texel, and every shadow edge round the bus trembled as the camera moved.)
 pub(crate) fn cascade_matrix(sun: Vec3, cam_rel: Vec3, range: f32, texels: u32) -> Mat4 {
     let texel = range * 2.0 / texels.max(1) as f32;
+    // The eye's distance towards the sun and the depth span: the historical
+    // 900 m / 2200 m while the box fits in them (the close, near and old far
+    // cascades, unchanged), grown with a wider far box - at a fixed 900 m eye a
+    // caster more than 900 m sunward of the camera fell behind the eye and cast
+    // nothing, however wide the box was made.
+    let eye = 900.0f32.max(range + 200.0);
+    let depth = if range <= SHADOW_RANGE_FAR {
+        2200.0
+    } else {
+        eye + range + 800.0
+    };
     let up = if sun.z.abs() > 0.95 { Vec3::Y } else { Vec3::Z };
-    let view0 = Mat4::look_at_rh(sun * 900.0, Vec3::ZERO, up);
+    let view0 = Mat4::look_at_rh(sun * eye, Vec3::ZERO, up);
     let ls = view0.transform_point3(cam_rel);
     let snapped = glam::Vec2::new(
         (ls.x / texel).round() * texel,
         (ls.y / texel).round() * texel,
     );
-    // (the snapped centre as a translation in light space, the eye 900 m from it towards the
-    // sun: built as a new look-at instead, its dot products with a 900 m eye rounded the
+    // (the snapped centre as a translation in light space, the eye `eye` m from it towards
+    // the sun: built as a new look-at instead, its dot products with a far eye rounded the
     // offset off the texel grid)
-    let view = Mat4::from_translation(Vec3::new(-snapped.x, -snapped.y, -900.0 - ls.z)) * view0;
-    let proj = Mat4::orthographic_rh(-range, range, -range, range, 1.0, 2200.0);
+    let view = Mat4::from_translation(Vec3::new(-snapped.x, -snapped.y, -eye - ls.z)) * view0;
+    let proj = Mat4::orthographic_rh(-range, range, -range, range, 1.0, depth);
     proj * view
 }
 
@@ -109,6 +153,7 @@ impl Renderer {
                 draw_shadows: false,
                 redraw_near: false,
                 redraw_far: false,
+                far_range: shadow_far_range(self.options.max_obj_dist, self.options.shadow_size),
                 light_view_proj: near,
                 light_view_proj_far: far,
                 light_view_proj_close: close,
@@ -176,13 +221,17 @@ impl Renderer {
                     self.options.shadow_size.min(SHADOW_CLOSE_MAX),
                 )
             });
-        // The far cascade (700 m, metre-sized texels) is drawn every 4th frame (one of the
+        // The far cascade (700 m and up, metre-sized texels: its range follows the
+        // object draw distance, see `shadow_far_range`) is drawn every 4th frame (one of the
         // frames that keep the near cascade, see `ShadowPhase`), or at once
         // when the camera has left the middle of the one drawn, the sun has moved or the
         // render origin has jumped (its matrix is relative to that). Drawn every frame it
         // was 0.6 ms of GPU time for a picture that hardly changes; a car in it is a few
-        // texels, and a tile streamed in waits three frames at most for its shadow.
-        let far_wanted = light_matrix(SHADOW_RANGE_FAR, self.options.shadow_size);
+        // texels, and a tile streamed in waits three frames at most for its shadow. A range
+        // change alone (the settings) is picked up within those same three frames: the
+        // kept map and its matrix stay a matching pair until then.
+        let far_range = shadow_far_range(self.options.max_obj_dist, self.options.shadow_size);
+        let far_wanted = light_matrix(far_range, self.options.shadow_size);
         let (far_m, far_age, far_origin, far_sun) = self.shadows.shadow_far_cache.get();
         let far_moved =
             (far_m.project_point3(cam_rel) - far_wanted.project_point3(cam_rel)).length() > 0.12;
@@ -257,6 +306,7 @@ impl Renderer {
             draw_shadows,
             redraw_near,
             redraw_far,
+            far_range,
             light_view_proj,
             light_view_proj_far,
             light_view_proj_close,
@@ -324,7 +374,7 @@ impl Renderer {
         ];
         let boxes = [
             (SHADOW_RANGE, light_view_proj, 0.4f32),
-            (SHADOW_RANGE_FAR, light_view_proj_far, 6.0),
+            (sh.far_range, light_view_proj_far, 6.0),
             (SHADOW_RANGE_CLOSE, light_view_proj_close, 0.1),
         ];
         // (the precipitation's roof map: what stands over the ground round the camera)
@@ -655,6 +705,53 @@ impl Renderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The far cascade follows the object distance between the old fixed 700 m
+    /// and a cap set by the shadow map's size, so a weak card's small map does
+    /// not pay for a giant cascade.
+    #[test]
+    fn far_range_follows_the_object_distance_with_a_cap() {
+        // at and below the old fixed range nothing changes, whatever the map
+        for size in [256, 512, 1024, 2048, 4096] {
+            assert_eq!(shadow_far_range(300.0, size), SHADOW_RANGE_FAR);
+            assert_eq!(shadow_far_range(700.0, size), SHADOW_RANGE_FAR);
+        }
+        // the default picture (objects auto 900 m, 2048 map): shadows reach the
+        // objects instead of stopping 200 m short of them
+        assert_eq!(shadow_far_range(900.0, 2048), 900.0);
+        assert_eq!(shadow_far_range(1200.0, 2048), 1200.0);
+        // the cap: 1500 m on a 2048-or-better map, less on smaller ones
+        assert_eq!(shadow_far_range(2500.0, 2048), SHADOW_FAR_MAX);
+        assert_eq!(shadow_far_range(2500.0, 4096), SHADOW_FAR_MAX);
+        assert_eq!(shadow_far_range(2500.0, 1024), 768.0);
+        assert_eq!(shadow_far_range(2500.0, 512), SHADOW_RANGE_FAR);
+        assert_eq!(shadow_far_range(2500.0, 256), SHADOW_RANGE_FAR);
+        // "no limit" and unusable distances keep the old range (in the game the
+        // object distance is bounded by the tiles before it gets here)
+        for bad in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(shadow_far_range(bad, 2048), SHADOW_RANGE_FAR, "{bad}");
+        }
+    }
+
+    /// A wider far box also moves the eye: a caster far sunward or anti-sunward
+    /// of the camera stays inside the depth span instead of falling behind the
+    /// old fixed 900 m eye.
+    #[test]
+    fn wide_far_cascade_keeps_its_depth() {
+        let sun = Vec3::new(0.4, -0.5, 0.75).normalize();
+        let m = cascade_matrix(sun, Vec3::ZERO, SHADOW_FAR_MAX, 2048);
+        for along in [-1400.0, -900.0, 0.0, 900.0, 1400.0] {
+            let p = m.project_point3(sun * along);
+            assert!(
+                p.x.abs() <= 1.0 && p.y.abs() <= 1.0 && (0.0..=1.0).contains(&p.z),
+                "along {along}: {p:?}"
+            );
+        }
+        // and the old box still holds what it held
+        let m = cascade_matrix(sun, Vec3::ZERO, SHADOW_RANGE_FAR, 2048);
+        let p = m.project_point3(sun * 600.0);
+        assert!((0.0..=1.0).contains(&p.z), "{p:?}");
+    }
 
     /// The near cascade every other frame, the far one every fourth, never together.
     #[test]

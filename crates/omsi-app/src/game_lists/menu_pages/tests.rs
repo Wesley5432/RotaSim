@@ -103,14 +103,14 @@ fn the_running_sessions_mode_decides_what_else_it_forces() {
     assert!(!crate::settings::Settings::from_text(old).shadows);
     let s = text_in_mode(file, "vanilla_plus");
     assert_eq!(s.graphics, "vanilla_plus");
-    assert!(s.shadows && s.ssao && s.detail_textures && s.ground_bump && !s.classic());
+    assert!(s.shadows && s.ssao_on() && s.detail_textures && s.ground_bump && !s.classic());
     let s = text_in_mode(
         "graphics=enhanced_plus\nshadows=0\nssao=0\nreflections=0\n",
         "vanilla",
     );
-    assert!(!s.ray_tracing() && !s.enhanced && !s.shadows && !s.ssao && s.reflections == 0.0);
+    assert!(!s.ray_tracing() && !s.enhanced && !s.shadows && !s.ssao_on() && s.reflections == 0.0);
     let s = text_in_mode("graphics=vanilla\nshadows=0\n", "enhanced_plus");
-    assert!(s.ray_tracing() && s.enhanced && !s.shadows && s.ssao && s.reflections == 1.0);
+    assert!(s.ray_tracing() && s.enhanced && !s.shadows && s.ssao_on() && s.reflections == 1.0);
 }
 
 #[test]

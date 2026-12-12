@@ -218,16 +218,15 @@ fn gamepad_settings_round_trip_and_are_clamped() {
 /// The enhanced clouds' quality is kept, `high` unless the file says `low`.
 #[test]
 fn street_light_round_trips_and_reaches_the_renderer() {
-    assert_eq!(Settings::default().street_light, "off");
-    assert_eq!(
-        Settings::default().render_options().street_light,
-        Some(false)
-    );
+    // auto by default: on on a card of its own, off on a small chip and on a phone
+    // (the renderer's gate, not the setting, decides)
+    assert_eq!(Settings::default().street_light, "auto");
+    assert_eq!(Settings::default().render_options().street_light, None);
     for phone in [false, true] {
         let launcher = omsi_launcher_lib::settings_from_text_on(None, phone);
-        assert_eq!(launcher["street_light"], "off");
+        assert_eq!(launcher["street_light"], "auto");
         let game = Settings::from_text(&omsi_launcher_lib::settings_to_text(&launcher, None));
-        assert_eq!(game.render_options().street_light, Some(false));
+        assert_eq!(game.render_options().street_light, None);
     }
     for (q, want) in [("auto", None), ("on", Some(true)), ("off", Some(false))] {
         let s = Settings::from_text(&format!("graphics=enhanced\nstreet_light={q}\n"));
@@ -241,6 +240,52 @@ fn street_light_round_trips_and_reaches_the_renderer() {
     assert_eq!(
         Settings::from_text("street_light=broken\n").street_light,
         "auto"
+    );
+}
+
+/// The ambient occlusion's three states and the old boolean's migration, and a
+/// phone's defaults: AO auto (the chip decides), the rain medium, the spray the
+/// player's only, the puddles low - a phone used to inherit the desktop's high rain.
+#[test]
+fn ssao_migrates_and_a_phone_defaults_lighter() {
+    assert_eq!(Settings::default().ssao, "auto");
+    for (file, want) in [
+        ("ssao=1\n", "auto"),
+        ("ssao=0\n", "off"),
+        ("ssao=on\n", "on"),
+        ("ssao=off\n", "off"),
+        ("ssao=auto\n", "auto"),
+        ("ssao=broken\n", "auto"),
+        ("ambient_occlusion=0\n", "off"),
+    ] {
+        let s = Settings::from_text(&format!("graphics=enhanced\n{file}"));
+        assert_eq!(s.ssao, want, "{file}");
+        assert_eq!(Settings::from_text(&s.to_text()).ssao, want, "{file}");
+    }
+    let on = Settings::from_text("graphics=enhanced\nssao=on\n");
+    assert_eq!(on.render_options().ssao_mode, omsi_render::AoMode::On);
+    assert!(on.render_options().ssao);
+    let off = Settings::from_text("graphics=enhanced\nssao=off\n");
+    assert_eq!(off.render_options().ssao_mode, omsi_render::AoMode::Off);
+    assert!(!off.render_options().ssao);
+    // the launcher's phone defaults reach the game the same way
+    let launcher = omsi_launcher_lib::settings_from_text_on(None, true);
+    assert_eq!(launcher["ssao"], "auto");
+    assert_eq!(launcher["rain_quality"], "medium");
+    let game = Settings::from_text(&omsi_launcher_lib::settings_to_text(&launcher, None));
+    assert_eq!(game.ssao, "auto");
+    assert_eq!(game.rain_quality, "medium");
+    assert_eq!(game.vehicle_smoke, "player");
+    assert_eq!(game.puddles, "low");
+    let phone = Settings::phone();
+    assert_eq!(
+        (
+            phone.ssao.as_str(),
+            phone.rain_quality.as_str(),
+            phone.vehicle_smoke.as_str(),
+            phone.puddles.as_str()
+        ),
+        ("auto", "medium", "player", "low")
     );
 }
 
@@ -587,21 +632,21 @@ fn graphics_modes() {
     assert!(
         v_old.classic()
             && !v_old.shadows
-            && !v_old.ssao
+            && !v_old.ssao_on()
             && !v_old.detail_textures
             && !v_old.ground_bump
             && !v_old.enhanced
     );
     let v = Settings::from_text("version=5\ngraphics=vanilla\nshadows=1\nssao=1\n");
     assert!(
-        v.classic() && v.shadows && !v.ssao && !v.detail_textures && !v.ground_bump && !v.enhanced
+        v.classic() && v.shadows && !v.ssao_on() && !v.detail_textures && !v.ground_bump && !v.enhanced
     );
     assert!(Settings::from_text("graphics=enhanced\nenhanced=0\n").enhanced);
     assert_eq!(graphics_mode("Vanilla+"), "vanilla_plus");
     assert_eq!(graphics_mode("OMSI 2"), "vanilla");
     assert_eq!(graphics_mode("Enhanced+"), "enhanced_plus");
     let rt = Settings::from_text("graphics=enhanced_plus\nshadows=0\nssao=0\nreflections=0\n");
-    assert!(rt.enhanced && rt.ray_tracing() && !rt.shadows && rt.ssao && rt.reflections == 1.0);
+    assert!(rt.enhanced && rt.ray_tracing() && !rt.shadows && rt.ssao_on() && rt.reflections == 1.0);
     assert_eq!(
         ["1", "0", "true", "off", "0.35", "7", "x"]
             .map(|v| Settings::from_text(&format!("reflections={v}\n")).reflections),

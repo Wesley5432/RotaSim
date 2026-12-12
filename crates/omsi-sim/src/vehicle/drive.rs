@@ -597,6 +597,16 @@ impl VehicleInstance {
                 w.surface = self.state.vars[k as usize].clamp(0.0, 255.0) as u8;
             }
         }
+        // and the standing water under each tyre, once a frame (a computer with the
+        // puddles drawn; no hook on a phone, and none on rails - a tram's adhesion is
+        // the rail model's, see `rail_override`)
+        if self.on_rails() {
+            for w in rb.wheels.iter_mut() {
+                w.puddle_target = 0.0;
+            }
+        } else {
+            crate::puddle_grip::sample_wheels(&mut rb);
+        }
         // and the weather it rolls in: the road's wetness and the air's density and motion
         rb.wetness = self.host.street_cond;
         rb.air_density = crate::rigid::realism::air_density(self.host.temperature, 0.0);

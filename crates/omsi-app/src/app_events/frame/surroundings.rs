@@ -158,6 +158,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
         }
         // (set below while there is weather; none without)
         omsi_sim::particles::set_road_water(None);
+        omsi_sim::puddle_grip::set_puddle_depth(None);
         if let Some(wt) = &cx.weather.weather {
             let (kind, rate) = precip_of(wt);
             let rain_quality = crate::rain::quality_of(&cx.common.settings.rain_quality);
@@ -205,6 +206,17 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             // in snow it keeps the scripts' own slush)
             if !(wt.snow || wt.snow_on_road || kind == 2) {
                 omsi_sim::particles::set_road_water(Some(puddles::road_water_hook(w, wetness)));
+                // and what the standing water takes off the player's grip: a computer
+                // only, and only while the puddles are drawn (a phone, or puddles off,
+                // keeps exactly the grip it had - the hook stays none)
+                if omsi_sim::puddle_grip::enabled(
+                    crate::platform::MOBILE,
+                    &cx.common.settings.puddles,
+                ) {
+                    omsi_sim::puddle_grip::set_puddle_depth(Some(puddles::puddle_depth_hook(
+                        w, wetness,
+                    )));
+                }
             }
             if (wetness > 0.0 || !cx.weather.spray.is_empty())
                 && !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()

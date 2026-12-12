@@ -1,6 +1,6 @@
 //! Enhanced+: ray tracing with the device's hardware ray queries.
 //!
-//! Every solid and alpha-tested mesh within `RT_RANGE` of the camera is put into an
+//! Every solid and alpha-tested mesh within the gate's range of the camera is put into an
 //! acceleration structure each frame (a bottom-level structure per mesh and set of drawn
 //! material slots, kept while it is used; a top-level one with the instances, built anew).
 //! The window's picture then traces, per pixel of the depth prepass, the sun's shadow and
@@ -26,8 +26,8 @@ use super::*;
 mod gi;
 mod reflect;
 
-/// How far from the camera meshes are traced (m): beyond it the shadow map holds.
-pub(super) const RT_RANGE: f32 = 420.0;
+/// How far from the camera meshes are traced (m) at the full gate: beyond it the
+/// shadow map holds. The reduced gate traces to 280 m (`gpu_memory::rt_gate`).
 /// How far the ambient occlusion looks (m).
 const AO_RADIUS: f32 = 2.2;
 /// Bottom-level structures built (or rebuilt) per frame at most: a map tile streamed in
@@ -216,7 +216,7 @@ pub(super) struct RayTracer {
     refl_layout: wgpu::BindGroupLayout,
     reflect: wgpu::ComputePipeline,
     composite: wgpu::RenderPipeline,
-    /// The reflections' rays (one per `refl_div()` x `refl_div()` pixels) and their denoiser's
+    /// The reflections' rays (one per gate divisor squared pixels) and their denoiser's
     /// textures.
     refl: Option<((u32, u32), ReflTargets)>,
     /// 1 x 1 storage textures for the outputs a pass leaves unused (one per binding).
@@ -231,6 +231,12 @@ pub(super) struct RayTracer {
     denoise_groups: Option<(RtBindKey, [wgpu::BindGroup; 6])>,
     /// Experimental: the traced global illumination (`gi.rs`) - on this frame, its
     /// textures, pipelines (made when first asked for) and kept bind groups.
+    /// What ray tracing may cost on this chip (see `gpu_memory::rt_gate`): decided at
+    /// the first traced frame, when the output size is known, kept for the session.
+    gate: crate::gpu_memory::RtGate,
+    gate_decided: bool,
+    /// A modest card: reduced whatever the output size.
+    modest: bool,
     pub(super) gi_on: bool,
     gi: Option<gi::GiTargets>,
     gi_pipes: Option<gi::GiPipes>,
@@ -252,15 +258,6 @@ struct ReflTargets {
     /// The a-trous passes' two textures by turns; the last pass leaves the result in `a`.
     a: wgpu::TextureView,
     b: wgpu::TextureView,
-}
-
-/// One reflection ray per this many pixels each way (2 x 2 by default, 1 with OMSI_RT_REFL_FULL=1).
-fn refl_div() -> u32 {
-    if omsi_cfg::flags::OMSI_RT_REFL_FULL.is_set() {
-        1
-    } else {
-        2
-    }
 }
 
 /// The traced lighting's shader: the shared ray tracing and its own.
@@ -347,7 +344,7 @@ fn storage_buffer(
 }
 
 impl RayTracer {
-    pub(super) fn new(device: &wgpu::Device) -> RayTracer {
+    pub(super) fn new(device: &wgpu::Device, modest: bool) -> RayTracer {
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("ray tracing"),
             entries: &[
@@ -480,70 +477,10 @@ impl RayTracer {
                 tex(16, unfilt, d2, vis),
             ],
         });
-        let refl_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("ray-traced reflections"),
-            source: wgpu::ShaderSource::Wgsl(reflect_source().into()),
-        });
-        let refl_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("ray-traced reflections"),
-            bind_group_layouts: &[Some(&refl_layout)],
-            immediate_size: 0,
-        });
-        let div = [("REFL_DIV", refl_div() as f64)];
-        let refl_compute = |entry: &str| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&refl_pl),
-                module: &refl_module,
-                entry_point: Some(entry),
-                compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: &div,
-                    ..Default::default()
-                },
-                cache: crate::pipeline_cache::get(device).as_ref(),
-            })
-        };
-        let reflect = refl_compute("cs_reflect");
-        let add = wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::One,
-            dst_factor: wgpu::BlendFactor::One,
-            operation: wgpu::BlendOperation::Add,
-        };
-        let composite = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("reflections composite"),
-            layout: Some(&refl_pl),
-            vertex: wgpu::VertexState {
-                module: &refl_module,
-                entry_point: Some("vs_full"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: None,
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &refl_module,
-                entry_point: Some("fs_composite"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: HDR_FORMAT,
-                    blend: Some(wgpu::BlendState {
-                        color: add,
-                        alpha: add,
-                    }),
-                    write_mask: wgpu::ColorWrites::COLOR,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: &div,
-                    ..Default::default()
-                },
-            }),
-            multiview_mask: None,
-            cache: crate::pipeline_cache::get(device).as_ref(),
-        });
-        let (denoise_layout, temporal_refl, atrous) = reflect::denoise_pipelines(device, &div);
+        let gate =
+            crate::gpu_memory::rt_gate(modest, 0, omsi_cfg::flags::OMSI_RT_REFL_FULL.is_set());
+        let (reflect, composite, denoise_layout, temporal_refl, atrous) =
+            Self::make_refl(device, &refl_layout, gate.refl_div);
         let step_stride = (device.limits().min_uniform_buffer_offset_alignment as u64).max(256);
         // (written with the parameters every frame, `prepare_ray_tracing`: through the queue,
         // not mapped at creation - see `buffer_init`)
@@ -617,12 +554,96 @@ impl RayTracer {
             steps,
             step_stride,
             denoise_groups: None,
+            gate,
+            gate_decided: modest,
+            modest,
             gi_on: false,
             gi: None,
             gi_pipes: None,
             gi_failed: false,
             gi_groups: None,
         }
+    }
+
+    /// The reflections' pipelines at a divisor (one ray per `refl_div` x `refl_div`
+    /// pixels): made when the ray tracer is, and made again if the gate's first-frame
+    /// decision reduces them (a 4K output on a card of its own).
+    fn make_refl(
+        device: &wgpu::Device,
+        refl_layout: &wgpu::BindGroupLayout,
+        refl_div: u32,
+    ) -> (
+        wgpu::ComputePipeline,
+        wgpu::RenderPipeline,
+        wgpu::BindGroupLayout,
+        wgpu::ComputePipeline,
+        wgpu::ComputePipeline,
+    ) {
+        let refl_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("ray-traced reflections"),
+            source: wgpu::ShaderSource::Wgsl(reflect_source().into()),
+        });
+        let refl_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("ray-traced reflections"),
+            bind_group_layouts: &[Some(&refl_layout)],
+            immediate_size: 0,
+        });
+        let div = [("REFL_DIV", refl_div as f64)];
+        let refl_compute = |entry: &str| {
+            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some(entry),
+                layout: Some(&refl_pl),
+                module: &refl_module,
+                entry_point: Some(entry),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: &div,
+                    ..Default::default()
+                },
+                cache: crate::pipeline_cache::get(device).as_ref(),
+            })
+        };
+        let reflect = refl_compute("cs_reflect");
+        let add = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Add,
+        };
+        let composite = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("reflections composite"),
+            layout: Some(&refl_pl),
+            vertex: wgpu::VertexState {
+                module: &refl_module,
+                entry_point: Some("vs_full"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &refl_module,
+                entry_point: Some("fs_composite"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: HDR_FORMAT,
+                    blend: Some(wgpu::BlendState {
+                        color: add,
+                        alpha: add,
+                    }),
+                    write_mask: wgpu::ColorWrites::COLOR,
+                })],
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: &div,
+                    ..Default::default()
+                },
+            }),
+            multiview_mask: None,
+            cache: crate::pipeline_cache::get(device).as_ref(),
+        });
+        let (denoise_layout, temporal_refl, atrous) = reflect::denoise_pipelines(device, &div);
+        (reflect, composite, denoise_layout, temporal_refl, atrous)
     }
 
     fn make_tlas(device: &wgpu::Device, cap: u32) -> wgpu::Tlas {
@@ -755,6 +776,40 @@ impl Renderer {
         };
         rt.frame += 1;
         let frame = rt.frame;
+        // the gate's decision, once, at the first traced frame: the output size is
+        // known here and was not when the device opened. Reduced, the reflections'
+        // pipelines are made again at the wider divisor and their targets let go.
+        if !rt.gate_decided {
+            rt.gate_decided = true;
+            let gate = crate::gpu_memory::rt_gate(
+                rt.modest,
+                w as u64 * h as u64,
+                omsi_cfg::flags::OMSI_RT_REFL_FULL.is_set(),
+            );
+            if gate != rt.gate {
+                log::info!(
+                    "ray tracing reduced for a {}x{} picture: reflections one ray per {}x{} pixels, scene traced to {:.0} m",
+                    w,
+                    h,
+                    gate.refl_div,
+                    gate.refl_div,
+                    gate.range
+                );
+                rt.gate = gate;
+                let (reflect, composite, denoise_layout, temporal_refl, atrous) =
+                    RayTracer::make_refl(&self.device, &rt.refl_layout, gate.refl_div);
+                rt.reflect = reflect;
+                rt.composite = composite;
+                rt.denoise_layout = denoise_layout;
+                rt.temporal_refl = temporal_refl;
+                rt.atrous = atrous;
+                rt.refl = None;
+                rt.refl_groups = None;
+                rt.denoise_groups = None;
+                rt.gi_pipes = None;
+                rt.gi_groups = None;
+            }
+        }
         rt.gi_on = self.options.rt_gi && rt.gi.is_some();
         let ro = scene.render_origin;
         let cam = (camera.position - ro).as_vec3();
@@ -777,7 +832,7 @@ impl Renderer {
         let far: Vec<bool> = Self::cull_blocks(scene)
             .map(|b| {
                 b.iter()
-                    .map(|&(c, r)| (c - cam).length() - r > RT_RANGE + 1.0)
+                    .map(|&(c, r)| (c - cam).length() - r > rt.gate.range + 1.0)
                     .collect()
             })
             .unwrap_or_default();
@@ -807,7 +862,7 @@ impl Renderer {
             }
             let (c, r) = Self::bounding_sphere(scene, inst);
             let d = (c - cam).length();
-            if d - r > RT_RANGE {
+            if d - r > rt.gate.range {
                 continue;
             }
             // the level of detail the picture shows
@@ -1101,7 +1156,7 @@ impl Renderer {
                 1.0 / w.max(1) as f32,
                 1.0 / h.max(1) as f32,
             ],
-            proj: [proj.z_axis.z, proj.w_axis.z, RT_RANGE, AO_RADIUS],
+            proj: [proj.z_axis.z, proj.w_axis.z, rt.gate.range, AO_RADIUS],
             temporal: [history as u8 as f32, 0.06, debug, HISTORY],
             vehicle_now,
             vehicle_prev,

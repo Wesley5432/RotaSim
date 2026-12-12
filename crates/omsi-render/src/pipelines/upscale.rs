@@ -9,6 +9,8 @@ pub(crate) struct Upscale {
     pub panel_pipeline: wgpu::RenderPipeline,
     pub layout: wgpu::BindGroupLayout,
     pub buf: wgpu::Buffer,
+    /// The plain graphics' FXAA pass's own parameters (see `Targets::classic_aa`).
+    pub buf_aa: wgpu::Buffer,
 }
 
 /// The uniform of a triple-screen panel: the enlarged upscale struct, with no blur.
@@ -54,6 +56,7 @@ pub(crate) fn build(device: &wgpu::Device, format: wgpu::TextureFormat, use_fsr1
         .flatten();
     let panel_pipeline = upscale_pipeline_for("fs_panel");
     let upscale_buf = uniform_buffer(device, "upscale params", 32);
+    let upscale_buf_aa = uniform_buffer(device, "upscale params (classic FXAA)", 32);
     Upscale {
         upscale_pipeline,
         fsr,
@@ -61,6 +64,7 @@ pub(crate) fn build(device: &wgpu::Device, format: wgpu::TextureFormat, use_fsr1
         panel_pipeline,
         layout: upscale_layout,
         buf: upscale_buf,
+        buf_aa: upscale_buf_aa,
     }
 }
 

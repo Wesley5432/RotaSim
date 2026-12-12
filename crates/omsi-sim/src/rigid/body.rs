@@ -105,6 +105,8 @@ impl RigidBody {
                     surface_was: 0,
                     surface_mix: 1.0,
                     mu_scale: 1.0,
+                    puddle_target: 0.0,
+                    puddle_depth: 0.0,
                     rough: 0.0,
                 });
                 wheel_axle.push(ai);
@@ -198,6 +200,8 @@ impl RigidBody {
         for w in self.wheels.iter_mut() {
             w.ground_seen = false;
             w.walls.clear();
+            // put down somewhere new: no puddle carried over from where it stood
+            (w.puddle_target, w.puddle_depth) = (0.0, 0.0);
         }
     }
 
@@ -825,16 +829,29 @@ impl RigidBody {
         // where on the road's unevenness the body stands (a reversing bus retraces it)
         let ds = self.velocity.dot(rot.mul_vec3(Vec3::Y)) as f64 * h as f64;
         self.road_s += ds;
+        let speed = Vec3::new(self.velocity.x, self.velocity.y, 0.0).length();
+        // the standing water under each tyre eases in and out over the road travelled
+        // (a contact patch's worth, as `surface_mix` eases a surface) and, standing
+        // still, over a third of a second - a puddle switched off under a stopped bus
+        // must not hold its grip until it moves
+        let ease = 1.0 - (-(ds.abs() as f32 / 0.6 + h / 0.3)).exp();
         for w in self.wheels.iter_mut() {
             w.surface_mix = (w.surface_mix + ds.abs() as f32).min(1.0);
             if w.surface != w.surface_now {
                 (w.surface_was, w.surface_now, w.surface_mix) = (w.surface_now, w.surface, 0.0);
             }
+            w.puddle_depth += (w.puddle_target - w.puddle_depth) * ease;
+            if (w.puddle_target - w.puddle_depth).abs() < 1e-4 {
+                w.puddle_depth = w.puddle_target;
+            }
+            // what the water takes off this tyre's grip, on top of the weather's and
+            // the surface's - in OMSI 2's model too: it is the road, not the setting
+            let puddle = crate::puddle_grip::grip_factor(w.puddle_depth, speed);
             if !self.realistic {
-                (w.mu_scale, w.rough) = (1.0, 0.0);
+                (w.mu_scale, w.rough) = (puddle, 0.0);
                 continue;
             }
-            w.mu_scale = realism::grip_scale(w.surface_now, self.wetness);
+            w.mu_scale = realism::grip_scale(w.surface_now, self.wetness) * puddle;
             // the road under each tyre, eased from the old surface's over a metre
             let side = (w.attach.x > 0.0) as u8;
             let at = self.road_s + w.attach.y as f64;
