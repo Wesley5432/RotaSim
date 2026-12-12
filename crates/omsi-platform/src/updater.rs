@@ -3,9 +3,11 @@
 //! A release a maintainer starts from main publishes `v<MAJOR.MINOR.PATCH>` with one archive
 //! per platform (see .github/workflows/release.yml). The launcher asks the GitHub API for the
 //! latest release when it starts (setting `update_check`), and when it is newer than this
-//! build it offers it - or, with `update_auto`, installs it at once. On desktop the stable
-//! channel can also return to an older stable release when the project flags the installed
-//! release as broken and GitHub supplies a SHA-256 for the replacement:
+//! build it offers it - or, with `update_auto`, installs it at once. While no stable
+//! release exists at all, the stable channel offers the newest beta instead of failing
+//! (`releases/latest` names no pre-release); once one exists, it respects it alone. On
+//! desktop the stable channel can also return to an older stable release when the project
+//! flags the installed release as broken and GitHub supplies a SHA-256 for the replacement:
 //!
 //! * **Windows, macOS, Linux**: the archive is downloaded (and checked against the release's
 //!   signed manifest, see `signed`: a SHA-256 per file, signed with the project's key built
@@ -416,6 +418,20 @@ fn with_retries<T>(
     Err(last.expect("at least one try"))
 }
 
+/// GitHub answered 404: what was asked for is not there. For `releases/latest` that is
+/// how "no stable release exists yet" looks (it names no pre-release), and the stable
+/// channel treats it as a state, not a failure (`latest_on`).
+#[derive(Debug)]
+struct NotThere;
+
+impl std::fmt::Display for NotThere {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "GitHub has no such release (yet)")
+    }
+}
+
+impl std::error::Error for NotThere {}
+
 /// A URL's body: `file://` read from the disk (tests), anything else over HTTP(S).
 fn fetch_text(url: &str) -> anyhow::Result<String> {
     if let Some(p) = url.strip_prefix("file://") {
@@ -427,7 +443,10 @@ fn fetch_text(url: &str) -> anyhow::Result<String> {
             .set("Accept", "application/vnd.github+json")
             .call()
     })
-    .map_err(|e| anyhow::anyhow!("{}", short_error(&e)))?;
+    .map_err(|e| match e {
+        ureq::Error::Status(404, _) => anyhow::Error::new(NotThere),
+        e => anyhow::anyhow!("{}", short_error(&e)),
+    })?;
     Ok(r.into_string()?)
 }
 
@@ -437,6 +456,7 @@ fn short_error(e: &ureq::Error) -> String {
             "GitHub refused for now (too many requests from this address); it is tried again later"
                 .to_string()
         }
+        ureq::Error::Status(404, _) => "GitHub has no such release (yet)".to_string(),
         ureq::Error::Status(code, _) => format!("the server answered with an error ({code})"),
         ureq::Error::Transport(t) => match t.kind() {
             ureq::ErrorKind::Dns => {
@@ -517,14 +537,34 @@ fn latest_on(beta: bool) -> anyhow::Result<Option<Release>> {
         };
     }
     let broken = crate::recovery::listed_broken();
-    match fetch_text(&url).and_then(|t| Ok(serde_json::from_str::<serde_json::Value>(&t)?)) {
-        Ok(v) => stable_release(
-            &v,
+    let can_downgrade = !cfg!(any(target_os = "android", target_os = "ios"));
+    match fetch_text(&url) {
+        Ok(t) => stable_release(
+            &serde_json::from_str::<serde_json::Value>(&t)?,
             current_version(),
             &broken,
-            !cfg!(any(target_os = "android", target_os = "ios")),
+            can_downgrade,
             crate::recovery::is_bad,
         ),
+        // `releases/latest` names no pre-release, so before the first stable release it
+        // answers 404 - and everybody on the default channel would be told the check
+        // failed and never update. Until a stable exists, the newest beta is the update
+        // on this channel too; the list itself says whether a stable has appeared.
+        Err(e) if e.downcast_ref::<NotThere>().is_some() => {
+            log::info!("update check: no stable release yet - asking for the newest release");
+            match fetch_text(NEWEST_API)
+                .and_then(|t| Ok(serde_json::from_str::<serde_json::Value>(&t)?))
+            {
+                Ok(v) => stable_channel_from_list(
+                    &v,
+                    current_version(),
+                    &broken,
+                    can_downgrade,
+                    crate::recovery::is_bad,
+                ),
+                Err(e2) => Err(e2),
+            }
+        }
         // (the API: an address over its limit gets 403 for an hour, and some networks reach
         // github.com but not api.github.com - github.com says the latest tag as well)
         Err(e) => {
@@ -533,6 +573,39 @@ fn latest_on(beta: bool) -> anyhow::Result<Option<Release>> {
                 .map(|r| r.filter(|r| !broken.contains(&r.version)))
                 .map_err(|e2| anyhow::anyhow!("{e} (and github.com: {e2})"))
         }
+    }
+}
+
+/// The stable channel's answer from the release list, for when `releases/latest` named
+/// nothing: a stable release in the list is respected alone (a newer beta is not offered
+/// here); with no stable at all, the newest beta is offered, as on the beta channel -
+/// newer only, broken ones skipped, the signed manifest still checked before installing.
+fn stable_channel_from_list(
+    v: &serde_json::Value,
+    current: &str,
+    broken: &[String],
+    can_downgrade: bool,
+    locally_bad: impl Fn(&str) -> bool,
+) -> anyhow::Result<Option<Release>> {
+    let list = v
+        .as_array()
+        .ok_or_else(|| anyhow::anyhow!("GitHub listed no releases"))?;
+    let stable = list
+        .iter()
+        .filter(|r| {
+            r["draft"].as_bool() != Some(true)
+                && r["prerelease"].as_bool() != Some(true)
+                && !version_parts(r["tag_name"].as_str().unwrap_or("")).is_empty()
+        })
+        .max_by(|a, b| {
+            compare(
+                a["tag_name"].as_str().unwrap_or(""),
+                b["tag_name"].as_str().unwrap_or(""),
+            )
+        });
+    match stable {
+        Some(r) => stable_release(r, current, broken, can_downgrade, locally_bad),
+        None => newest_of_with_health(v, current, broken, locally_bad),
     }
 }
 
@@ -580,7 +653,7 @@ fn latest_from_site() -> anyhow::Result<Option<Release>> {
         .map_err(|e| anyhow::anyhow!("{}", short_error(&e)))?;
     let tag = r.get_url().rsplit('/').next().unwrap_or("").to_string();
     if !tag.starts_with(['v', 'V']) {
-        anyhow::bail!("github.com named no release ({})", r.get_url());
+        anyhow::bail!("github.com has no stable release yet");
     }
     let version = tag.trim_start_matches(['v', 'V']).to_string();
     if is_test_build(current_version())
@@ -629,6 +702,15 @@ fn newest_of(
     current: &str,
     broken: &[String],
 ) -> anyhow::Result<Option<Release>> {
+    newest_of_with_health(v, current, broken, crate::recovery::is_bad)
+}
+
+fn newest_of_with_health(
+    v: &serde_json::Value,
+    current: &str,
+    broken: &[String],
+    locally_bad: impl Fn(&str) -> bool,
+) -> anyhow::Result<Option<Release>> {
     let tag = |r: &serde_json::Value| r["tag_name"].as_str().unwrap_or("").to_string();
     let mut list: Vec<&serde_json::Value> = v
         .as_array()
@@ -639,7 +721,7 @@ fn newest_of(
         .collect();
     list.sort_by(|a, b| compare(&tag(b), &tag(a)));
     for r in list {
-        if let Some(found) = parse_release(r, current, true)? {
+        if let Some(found) = parse_release_with_health(r, current, true, &locally_bad)? {
             return Ok(Some(found));
         }
     }

@@ -241,6 +241,53 @@ fn the_beta_channel_takes_the_newest_release_betas_included() {
     );
 }
 
+/// The stable channel before the first stable release exists: `releases/latest` answers
+/// 404 (it names no pre-release), and that must not be an error for the player - the
+/// newest beta is offered instead, or nobody on the default channel ever updates. Once a
+/// stable release exists, the stable channel respects it alone again.
+#[test]
+fn stable_channel_without_any_stable_offers_the_newest_beta() {
+    let release = |tag: &str, prerelease: bool, draft: bool| {
+        let version = tag.trim_start_matches('v');
+        serde_json::json!({
+            "tag_name": tag, "prerelease": prerelease, "draft": draft, "published_at": "2026-12-12T00:00:00Z",
+            "assets": [{"name": asset_name(version).unwrap(), "browser_download_url": format!("https://x/{tag}.zip"), "size": 7}]
+        })
+    };
+    let pick = |list: &serde_json::Value, current: &str, broken: &[String]| {
+        stable_channel_from_list(list, current, broken, true, |_| false)
+            .unwrap()
+            .map(|r| r.version)
+    };
+    // no stable yet, only betas: the newest beta, not a 404
+    let betas_only = serde_json::json!([
+        release("v0.1.4", true, false),
+        release("v0.1.3", true, false),
+        release("v0.1.5", true, true),
+    ]);
+    assert_eq!(pick(&betas_only, "0.1.1", &[]), Some("0.1.4".into()));
+    // already on it, or past it: nothing, and never a downgrade to a beta
+    assert_eq!(pick(&betas_only, "0.1.4", &[]), None);
+    assert_eq!(pick(&betas_only, "0.1.9", &[]), None);
+    // a beta listed broken is skipped for the next one
+    assert_eq!(
+        pick(&betas_only, "0.1.1", &["0.1.4".into()]),
+        Some("0.1.3".into())
+    );
+    // no releases at all: up to date, not an error
+    assert_eq!(pick(&serde_json::json!([]), "0.1.1", &[]), None);
+
+    // a stable exists: it alone counts, a newer beta is not offered on this channel
+    let with_stable = serde_json::json!([
+        release("v0.1.6", true, false),
+        release("v0.1.4", false, false),
+        release("v0.1.5", true, false),
+    ]);
+    assert_eq!(pick(&with_stable, "0.1.1", &[]), Some("0.1.4".into()));
+    assert_eq!(pick(&with_stable, "0.1.4", &[]), None);
+    assert_eq!(pick(&with_stable, "0.1.5", &[]), None);
+}
+
 #[test]
 fn a_look_waits_for_the_one_running_unless_the_channel_changed() {
     let r = Release {

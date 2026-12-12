@@ -28,7 +28,7 @@ You see the version in the launcher's side bar, in `game.log`, in crash reports 
 
 | Channel | What it is | Who gets it |
 | --- | --- | --- |
-| **Stable** (default) | A beta that maintainers tested and promoted | Everyone else. The updater, the start guard, the website's Download page, `releases/latest` and the README badge only see stable releases. |
+| **Stable** (default) | A beta that maintainers tested and promoted, or a release published straight to stable (the **channel** input of the Release workflow) | Everyone else. The updater, the start guard, the website's Download page, `releases/latest` and the README badge only see stable releases. |
 | **Beta** | A build of `main` started by a maintainer, published as a GitHub pre-release | Testers |
 
 To switch channel:
@@ -42,6 +42,9 @@ The launcher looks for an update again at once.
   computer and is not marked as broken. **Choose a version…** also lists betas, marked *Beta*.
 - Back on Stable, an installed beta stays until a newer stable release comes out, or until you
   pick an older one in **Choose a version…**.
+- While no stable release exists at all, the Stable channel offers the newest beta instead of
+  failing: `releases/latest` names no pre-release, so without this nobody on the default
+  channel would ever update. As soon as a stable release exists, Stable respects it alone.
 - If your installed version is marked as broken, the updater can offer the current stable
   release even when it is older. With automatic updates on, it installs when the game is closed.
 
@@ -67,11 +70,12 @@ git commit -am "Version 1.2" && git push -u origin version-1.2
 A push to `main` builds every platform but publishes nothing.
 
 1. Open **Actions → Release → Run workflow** on GitHub and run it from `main`
-   (or `gh workflow run release.yml --ref main`).
+   (or `gh workflow run release.yml --ref main`). The **channel** input chooses where it
+   lands: `beta` (the default) or `stable` (everyone, at once; needs `only=all`).
 2. The workflow (`.github/workflows/release.yml`) works out the version with `scripts/version.sh`.
 3. It builds Windows x64 and ARM64, macOS (Apple silicon and Intel), Linux x64 and ARM64 and
    Android, and packs the dedicated server from the Linux and Windows builds.
-4. It creates the pre-release `v<version>`, tagged on that commit.
+4. It creates the release `v<version>` on the chosen channel, tagged on that commit.
 
 The release carries:
 
