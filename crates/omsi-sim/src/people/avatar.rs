@@ -464,7 +464,9 @@ impl PeopleSim {
             let s = bn.cabin.seats.get(k)?.clone();
             Some((b, s, bn))
         });
-        let seatheight = self.people[i].ty.def.seat_height;
+        // (sanitised as everywhere a body is anchored on a seat: a bad `[seatheight]`
+        // in the avatar's type would seat it metres from the `[passpos]`)
+        let seatheight = omsi_content::human::sane_model_seat_height(self.people[i].ty.def.seat_height, self.people[i].ty.rig.hip[1].z);
         let p = &mut self.people[i];
         let input = match seated {
             Some((b, s, bn)) => {
@@ -479,7 +481,7 @@ impl PeopleSim {
                 p.interior = bn.interior;
                 p.vel = DVec2::ZERO;
                 p.activity = if s.seated { Activity::Sit } else { Activity::Stand };
-                AnimInput { kind: if s.seated { 2 } else { 0 }, seat_height: s.height, room_height: pax::OUTSIDE_ROOM, dt_ms, ..Default::default() }
+                AnimInput { kind: if s.seated { 2 } else { 0 }, seat_height: omsi_content::human::sane_place_seat_height(s.height), room_height: pax::OUTSIDE_ROOM, dt_ms, ..Default::default() }
             }
             None if cmd.aboard.is_some_and(|(b, _)| bus_ix.contains_key(&b)) => {
                 let (b, l) = cmd.aboard.unwrap();

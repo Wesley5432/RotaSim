@@ -799,7 +799,10 @@ fn navigation_map_scoped(
                 return (lanes, positions, signs, roads, names);
             };
             let origin2 = DVec2::new(tx as f64 * tile_size(), ty as f64 * tile_size());
-            let terrain = Terrain::load(&tile_companion(&path, ".terrain"))
+            // (the tile's ground as staged: an active chrono patch's own `.terrain`
+            // where it brings one, not the base tile's - the objects' heights here
+            // stood on the ground the patch had reshaped away)
+            let terrain = Terrain::load(&omsi_world::map_index::terrain_file(&tile, path))
                 .unwrap_or_else(|_| Terrain::flat());
             for sp in tile
                 .splines

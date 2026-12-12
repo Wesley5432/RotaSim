@@ -944,12 +944,19 @@ impl World {
             p.water,
             self.data.peek().ground.terrains.get(&(p.tx, p.ty)).cloned(),
         ) {
-            let level = (w[0] + w[1] + w[2] + w[3]) / 4.0;
             let n = WATER_CELLS;
             let cell = tile_size() as f32 / n as f32;
             for j in 0..n {
                 for i in 0..n {
                     let (x, y) = ((i as f32 + 0.5) * cell, (j as f32 + 0.5) * cell);
+                    // the surface as drawn, not the corners' mean (see
+                    // `water_surface_height`): a falling river was heard on its dry
+                    // uphill bank and not in its downhill reach
+                    let level = omsi_map::terrain::water_surface_height(
+                        w,
+                        x / tile_size() as f32,
+                        y / tile_size() as f32,
+                    );
                     // (and nothing laid over it: under a road or a quay the ground often
                     // lies below the water's level, and no water is seen there)
                     let covered = drive

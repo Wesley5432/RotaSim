@@ -104,6 +104,11 @@ impl Package {
                     continue;
                 };
                 for l in &self.contours_of(body) {
+                    // (a damaged line's non-finite height has no mark to write:
+                    // rounded to i32 it stood at i32::MAX metres)
+                    if !(l.width + self.terrain_offset).is_finite() {
+                        continue;
+                    }
                     let index = l.class == LINE_CONTOUR_INDEX;
                     let (gap, mut run) = (if index { 700.0 } else { 450.0 }, 0.0f64);
                     let mut next = if index { 150.0 } else { 100.0 };
@@ -211,6 +216,13 @@ mod tests {
             marks.iter().all(|m| m.1 == if m.2 { 52 } else { 12 }),
             "{marks:?}"
         );
+    }
+
+    #[test]
+    fn a_non_finite_height_writes_no_mark() {
+        let mut p = with_contours();
+        p.terrain_offset = f32::INFINITY;
+        assert!(p.contour_marks().is_empty(), "{:?}", p.contour_marks());
     }
 
     #[test]

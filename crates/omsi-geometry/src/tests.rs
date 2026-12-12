@@ -846,6 +846,25 @@ fn spline_h_height() {
     // a plain spline keeps its gradient parabola
     let p = SplineCurve { delta_h: None, ..c };
     assert!((p.height_at(p.length) - (-5.79 + 73.86 * 0.0619 / 2.0)).abs() < 1e-9);
+    // past the ends the polynomial runs on (a skewed cross-section, a terrain
+    // profile's end extension): not flat for a [spline_h], not at the mean gradient
+    // for a plain spline, and the slope stays the height's derivative there
+    for curve in [&c, &p] {
+        for s in [-2.0, curve.length + 2.0] {
+            let d = (curve.height_at(s + 1e-4) - curve.height_at(s - 1e-4)) / 2e-4;
+            assert!(
+                (d - curve.slope_at(s)).abs() < 1e-6,
+                "{s}: {d} {}",
+                curve.slope_at(s)
+            );
+        }
+    }
+    // the [spline_h] leaves at 6.19 %: half a metre before its start it lies about
+    // 3 cm under it, where the clamped height lay level with the start
+    assert!((c.height_at(-0.5) - (-5.79 - 0.5 * 0.0619)).abs() < 0.001);
+    // the plain spline arrives level from 6.19 %: past its end the parabola turns
+    // down again, where the clamped height kept rising at the mean gradient
+    assert!(p.height_at(p.length + 2.0) < p.height_at(p.length));
 }
 
 #[test]

@@ -336,17 +336,10 @@ impl PeopleSim {
         }
     }
 
-    /// sub_625b98: the entry to walk to, every frame on the way (the nearest open one or
-    /// one with a button; one selling tickets for a buyer), and its index for the request.
-    pub fn choose_entry(&mut self, i: usize, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
-        let p = self.pax(i).unwrap().clone();
-        let Some(bn) = p.bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k])) else {
-            return;
-        };
-        let here = match p.inside {
-            Some(_) => p.pos.as_vec3(),
-            None => bn.to_local(p.pos),
-        };
+    /// The entries passenger `p` may board bus `bn` by, as path points in entry order
+    /// (none for the others): the doors of the sections of the place reserved, on the
+    /// platform's side, and - the player's bus - of the door set it lets people in by.
+    fn entry_list(&self, p: &Pax, bn: &BusNow) -> Vec<Option<usize>> {
         // (the doors of the sections of the place reserved)
         let group = p.seat.and_then(|k| bn.cabin.seats.get(k)).map(|s| s.group);
         let side = p
@@ -371,7 +364,7 @@ impl PeopleSim {
                     .is_some_and(|door| entry_on_platform(side, door.side))
                 && doors.allows(k, entry_count)
         });
-        let list: Vec<_> = group_entries
+        group_entries
             .into_iter()
             .enumerate()
             .map(|(k, point)| {
@@ -387,7 +380,53 @@ impl PeopleSim {
                     None
                 }
             })
-            .collect();
+            .collect()
+    }
+
+    /// Whether a door passenger `p` may actually board bus `bn` by stands open: one of
+    /// `entry_list`, and for a buyer kept to the selling doors by the player's door set
+    /// (#3124) one that sells. The far side's door standing open is no way in, and must
+    /// not count as one - it kept people who had given up at the shut doors walking
+    /// back to them in a loop, and (before `door_since` counted their own door) standing
+    /// pressed against a shut door for good while the other side stood open.
+    fn usable_entry_open(&self, p: &Pax, bn: &BusNow) -> bool {
+        let list = self.entry_list(p, bn);
+        let flags = bn.cabin.entry_flags();
+        let restrict_noticketsale = p.ticket == TICKET_BUY
+            && bn.id == BusId::Player
+            && self.entry_doors != EntryDoors::AsBus;
+        let usable = |k: usize, point: &Option<usize>| {
+            point.is_some()
+                && bn.entry_open.get(k).copied().unwrap_or(false)
+                && !(restrict_noticketsale && flags.get(k).is_some_and(|f| f.0))
+        };
+        list.iter().enumerate().any(|(k, point)| usable(k, point))
+            // (kept to selling doors, but the bus has none they may use: any open door
+            // of theirs counts, as in `choose_entry`)
+            || (restrict_noticketsale
+                && !list
+                    .iter()
+                    .enumerate()
+                    .any(|(k, point)| point.is_some() && !flags.get(k).is_some_and(|f| f.0))
+                && list.iter().enumerate().any(|(k, point)| {
+                    point.is_some() && bn.entry_open.get(k).copied().unwrap_or(false)
+                }))
+    }
+
+    /// sub_625b98: the entry to walk to, every frame on the way (the nearest open one or
+    /// one with a button; one selling tickets for a buyer), and its index for the request.
+    pub fn choose_entry(&mut self, i: usize, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
+        let p = self.pax(i).unwrap().clone();
+        let Some(bn) = p.bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k])) else {
+            return;
+        };
+        let here = match p.inside {
+            Some(_) => p.pos.as_vec3(),
+            None => bn.to_local(p.pos),
+        };
+        let is_player = bn.id == BusId::Player;
+        let doors = self.entry_doors;
+        let list = self.entry_list(&p, bn);
         let flags = bn.cabin.entry_flags();
         let open: Vec<bool> = (0..list.len())
             .map(|k| bn.entry_open.get(k).copied().unwrap_or(false))
@@ -427,19 +466,40 @@ impl PeopleSim {
         // shut while another of the bus is open - a bus whose script never opens it - sends
         // the passenger back to the open doors after half the `DOOR_GIVE_UP` wait, so the
         // option cannot leave anybody standing at a door that will not open.
-        // (RotaSim: a wheelchair user boards by the entry nearest their space)
+        // The same way back without the option: a shut `{withbutton}` door draws the
+        // people nearest it as in OMSI, but one that stays shut for half the wait while
+        // a door they may use stands open sends them to the open one - the buttons stop
+        // counting, so the shut door cannot win the search again. Without it they stood
+        // pressed against it for good (and held a timetable bus at the stop), the wait
+        // at their own door never counted while any other door stood open.
+        // (RotaSim: a wheelchair user boards by the entry nearest their space, an open
+        // one first - `chair_entry`)
         let chair = self.people[i].wheelchair;
+        let waited = p
+            .door_since
+            .is_some_and(|since| self.time - since > DOOR_GIVE_UP * 0.5);
+        let any_open = search_list
+            .iter()
+            .enumerate()
+            .any(|(k, point)| point.is_some() && open.get(k).copied().unwrap_or(false));
         let pt = if let Some(pt) = chair
             .then(|| super::wheelchair::chair_entry(bn, &list, p.seat, &open))
             .flatten()
         {
             Some(pt)
         } else if self.rear_door_boarding {
-            let fallback = p
-                .door_since
-                .is_some_and(|since| self.time - since > DOOR_GIVE_UP * 0.5);
             bn.cabin
-                .entry_nearest(here, &search_list, is_buying, &flags, &open, fallback)
+                .entry_nearest(here, &search_list, is_buying, &flags, &open, waited)
+        } else if waited && any_open {
+            let flags: Vec<_> = flags.iter().map(|f| (f.0, false)).collect();
+            bn.cabin.omsi_nearest(
+                here,
+                &search_list,
+                is_buying,
+                false,
+                Some(&flags),
+                Some(&open),
+            )
         } else {
             bn.cabin
                 .omsi_nearest(
@@ -532,9 +592,11 @@ impl PeopleSim {
                 let Some(bn) = bus_ix.get(&b).map(|k| &buses[*k]) else {
                     return;
                 };
-                // (a bus they gave up on at its shut doors: once it opens one)
+                // (a bus they gave up on at its shut doors: once it opens one they may
+                // board by - the far side's door standing open is no way in, and taking
+                // it for one sent them back to the shut doors in a loop)
                 if self.pax(i).unwrap().shunned == Some(b) {
-                    if !bn.entry_open.iter().any(|o| *o) {
+                    if !self.usable_entry_open(&p, bn) {
                         return;
                     }
                     self.pax_mut(i).unwrap().shunned = None;
@@ -774,19 +836,22 @@ impl PeopleSim {
         // At a shut door that stays shut - a bus on its layover, at the end of its trip, or
         // standing in the stop's box without serving it - nobody stands pressed against it
         // for good: after `DOOR_GIVE_UP` the place is given back and the person waits at the
-        // stop again, for this bus only once it opens a door (they stood at its doors for
-        // ten minutes and more).
-        // (with rear door boarding the door they stand at is what counts, #4055: one other
-        // door being open does not send them away, but their own staying shut for
-        // `DOOR_GIVE_UP` takes them back to the open ones - see `choose_entry`)
+        // stop again, for this bus only once it opens a door they may board by (they stood
+        // at its doors for ten minutes and more).
+        // The door they stand at is what counts, however the bus's other doors stand: a
+        // shut `{withbutton}` door with another door open, and the platform side's doors
+        // all shut with the far side open, both kept people in the doorway for good -
+        // the wait only counted while every door was shut (or, #4055, with rear door
+        // boarding). Half the wait at their shut door takes them back to an open one
+        // (`choose_entry`); the whole wait, with none open they may use, sends them back
+        // to the stop. State 3 counts too: reaching the doorway point of a shut door
+        // (it shut as they stepped up) waits there on the same clock, it does not board.
         let walking_to_open_fallback = p.st == 1
             && open
             && p.door_since
                 .is_some_and(|s| self.time - s > DOOR_GIVE_UP * 0.5);
         let chair = self.people[i].wheelchair;
-        let at_shut_door = (p.st == 2
-            && (!bn.entry_open.iter().any(|o| *o) || (self.rear_door_boarding && !open)))
-            || (chair && p.st == 3 && !open);
+        let at_shut_door = (p.st == 2 || p.st == 3) && !open;
         let (since, give_up) = if walking_to_open_fallback {
             (p.door_since, false)
         } else {
@@ -829,6 +894,33 @@ impl PeopleSim {
                 pp.short = !open;
                 pp.st = 1;
                 pp.pax_state = 1.0;
+                return;
+            }
+            if !open {
+                // In the doorway of a door that is shut (it shut as they stepped up, or
+                // the entry choice moved to the door they stand at): wait at it on the
+                // shut-door clock above instead of boarding through the shut door. The
+                // doorway state stays - a wheelchair user's ramp clock runs from it
+                // when the door opens again - until half the wait is up and a door they
+                // may use stands open: then back to walking, and `choose_entry` sends
+                // them to the open one. With none open, the whole wait sends them back
+                // to the stop, as at any shut door.
+                // (a wheelchair user's ramp starts again when the door opens again:
+                // its clock is told the door is shut, as before)
+                if chair {
+                    self.chair_ramp(i, bn, false, true);
+                }
+                let waited = self
+                    .pax(i)
+                    .unwrap()
+                    .door_since
+                    .is_some_and(|s| self.time - s > DOOR_GIVE_UP * 0.5);
+                if waited && self.usable_entry_open(&p, bn) {
+                    let pp = self.pax_mut(i).unwrap();
+                    pp.st = 2;
+                    pp.short = true;
+                    pp.pax_state = 1.0;
+                }
                 return;
             }
             // (RotaSim: a wheelchair user rolls in once the ramp is out)

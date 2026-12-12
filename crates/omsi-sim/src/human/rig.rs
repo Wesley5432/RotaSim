@@ -189,8 +189,11 @@ impl Rig {
         } else {
             j.neck.z + 0.2 * scale
         };
-        let seat_lift = if def.seat_height > 0.2 {
-            (hip.z - def.seat_height).clamp(0.05, 0.2)
+        // (from the sanitised `[seatheight]`: the raw one - 0, 82, or the seat
+        // surface's 0.45 for an adult - put the seated pelvis a clamp's width wrong)
+        let seat_lift = if (0.30..=1.40).contains(&hip.z) {
+            let model = omsi_content::human::sane_model_seat_height(def.seat_height, hip.z);
+            (hip.z - model).clamp(0.05, 0.2)
         } else {
             0.1 * scale
         };

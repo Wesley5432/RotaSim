@@ -267,7 +267,16 @@ impl Package {
                 "grid" => grid = v.parse().unwrap_or(0.0),
                 "name" => name = v.to_string(),
                 "credit" => credit = v.to_string(),
-                "terrain_offset" => terrain_offset = v.parse().unwrap_or(0.0),
+                // (Rust reads "inf"/"nan" as numbers: a non-finite offset put
+                // i32::MAX on every contour mark, as a non-finite `north` would turn
+                // the map by nothing - both read as absent)
+                "terrain_offset" => {
+                    terrain_offset = v
+                        .parse::<f32>()
+                        .ok()
+                        .filter(|n| n.is_finite())
+                        .unwrap_or(0.0)
+                }
                 "north" => {
                     north = v
                         .parse::<f32>()
