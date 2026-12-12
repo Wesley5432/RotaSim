@@ -76,6 +76,13 @@ conhece as paradas dos tiles carregados, perto da câmera, então o plugin guard
 onde você passa (por mapa): quanto mais você dirige, mais longe as corridas e os fretes podem ir.
 Num mapa novo, dirija um pouco antes de ficar online.
 
+### Carga dinâmica no mod do caminhão
+
+Um mod que modela a carga pode mostrá-la/escondê-la ou animá-la pela variável de script
+`carga_dinamica` (também aceitamos `dynamic_load` e `cargo_load`): o modo Caminhoneiro a
+leva de 0 (vazio) a 1 (cheio) durante o carregamento, mantém 1 na entrega e volta a 0 no
+descarregamento. Mod sem essa variável segue como antes, só com o peso na física.
+
 ## Configurações
 
 Em **Plugins → Modos de jogo → Configurações** (ou no botão do menu de modos):

@@ -45,9 +45,12 @@ impl Terrain {
         let Some(need) = need.filter(|n| bytes.len() >= *n) else {
             return Err(TerrainError::Short(bytes.len()));
         };
+        // (a damaged file's NaN or infinite height would poison every sample around it -
+        // objects, wheels and the ground itself standing on NaN; it reads as flat there)
         let heights = bytes[4..need]
             .chunks_exact(4)
             .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+            .map(|h| if h.is_finite() { h } else { 0.0 })
             .collect();
         Ok(Terrain { cells, heights })
     }
@@ -130,6 +133,7 @@ impl Water {
         let values = bytes[4..]
             .chunks_exact(4)
             .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+            .map(|h| if h.is_finite() { h } else { 0.0 })
             .collect();
         Water { count, values }
     }
@@ -159,5 +163,22 @@ mod damaged_tests {
     #[test]
     fn a_terrain_of_no_cells_is_refused() {
         assert!(super::Terrain::parse(&[0, 0, 0, 0, 0, 0, 0, 0]).is_err());
+    }
+
+    #[test]
+    fn a_damaged_height_reads_as_flat_not_nan() {
+        // one cell, four samples: a good height, NaN, infinity and another good one
+        let mut bytes = 1u32.to_le_bytes().to_vec();
+        for h in [2.0f32, f32::NAN, f32::INFINITY, 3.0] {
+            bytes.extend_from_slice(&h.to_le_bytes());
+        }
+        let t = super::Terrain::parse(&bytes).unwrap();
+        assert_eq!(t.heights, vec![2.0, 0.0, 0.0, 3.0]);
+        assert!(t.sample(150.0, 150.0).is_finite());
+        let mut bytes = 1u32.to_le_bytes().to_vec();
+        for h in [f32::NAN, 1.5] {
+            bytes.extend_from_slice(&h.to_le_bytes());
+        }
+        assert_eq!(super::Water::parse(&bytes).values, vec![0.0, 1.5]);
     }
 }

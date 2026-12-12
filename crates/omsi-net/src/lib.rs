@@ -113,6 +113,7 @@ pub use voice_net::{VoiceIn, VoicePolicy};
 mod discovery;
 mod host_ports;
 pub mod hostkey;
+pub mod host_migration;
 pub mod official;
 pub mod remote_text;
 pub mod tunnel;
