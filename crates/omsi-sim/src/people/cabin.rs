@@ -79,6 +79,30 @@ pub struct Seat {
     pub wheelchair: bool,
 }
 
+/// A `[passpos]` as a place somebody can actually take: its point, its seat height,
+/// the way it faces and whether it is a seat at all. The file's numbers are a mod
+/// author's, and the seated pose is anchored on them, so an absurd one distorts or
+/// loses the passenger: a height of 45 (centimetres) put the floor 45 m under the
+/// seat, a height near zero folded the legs to their limit, a hip point at z = 92
+/// seated somebody in the sky, and a NaN anywhere took the body with it. Centimetres
+/// are read as centimetres where no vehicle place can be that large in metres, the
+/// rest is bounded to a vehicle's extent, and a height of 0 (or less, or non-finite)
+/// stays what it means in the format: a standing place.
+fn sane_seat_place(p: &omsi_vehicle::cabin::PassPos, offset: Vec3) -> (Vec3, f32, f32, bool) {
+    let cm = |v: f32, over: f32| if v.is_finite() && v.abs() > over && v.abs() <= over * 100.0 { v / 100.0 } else { v };
+    let raw = Vec3::new(cm(p.pos[0], 4.0), cm(p.pos[1], 20.0), cm(p.pos[2], 6.0));
+    let pos = Vec3::new(
+        if raw.x.is_finite() { (raw.x + offset.x).clamp(-4.0, 4.0) } else { offset.x },
+        if raw.y.is_finite() { (raw.y + offset.y).clamp(-400.0, 400.0) } else { offset.y },
+        if raw.z.is_finite() { (raw.z + offset.z).clamp(-0.5, 4.5) } else { offset.z },
+    );
+    let seated = p.height.is_finite() && p.height > 0.01;
+    let height = if seated { omsi_content::human::sane_place_seat_height(p.height) } else { 0.0 };
+    // the way the seat faces, as a heading: finite, one turn of it
+    let rot = if p.rot.is_finite() { 180.0 - (180.0 - p.rot).rem_euclid(360.0) } else { 0.0 };
+    (pos, height, rot, seated)
+}
+
 /// What passengers need to know about one vehicle type's cabin.
 pub struct Cabin {
     pub data: PassengerCabin,
@@ -612,14 +636,13 @@ impl Cabin {
         let seats = places
             .iter()
             .map(|(p, offset, omsi_seat, group)| {
-                let pos = Vec3::from(p.pos) + *offset;
-                let seated = p.height > 0.01;
+                let (pos, height, rot, seated) = sane_seat_place(p, *offset);
                 let floor = if seated {
-                    let r = p.rot.to_radians();
+                    let r = rot.to_radians();
                     Vec3::new(
                         pos.x + r.sin() * SEAT_FRONT,
                         pos.y + r.cos() * SEAT_FRONT,
-                        pos.z - p.height,
+                        pos.z - height,
                     )
                 } else {
                     pos
@@ -627,9 +650,9 @@ impl Cabin {
                 Seat {
                     pos,
                     floor,
-                    rot: p.rot,
+                    rot,
                     seated,
-                    height: p.height,
+                    height,
                     omsi_seat: *omsi_seat,
                     switch_var: p.switch_var.clone(),
                     taken_var: p.taken_var.clone(),
@@ -948,5 +971,56 @@ impl BusNow {
                 .map(|t| block(t.pos, t.heading, t.half, t.centre)),
         );
         out
+    }
+}
+
+#[cfg(test)]
+mod seat_place_tests {
+    use super::*;
+
+    fn place(pos: [f32; 3], height: f32, rot: f32) -> (Vec3, f32, f32, bool) {
+        let p = omsi_vehicle::cabin::PassPos { pos, height, rot, ..Default::default() };
+        sane_seat_place(&p, Vec3::ZERO)
+    }
+
+    #[test]
+    fn ordinary_seats_and_standing_places_are_unchanged() {
+        // a forward seat, a rear-facing one and a side seat keep point, height, facing
+        for rot in [0.0, 180.0, 90.0, -90.0] {
+            let (pos, height, facing, seated) = place([0.94, 0.04, 0.92], 0.43, rot);
+            assert_eq!(pos, Vec3::new(0.94, 0.04, 0.92));
+            assert_eq!((height, facing, seated), (0.43, rot, true));
+        }
+        // an upper deck's seat and a low seat over a wheel arch
+        assert_eq!(place([-0.5, 2.0, 2.95], 0.45, 0.0).0.z, 2.95);
+        assert_eq!(place([-0.5, 2.0, 0.75], 0.35, 0.0).1, 0.35);
+        // height 0 is a standing place, as the format has it
+        let (pos, height, _, seated) = place([-0.12, -0.77, 1.05], 0.0, -90.0);
+        assert_eq!(pos, Vec3::new(-0.12, -0.77, 1.05));
+        assert_eq!((height, seated), (0.0, false));
+    }
+
+    #[test]
+    fn absurd_places_are_bounded_or_read_as_centimetres() {
+        // centimetres in the point and the height are the seat they meant
+        let (pos, height, _, seated) = place([94.0, 4.0, 92.0], 45.0, 0.0);
+        assert_eq!(pos, Vec3::new(0.94, 4.0, 0.92));
+        assert_eq!((height, seated), (0.45, true));
+        // a height near zero no longer folds the legs to their limit
+        assert_eq!(place([0.5, 1.0, 0.9], 0.02, 0.0).1, 0.35);
+        // past any vehicle: bounded, finite, still a seat
+        let (pos, height, rot, seated) = place([900.0, -9000.0, 900.0], 9.0, 720.0);
+        assert_eq!(pos, Vec3::new(4.0, -400.0, 4.5));
+        assert_eq!((height, rot, seated), (1.10, 0.0, true));
+        // negative and non-finite: a standing place at a finite point, facing forwards
+        for (pos, height, rot) in [
+            ([f32::NAN, f32::INFINITY, f32::NAN], f32::NAN, f32::NAN),
+            ([0.5, 1.0, -9.0], -0.45, f32::INFINITY),
+        ] {
+            let (pos, height, rot, seated) = place(pos, height, rot);
+            assert!(pos.is_finite() && rot.is_finite(), "{pos:?} {rot}");
+            assert_eq!((height, seated), (0.0, false));
+        }
+        assert_eq!(place([0.5, 1.0, -900.0], 0.45, 0.0).0.z, -0.5);
     }
 }

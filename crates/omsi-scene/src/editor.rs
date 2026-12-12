@@ -464,7 +464,15 @@ impl Editor {
                     let Some(src) = world.tile_source(tx, ty) else {
                         continue;
                     };
-                    let t = omsi_map::Terrain::load(&crate::tile_companion(&src, ".terrain"))
+                    // (the ground as staged: an active chrono patch's own `.terrain`
+                    // where it brings one - starting from the base tile's, the first
+                    // brush stroke snapped the whole tile back to the old relief)
+                    let terrain_path =
+                        match omsi_world::map_index::read_tile(&src, &world.chrono_dirs()) {
+                            Some(tile) => omsi_world::map_index::terrain_file(&tile, &src),
+                            None => crate::tile_companion(&src, ".terrain"),
+                        };
+                    let t = omsi_map::Terrain::load(&terrain_path)
                         .unwrap_or_else(|_| omsi_map::Terrain::flat());
                     edits.insert((tx, ty), t);
                 }

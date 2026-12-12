@@ -661,15 +661,11 @@ impl World {
         // -5 m (TFileWater 0x7ab6f0) and take the file's heights only when its count is 1
         // (0x7ab760).
         out.water = tile.has_water.then(|| {
-            match omsi_cfg::vfs::read(&omsi_world::map_index::water_file(&tile, path))
+            omsi_cfg::vfs::read(&omsi_world::map_index::water_file(&tile, path))
                 .ok()
                 .map(|b| omsi_map::terrain::Water::parse(&b))
-            {
-                Some(w) if w.count == 1 && w.values.len() >= 4 => {
-                    [w.values[0], w.values[1], w.values[2], w.values[3]]
-                }
-                _ => [-5.0; 4],
-            }
+                .and_then(|w| w.corners())
+                .unwrap_or([-5.0; 4])
         });
         let (lanes, meshes) = self.stage_splines(&mut out, &tile, origin2);
         // (every 2 m along the streets)

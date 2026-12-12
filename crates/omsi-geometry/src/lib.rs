@@ -218,10 +218,17 @@ impl SplineCurve {
 
     /// Height at distance `s`: a plain spline's gradient (percent) changes linearly along
     /// it; a `[spline_h]` runs as the cubic that leaves with the start gradient, arrives with
-    /// the end gradient and climbs exactly `delta_h`.
+    /// the end gradient and climbs exactly `delta_h`. The polynomial is not clamped to the
+    /// spline's ends: a skewed cross-section and a terrain profile's end extension stand a
+    /// little past them, where the plan and heading already run on - clamped, a `[spline_h]`
+    /// extension lay flat against its end gradient and a plain spline's rose at its mean
+    /// gradient instead of its end one.
     pub fn height_at(&self, s: f64) -> f64 {
-        let l = self.length.max(1e-6);
-        let t = (s / l).clamp(0.0, 1.0);
+        if !(self.length > 0.0) {
+            return self.start.z;
+        }
+        let l = self.length;
+        let t = s / l;
         match self.delta_h {
             Some(dh) => {
                 let (m0, m1) = (self.grad_start / 100.0 * l, self.grad_end / 100.0 * l);
@@ -238,10 +245,14 @@ impl SplineCurve {
         }
     }
 
-    /// Rise per metre at distance `s`.
+    /// Rise per metre at distance `s` (the derivative of [`SplineCurve::height_at`],
+    /// past the ends as there).
     pub fn slope_at(&self, s: f64) -> f64 {
-        let l = self.length.max(1e-6);
-        let t = (s / l).clamp(0.0, 1.0);
+        if !(self.length > 0.0) {
+            return self.grad_start / 100.0;
+        }
+        let l = self.length;
+        let t = s / l;
         match self.delta_h {
             Some(dh) => {
                 let (m0, m1) = (self.grad_start / 100.0 * l, self.grad_end / 100.0 * l);

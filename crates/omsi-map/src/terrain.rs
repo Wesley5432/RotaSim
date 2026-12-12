@@ -137,6 +137,37 @@ impl Water {
             .collect();
         Water { count, values }
     }
+
+    /// The four corner heights of the tile's one water surface, in the order
+    /// south-west, south-east, north-west, north-east; `None` when the file does not
+    /// hold exactly that one surface (Omsi.exe takes the heights only at count 1).
+    pub fn corners(&self) -> Option<[f32; 4]> {
+        (self.count == 1 && self.values.len() >= 4).then(|| {
+            [
+                self.values[0],
+                self.values[1],
+                self.values[2],
+                self.values[3],
+            ]
+        })
+    }
+}
+
+/// Height of a tile's water surface at tile fractions `u` (west to east) and `v`
+/// (south to north), on the surface as drawn: the quad of the four `corners` (see
+/// [`Water::corners`]) split along the diagonal from the south-west to the north-east
+/// corner, as Omsi.exe splits it. A sloping surface - a river running downhill across
+/// the tile - is not at the corners' mean height away from the middle: taken at the
+/// mean, the map picture flooded the uphill bank and left the downhill reach dry, and
+/// the ambience heard water where the drawn surface lies under the ground.
+pub fn water_surface_height(corners: [f32; 4], u: f32, v: f32) -> f32 {
+    let (u, v) = (u.clamp(0.0, 1.0), v.clamp(0.0, 1.0));
+    let [h00, h10, h01, h11] = corners;
+    if u >= v {
+        h00 + (h10 - h00) * u + (h11 - h10) * v
+    } else {
+        h00 + (h11 - h01) * u + (h01 - h00) * v
+    }
 }
 
 /// `tile.map.prt`: precache list - scenery object file followed by min id, max id and -1.
@@ -180,5 +211,34 @@ mod damaged_tests {
             bytes.extend_from_slice(&h.to_le_bytes());
         }
         assert_eq!(super::Water::parse(&bytes).values, vec![0.0, 1.5]);
+    }
+
+    #[test]
+    fn a_sloping_water_surface_is_not_at_its_mean_height() {
+        use super::water_surface_height;
+        // a river falling from the north edge (10 m) to the south edge (0 m): the
+        // corners' mean is 5 m everywhere, the drawn surface is not
+        let corners = [0.0, 0.0, 10.0, 10.0];
+        assert_eq!(water_surface_height(corners, 0.5, 0.0), 0.0);
+        assert_eq!(water_surface_height(corners, 0.5, 1.0), 10.0);
+        assert_eq!(water_surface_height(corners, 0.5, 0.5), 5.0);
+        assert_eq!(water_surface_height(corners, 0.25, 0.25), 2.5);
+        // one raised corner: on the drawn diagonal (south-west to north-east) it is
+        // not felt, in its own triangle it pulls linearly - not bilinearly
+        let corners = [0.0, 10.0, 0.0, 0.0];
+        assert_eq!(water_surface_height(corners, 0.5, 0.5), 0.0);
+        assert_eq!(water_surface_height(corners, 0.75, 0.25), 5.0);
+        assert_eq!(water_surface_height(corners, 0.25, 0.75), 0.0);
+        // the corners themselves, and the count gate on reading them
+        let mut bytes = 1u32.to_le_bytes().to_vec();
+        for h in [1.0f32, 2.0, 3.0, 4.0] {
+            bytes.extend_from_slice(&h.to_le_bytes());
+        }
+        let w = super::Water::parse(&bytes);
+        assert_eq!(w.corners(), Some([1.0, 2.0, 3.0, 4.0]));
+        assert_eq!(water_surface_height(w.corners().unwrap(), 1.0, 0.0), 2.0);
+        assert_eq!(water_surface_height(w.corners().unwrap(), 0.0, 1.0), 3.0);
+        bytes[0] = 2;
+        assert_eq!(super::Water::parse(&bytes).corners(), None);
     }
 }

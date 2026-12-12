@@ -207,7 +207,10 @@ impl OmsiRig {
             finger,
             feet_dist: def.feet_dist,
             height: def.height,
-            seat_height: def.seat_height,
+            // (made sane against this body's hip - `hip.y` is its height in this
+            // frame - as at load: a `[seatheight]` of 0, 82 or the seat surface's
+            // 0.45 otherwise folds or straightens the seated legs wrongly)
+            seat_height: omsi_content::human::sane_model_seat_height(def.seat_height, hip.y),
             stride: wp[0],
             beta: wp[1],
             arm_swing: wp[2],
@@ -418,8 +421,14 @@ impl OmsiAnim {
                 a[10] = (2.0 * std::f32::consts::PI * p).sin() * rig.hip_turn;
             }
             2 => {
-                let thigh = rig.thigh[0].length();
-                let l20 = (-(thigh - rig.seat_height) - inp.seat_height) + 0.1;
+                // The seat's height is a mod file's number (a bench's `[passpos]` as
+                // well as a cabin's): near zero it folded the thighs and knees to
+                // their 40-degree limit, and 45 - centimetres - left them straight
+                // on a seat the body was anchored metres from. Bounded as the cabin
+                // bounds it, the original's angles stay the original's on a real seat.
+                let seat_height = omsi_content::human::sane_place_seat_height(inp.seat_height);
+                let thigh = rig.thigh[0].length().clamp(0.15, 0.80);
+                let l20 = (-(thigh - rig.seat_height) - seat_height) + 0.1;
                 let extra = if l20 > 0.0 {
                     let x = (l20 / thigh).min(0.99);
                     let d = x.clamp(-1.0, 1.0).asin() / DEG;
@@ -430,7 +439,10 @@ impl OmsiAnim {
                 a[9] = -20.0;
                 a[0] = 60.0 + extra;
                 a[1] = 60.0 + extra;
-                let spread = -(rig.feet_dist / (1.5 * rig.hip.y)) / DEG;
+                // (a `[links]` hip at no height divided the feet's spread by zero)
+                let hip_h = if (0.30..=1.40).contains(&rig.hip.y) { rig.hip.y } else { 0.92 };
+                let feet_dist = if rig.feet_dist.is_finite() { rig.feet_dist.clamp(-0.5, 0.5) } else { 0.04 };
+                let spread = -(feet_dist / (1.5 * hip_h)) / DEG;
                 a[2] = spread;
                 a[3] = spread;
                 a[4] = 90.0 + extra;
@@ -865,5 +877,43 @@ mod tests {
         );
         assert!(an.angles[0] >= 60.0 && an.angles[4] >= 90.0);
         assert_eq!(an.angles[9], -20.0);
+    }
+
+    #[test]
+    fn sitting_on_an_absurd_seat_height_stays_a_sane_pose() {
+        let seated = |r: &OmsiRig, seat_height: f32| {
+            let mut an = OmsiAnim::default();
+            an.advance(r, &AnimInput { kind: 2, room_height: 50.0, seat_height, dt_ms: 16.0, ..Default::default() });
+            an.angles
+        };
+        let r = rig();
+        let ordinary = seated(&r, 0.45);
+        // centimetres are the ordinary seat they meant
+        assert_eq!(seated(&r, 45.0), ordinary);
+        for seat_height in [0.0, -0.45, 0.02, 9.0, f32::NAN, f32::INFINITY] {
+            let a = seated(&r, seat_height);
+            assert!(a.iter().all(|v| v.is_finite()), "{seat_height}: {a:?}");
+            // never folded to the 100/130-degree limit a height near zero gave
+            assert!(a[0] < 95.0 && a[4] < 125.0, "{seat_height}: {a:?}");
+            assert!(a[0] >= 60.0 && a[4] >= 90.0, "{seat_height}: {a:?}");
+        }
+        // a `[seatheight]` missing, in centimetres, or the seat surface's height:
+        // the rig keeps this body's own seated drop, so the pose is the ordinary one
+        for seat_height in [0.0, -0.83, 83.0, 0.45, f32::NAN] {
+            let def = Human {
+                seat_height,
+                height: 1.77,
+                feet_dist: 0.04,
+                links: vec![
+                    0.09, 0.0, 0.92, 0.09, -0.03, 0.53, 0.02, 1.17, 0.18, -0.05, 1.43,
+                    0.44, -0.04, 1.41, -0.02, 1.55, 0.69, -0.03, 1.43, 0.9, -0.03, 1.43,
+                ],
+                walk_param: [1.4, 80.0, 1.0, 1.0, 0.0],
+                ..Default::default()
+            };
+            let r = OmsiRig::new(&def);
+            assert_eq!(r.seat_height, 0.83, "{seat_height}");
+            assert_eq!(seated(&r, 0.45), ordinary, "{seat_height}");
+        }
     }
 }

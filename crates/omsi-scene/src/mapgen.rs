@@ -1666,20 +1666,28 @@ fn water_of(
     lo: Vec2,
     ts: f32,
 ) {
-    let w = match omsi_cfg::vfs::read(&omsi_world::map_index::water_file(tile, path))
+    let Some(w) = omsi_cfg::vfs::read(&omsi_world::map_index::water_file(tile, path))
         .ok()
         .map(|b| omsi_map::terrain::Water::parse(&b))
-    {
-        Some(w) if w.count == 1 && w.values.len() >= 4 => {
-            [w.values[0], w.values[1], w.values[2], w.values[3]]
-        }
-        _ => return,
+        .and_then(|w| w.corners())
+    else {
+        return;
     };
-    let level = (w[0] + w[1] + w[2] + w[3]) * 0.25;
     let n = 61;
     let cell = ts / (n - 1) as f32;
+    // the surface as drawn (its four corners, split on the south-west to north-east
+    // diagonal), not the corners' mean: a river falling across the tile flooded its
+    // uphill bank on the map and left its downhill reach dry
     let v: Vec<f32> = (0..n * n)
-        .map(|k| level - terrain.sample_bilinear((k % n) as f32 * cell, (k / n) as f32 * cell))
+        .map(|k| {
+            let (i, j) = (k % n, k / n);
+            let level = omsi_map::terrain::water_surface_height(
+                w,
+                i as f32 / (n - 1) as f32,
+                j as f32 / (n - 1) as f32,
+            );
+            level - terrain.sample(i as f32 * cell, j as f32 * cell)
+        })
         .collect();
     if v.iter().all(|x| *x < 0.0) {
         return;

@@ -1338,7 +1338,7 @@ A `.hum` file describes a person: model, size and joints. Files live in `Humans\
 model\man01.cfg
 
 [seatheight]
-0.45
+0.83
 
 [humangeom]
 0.25
@@ -1348,7 +1348,7 @@ model\man01.cfg
 | Keyword | Parameters |
 | --- | --- |
 | `[model]` | The person's `model.cfg` |
-| `[seatheight]` | Seat height |
+| `[seatheight]` | Seated drop: the seat's hip point (`[passpos]`) over the seated model's origin, about 9 cm less than the hip joint's height (0.83 for an adult) - not the seat surface's height |
 | `[humangeom]` | Feet distance, height |
 | `[links]` | 22 numbers: hip xyz, knee xyz, waist yz, shoulder xyz, elbow xyz, neck yz, hand xyz, finger xyz |
 | `[voice]` | Voice |
