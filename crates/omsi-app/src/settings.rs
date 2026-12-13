@@ -204,6 +204,10 @@ pub struct Settings {
     pub collision_objects: bool,
     /// `[no_collision_pedastrians]` off: people are knocked down.
     pub collision_pedestrians: bool,
+    /// Realistic road physics (on by default in RotaSim): slip-angle tyres, grip and roughness
+    /// by surface, wind (see `omsi_sim::rigid::realism`). Off, road vehicles drive by OMSI 2's
+    /// model. openOMSI 0.3.60 withdrew the switch; RotaSim keeps it, the player's choice.
+    pub realistic_road_physics: bool,
     /// Realistic damage (on by default): dents, scratches, broken glass, an engine that runs
     /// worse and smokes once hit (see `omsi_sim::vehicle::damage`). Off, vehicles take no
     /// damage, as in OMSI 2.
@@ -1061,6 +1065,7 @@ impl Settings {
                 "collision_vehicles" => s.collision_vehicles = b(v),
                 "collision_objects" => s.collision_objects = b(v),
                 "collision_pedestrians" => s.collision_pedestrians = b(v),
+                "realistic_road_physics" => s.realistic_road_physics = b(v),
                 "realistic_damage" => s.realistic_damage = b(v),
                 "head_movement" | "driverview_moving" => s.head_movement = b(v),
                 "driverview_smooth" => s.driverview_smooth = b(v),

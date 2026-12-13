@@ -4152,6 +4152,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "collision_vehicles"
             | "collision_objects"
             | "collision_pedestrians"
+            | "realistic_road_physics"
             | "realistic_damage"
             | "head_movement"
             | "driverview_smooth"
