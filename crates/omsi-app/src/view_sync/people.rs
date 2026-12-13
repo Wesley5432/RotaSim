@@ -691,6 +691,7 @@ impl Humans {
             scene,
             bus,
             own_shown,
+            self.sim.lift_warn,
         );
     }
 
@@ -778,6 +779,7 @@ impl PeopleView {
                     scene,
                     vehicle,
                     false,
+                    true,
                 ),
                 None => lift::hide(drawn, renderer, scene),
             }

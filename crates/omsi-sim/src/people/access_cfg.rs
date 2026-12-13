@@ -15,6 +15,9 @@
 //! 1                       its value with the lift out and down at the kerb
 //! 0                       1: the other way round (at that value stowed, at 0 down)
 //!
+//! [elevador_tipo]         the mechanism: escada (the Brazilian stair-platform, the
+//! escada                  default), gaveta, dobravel, paralelo, geladeira or rampa
+//!
 //! [elevador_malha]        one block per mesh of the platform
 //! interior\interior_Rampa2.o3d
 //!
@@ -35,6 +38,7 @@ use std::sync::{Arc, Mutex};
 
 use glam::Vec3;
 
+use super::lift_anim::LiftKind;
 use super::own_lift::LiftPart;
 
 /// How often (s) the disk is looked at again for the file.
@@ -71,6 +75,8 @@ pub struct AccessCfg {
     /// `[elevador_animar]`: RotaSim moves the lift's meshes itself, out of the door and
     /// down to the road, whatever the mod's own animations of them.
     pub animate: bool,
+    /// `[elevador_tipo]`: which mechanism the lift is (see `lift_anim`), where named.
+    pub kind: Option<LiftKind>,
 }
 
 /// A mesh file as the file and the model name it: lower case, `/`, no `./`.
@@ -140,6 +146,12 @@ impl AccessCfg {
                 }
                 "cobrador" | "conductor" => cfg.conductor = point(&b),
                 "elevador_animar" | "lift_animate" => cfg.animate = true,
+                "elevador_tipo" | "lift_kind" | "lift_type" => {
+                    cfg.kind = b.first().and_then(|w| LiftKind::parse(w));
+                    if cfg.kind == Some(LiftKind::Rampa) {
+                        cfg.ramp = Some(true);
+                    }
+                }
                 other => log::warn!("{FILE_NAME}: unknown [{other}] left out"),
             }
             i += 1;

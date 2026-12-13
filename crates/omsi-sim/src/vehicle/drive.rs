@@ -187,6 +187,8 @@ impl VehicleInstance {
             })
     }
 
+    /// The wheel torque that may drive: none forwards while the lift interlock
+    /// holds (braking torque, negative, is left alone).
     pub fn set_controls(&mut self, c: Controls) {
         self.physics.controls = c;
     }
@@ -248,6 +250,8 @@ impl VehicleInstance {
         } else {
             m_wheel
         };
+        // (RotaSim: the lift interlock - platform not stowed, no traction)
+        let m_wheel = traction_torque(m_wheel, self.lift_interlock);
         // each wheel: its own brake force, and its share of the vehicle's (the rolling
         // resistance's share is the physics' own)
         let n = (self.v_wheels.len() * 2).max(1) as f32;
@@ -939,4 +943,14 @@ fn collide_sections(
         }
     }
     impacts
+}
+
+/// RotaSim: traction under the lift interlock - a platform not stowed means
+/// accelerating generates no drive torque, in every phase of the mechanism.
+pub fn traction_torque(m_wheel: f32, lift_interlock: bool) -> f32 {
+    if lift_interlock && m_wheel > 0.0 {
+        0.0
+    } else {
+        m_wheel
+    }
 }

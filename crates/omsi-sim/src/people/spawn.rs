@@ -178,6 +178,7 @@ impl PeopleSim {
             wheelchair_note: None,
             wheelchair_request: false,
             lift_on: false,
+            lift_warn: true,
             lift: None,
             own_lift_seen: Default::default(),
             stand_chance: 0.05,

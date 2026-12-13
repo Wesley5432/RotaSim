@@ -33,6 +33,7 @@ mod car_state;
 mod contact;
 mod coupling;
 mod drive;
+pub use drive::traction_torque;
 mod emission;
 pub mod road_dirt;
 pub use road_dirt::{DirtWeather, RoadDirt};
@@ -148,6 +149,9 @@ pub struct VehicleInstance {
     /// `ty.meshes`) and the shift RotaSim's lift gives them now (bus frame), applied on top
     /// of their animations (see `people::lift_mesh`).
     pub lift_shift: Option<(Vec<usize>, glam::Vec3)>,
+    /// RotaSim: the wheelchair lift is not stowed: no traction, whatever the
+    /// throttle (the lift interlock; set from the people sim each frame).
+    pub lift_interlock: bool,
     pub mesh_props: Vec<MeshProps>,
     pub physics: VehiclePhysics,
     /// `[texttexture]` states, parallel to `ty.model.text_textures`.
