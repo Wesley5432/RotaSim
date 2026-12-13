@@ -65,6 +65,43 @@ impl AiBody {
         self.position.x += self.impact_offset.x;
         self.position.y += self.impact_offset.y;
     }
+
+    /// Hold a loose body out of a piece of scenery it has slid into
+    /// (`ai_traffic::loose_scenery`): move it back along `normal` (unit, pointing out
+    /// of the obstacle towards the body) by the penetration `depth`, and cancel the
+    /// part of its slide velocity that runs into the obstacle, so it rests against
+    /// the face - or slides along it - instead of ending up inside a building. The
+    /// move rides on `impact_offset`, where the slide itself lives, so the next
+    /// step's pose keeps it; returns the part applied (the offset keeps its
+    /// [`LOOSE_MAX_OFFSET`] bound), for the caller to move the vehicle's pose by the
+    /// same amount this step. A body on its route is not touched: the scenery guard
+    /// and the planner already keep that one out.
+    pub fn clamp_loose_out_of_scenery(&mut self, normal: DVec2, depth: f64) -> DVec2 {
+        if self.kind != MotionKind::Road
+            || !self.loose
+            || !normal.is_finite()
+            || !depth.is_finite()
+            || depth <= 0.0
+        {
+            return DVec2::ZERO;
+        }
+        let n = normal.normalize_or_zero();
+        if n == DVec2::ZERO {
+            return DVec2::ZERO;
+        }
+        let before = self.impact_offset;
+        // (a millimetre clear of the face, so resting against it is not a fresh
+        // contact every step)
+        self.impact_offset = (before + n * (depth + 0.001)).clamp_length_max(LOOSE_MAX_OFFSET);
+        let applied = self.impact_offset - before;
+        self.position.x += applied.x;
+        self.position.y += applied.y;
+        let into = self.impact_velocity.dot(n);
+        if into < 0.0 {
+            self.impact_velocity -= n * into;
+        }
+        applied
+    }
 }
 
 #[cfg(test)]
@@ -109,6 +146,36 @@ mod tests {
             "cleared, it stands on its way again"
         );
         assert_eq!(body.impact_yaw, 0.0);
+    }
+
+    #[test]
+    fn a_loose_car_is_held_out_of_a_wall_and_slides_along_it() {
+        let mut body = AiBody::new(&golf(), MotionKind::Road);
+        body.place(&|_| DVec3::ZERO, None, None, 0.0);
+        // on its route the clamp is not the scenery guard's business
+        assert_eq!(
+            body.clamp_loose_out_of_scenery(DVec2::NEG_X, 0.3),
+            DVec2::ZERO
+        );
+        body.set_loose(true);
+        // sliding north-east into a wall standing to the east (its face's outward
+        // normal points west), 0.3 m into it
+        body.impact_velocity = DVec2::new(8.0, 3.0);
+        let applied = body.clamp_loose_out_of_scenery(DVec2::NEG_X, 0.3);
+        assert!(
+            (applied.x + 0.301).abs() < 1e-9 && applied.y.abs() < 1e-9,
+            "pushed back out of the face: {applied:?}"
+        );
+        assert!(
+            (body.position.x + 0.301).abs() < 1e-9,
+            "the pose moved with the offset: {:?}",
+            body.position
+        );
+        assert!(
+            body.impact_velocity.x.abs() < 1e-9 && (body.impact_velocity.y - 3.0).abs() < 1e-9,
+            "the way into the wall is cancelled, the slide along it is not: {:?}",
+            body.impact_velocity
+        );
     }
 
     #[test]

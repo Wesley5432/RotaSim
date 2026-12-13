@@ -613,6 +613,9 @@ impl VehicleInstance {
         rb.wind = self.host.wind;
         rb.coupled = self.coupled_parts();
         let v0 = rb.forward_speed();
+        // where the body stands before the step: the collision sweep replays the
+        // frame's travel from here, so a fast frame cannot jump a thin obstacle
+        let collide_from = rb.position;
         {
             let ground = self.ground.clone();
             let flat = |_: f64, _: f64, _: f64| crate::rigid::GroundProbe {
@@ -681,7 +684,19 @@ impl VehicleInstance {
             let mut obstacles: Vec<crate::collision::Obb> = Vec::new();
             if let Some(cw) = &self.collision {
                 let mut probe_box = me;
-                probe_box.half += glam::DVec2::splat(1.0);
+                // the whole frame's travel and the coupled sections behind, not only
+                // where the leader stands at the end: the sweep and the sections are
+                // tested against this same list
+                let travel = (rb.position - collide_from).truncate();
+                probe_box.center -= travel * 0.5;
+                probe_box.half += glam::DVec2::splat(1.0) + travel.abs() * 0.5;
+                for t in &self.trailers {
+                    if let Some(tb) = t.ty.def.bounding_box {
+                        let s = crate::collision::Obb::from_box(tb, t.position, t.heading);
+                        let reach = (s.center - probe_box.center).abs() + s.half;
+                        probe_box.half = probe_box.half.max(reach);
+                    }
+                }
                 // the faces of collision meshes only where they are in the body as it
                 // stands: pitched on a ramp, the plan-view box reaches down to its lowest
                 // corner all along its length and ran into the ramp it drove on
@@ -690,12 +705,20 @@ impl VehicleInstance {
             }
             obstacles.extend(self.dynamic_boxes.iter().copied());
             let knocked = self.knocked.clone();
-            let impacts = rb.collide(
+            let mut impacts = rb.collide_swept(
                 bb,
                 &obstacles,
                 &|i| obstacles[i].id >= 0 && knocked.contains(&obstacles[i].id),
                 dt,
+                collide_from,
             );
+            impacts.extend(collide_sections(
+                &mut rb,
+                &self.trailers,
+                &obstacles,
+                &knocked,
+                dt,
+            ));
             let touching: Vec<i64> = impacts
                 .iter()
                 .map(|h| &obstacles[h.obstacle])
@@ -891,4 +914,29 @@ impl VehicleInstance {
         }
         self.rigid = Some(rb);
     }
+}
+
+/// The coupled sections behind (their pose is last frame's, as drawn) against the same
+/// obstacle list the leader was tested against: a rear section clipping a post in a
+/// tight turn answers on the combination (`RigidBody::collide_section`).
+fn collide_sections(
+    rb: &mut crate::rigid::RigidBody,
+    trailers: &[super::trailer::TrailerPart],
+    obstacles: &[crate::collision::Obb],
+    knocked: &[i64],
+    dt: f32,
+) -> Vec<crate::rigid::Impact> {
+    let mut impacts = Vec::new();
+    for t in trailers {
+        if let Some(tb) = t.ty.def.bounding_box {
+            let section = crate::collision::Obb::from_box(tb, t.position, t.heading);
+            impacts.extend(rb.collide_section(
+                &section,
+                obstacles,
+                &|i| obstacles[i].id >= 0 && knocked.contains(&obstacles[i].id),
+                dt,
+            ));
+        }
+    }
+    impacts
 }

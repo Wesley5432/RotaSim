@@ -26,6 +26,8 @@ use omsi_vehicle::Vehicle;
 
 mod body;
 pub mod load;
+pub(crate) mod material;
+mod sweep;
 pub mod realism;
 #[cfg(test)]
 mod tests;
@@ -108,9 +110,8 @@ const WALL_HEIGHT: f64 = 1.5;
 /// Stiffness (N/m) and damping (N s/m) of a tyre pressed into a wall it cannot climb.
 const WALL_K: f32 = 1.5e6;
 const WALL_C: f32 = 6.0e4;
-/// Share of the closing speed an obstacle gives back, and the sliding friction along it.
+/// Share of the closing speed rigid scenery gives back (see [`material`] for the rest).
 pub(crate) const RESTITUTION: f32 = 0.2;
-const SCRAPE_FRICTION: f32 = 0.4;
 /// Below this closing speed (m/s) a touch is a push, not a crash.
 pub const CRASH_SPEED: f32 = 0.4;
 
