@@ -607,6 +607,7 @@ fn a_flagship_snapdragon_is_its_own_tier() {
         false,
         true,
         false,
+        false,
     );
     assert_eq!(c.msaa, 2);
     assert_eq!(c.shadow_size, 2048);
@@ -624,6 +625,7 @@ fn a_flagship_snapdragon_is_its_own_tier() {
         false,
         true,
         false,
+        false,
     );
     assert_eq!(c.ao_max, AoQuality::Off);
     assert_eq!(c.ao_for(AoMode::On), AoQuality::Off);
@@ -638,6 +640,7 @@ fn a_flagship_snapdragon_is_its_own_tier() {
         None,
         false,
         true,
+        false,
         false,
     );
     assert_eq!(c.msaa, 2);
@@ -654,6 +657,7 @@ fn a_flagship_snapdragon_is_its_own_tier() {
         None,
         false,
         true,
+        false,
         false,
     );
     assert_eq!(c.msaa, 1);
@@ -721,7 +725,7 @@ fn a_flagships_picture_is_capped_not_weakened() {
 #[test]
 fn the_ambient_occlusion_resolves_by_tier() {
     let ceiling = |backend, device_type, name, vram, android, ios| {
-        ceiling_on(backend, device_type, name, vram, false, android, ios)
+        ceiling_on(backend, device_type, name, vram, false, android, ios, false)
     };
     let big = ceiling(
         Backend::Vulkan,
