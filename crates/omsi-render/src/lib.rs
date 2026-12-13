@@ -24,6 +24,7 @@ pub use cookies::{COOKIE_LAYERS, Cookie};
 mod glass_mips;
 mod gpu_memory;
 pub mod mali;
+pub mod pc_gpu;
 pub use gpu_memory::{AoMode, AoQuality, Ceiling, GpuMemory, card_vram_mb, set_system_memory_mb};
 mod device_selection;
 mod passes;
@@ -452,6 +453,13 @@ pub struct RenderOptions {
     /// fog (volumetric_fog.wgsl). Off, the analytic fog of the main pass as before.
     pub volumetric_fog: bool,
     pub puddle_reflections: bool,
+    /// The player chose these graphics themselves (a preset or the graphics
+    /// page, saved in `settings.cfg`): no chip ceiling lightens them - the
+    /// ceiling is the default and the protection for a first start, the
+    /// player's explicit choice wins (crash protections, like MSAA on AMD's
+    /// OpenGL driver for Windows and the legacy-Intel Vulkan profile, and
+    /// the safer picture after a device loss still apply).
+    pub explicit_graphics: bool,
     pub max_scene: Option<(u32, u32)>,
     pub detailed_trees: bool,
 }
@@ -494,6 +502,7 @@ impl Default for RenderOptions {
             light_glow: false,
             volumetric_fog: true,
             puddle_reflections: true,
+            explicit_graphics: false,
             max_scene: None,
             detailed_trees: false,
         }

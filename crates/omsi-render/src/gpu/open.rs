@@ -46,7 +46,10 @@ impl Renderer {
 
     /// The adapters of `instance` that can show `surface`, the ones worth trying first first:
     /// a graphics card of its own, then the processor's graphics, then anything else (a
-    /// software renderer last).
+    /// software renderer last). On a hybrid machine the score (`pc_gpu::adapter_score`)
+    /// breaks the tie inside a kind - more of its own memory first, a strong integrated
+    /// chip over a weak one, the name counting where OpenGL calls every chip "other" -
+    /// and the winner is logged with its score, so a report says why it drew.
     pub fn adapters_for(
         instance: &wgpu::Instance,
         surface: &wgpu::Surface<'_>,
@@ -56,13 +59,30 @@ impl Renderer {
                 .into_iter()
                 .filter(|a| a.is_surface_supported(surface))
                 .collect();
-        let rank = |a: &wgpu::Adapter| match a.get_info().device_type {
-            wgpu::DeviceType::DiscreteGpu => 0,
-            wgpu::DeviceType::IntegratedGpu => 1,
-            wgpu::DeviceType::VirtualGpu | wgpu::DeviceType::Other => 2,
-            wgpu::DeviceType::Cpu => 3,
+        let score = |a: &wgpu::Adapter| {
+            let info = a.get_info();
+            crate::pc_gpu::adapter_score(info.device_type, info.vendor, &info.name, card_vram_mb(a))
         };
-        v.sort_by_key(rank);
+        // the adapter the last start drew on goes first (by stable id);
+        // absent, the score decides and nothing is rewritten
+        let saved = super::fallbacks::saved_adapter();
+        let remembered = |a: &wgpu::Adapter| {
+            let info = a.get_info();
+            saved.as_deref().is_some_and(|line| {
+                crate::pc_gpu::saved_adapter_matches(line, info.vendor, info.device, &info.name)
+            })
+        };
+        v.sort_by_key(|a| (std::cmp::Reverse(remembered(a)), std::cmp::Reverse(score(a))));
+        if v.len() > 1 {
+            let first = v[0].get_info();
+            log::info!(
+                "graphics adapters: {} first (score {}, {:?}), {} more to try",
+                first.name,
+                score(&v[0]),
+                first.device_type,
+                v.len() - 1
+            );
+        }
         v
     }
 
@@ -136,10 +156,26 @@ impl Renderer {
         // while compiling the larger multisampled/SSAO pipeline set. This is a driver access
         // violation, so wgpu cannot turn it into a recoverable error. Start those adapters
         // with the conservative feature set instead. OMSI_INTEL_FULL_GPU=1 is useful for
-        // retesting after a driver update without rebuilding the game.
+        // retesting after a driver update without rebuilding the game. Arc cards and Arc
+        // integrated (Xe-LPG) are not that branch and draw as asked now - they used to be
+        // capped like a UHD 620 - with the remembered fallback as the net if a driver
+        // still goes down.
+        if let Some(class) = crate::pc_gpu::describe(info.vendor, &info.name) {
+            log::info!("graphics chip class: {} - {class}", info.name);
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(driver) =
+            crate::pc_gpu::linux_driver_label(&info.name, &info.driver, &info.driver_info)
+        {
+            log::info!(
+                "graphics driver: {driver} ({} {})",
+                info.driver,
+                info.driver_info
+            );
+        }
         let intel_vulkan_safe = cfg!(windows)
             && info.backend == wgpu::Backend::Vulkan
-            && info.vendor == 0x8086
+            && crate::pc_gpu::intel_legacy_vulkan(info.vendor, &info.name)
             && !omsi_cfg::flags::OMSI_INTEL_FULL_GPU.is_set();
         let options = if intel_vulkan_safe {
             log::warn!(
@@ -193,7 +229,8 @@ impl Renderer {
                 ..options
             },
         };
-        let most = gpu_memory::ceiling(&info, vram);
+        super::fallbacks::remember_adapter(&info);
+        let most = gpu_memory::ceiling(&info, vram, options.explicit_graphics);
         update_ceiling(|c| {
             *c = Some(if intel_vulkan_safe {
                 gpu_memory::Ceiling {

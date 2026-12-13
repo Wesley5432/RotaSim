@@ -449,7 +449,9 @@ impl Renderer {
     }
 
     pub fn rebuild_with(&mut self, scene: &mut Scene, options: RenderOptions) -> bool {
-        let options = match ceiling() {
+        // the player's explicit choice is not capped by the chip ceiling
+        // (see `RenderOptions::explicit_graphics`)
+        let options = match ceiling().filter(|_| !options.explicit_graphics) {
             Some(c) => {
                 // the AO a rebuild draws: what was asked, capped at the chip's most
                 // (a quality of off with the switch on is the old full one)
@@ -492,6 +494,7 @@ impl Renderer {
         };
         let options = if options.ray_tracing
             && options.msaa > 4
+            && !options.explicit_graphics
             && !omsi_cfg::flags::OMSI_FULL_GPU.is_set()
         {
             RenderOptions { msaa: 4, ..options }

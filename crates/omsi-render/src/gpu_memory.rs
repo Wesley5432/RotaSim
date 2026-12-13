@@ -352,6 +352,12 @@ enum Picture {
     /// cheap ambient occlusion only when asked for, puddle reflections; no MSAA and no
     /// ray tracing (the name does not tell the core count, so the step up is small)
     MidAndroid,
+    /// a strong processor chip on a desktop (Radeon 660M-8060S, Arc 130V/140V, see
+    /// `pc_gpu`): like a modest card - at most 2x MSAA, 2048 shadow maps, 8x
+    /// anisotropy, cheap ambient occlusion, puddle reflections - but never ray
+    /// tracing, whose structures would come out of the system's memory. It used to
+    /// draw as the weakest chip there is, capped like a Vega 8
+    IntegratedStrong,
     AsAsked,
 }
 
@@ -387,6 +393,12 @@ fn flagship_adreno(name: &str) -> bool {
 /// there is), a middle Mali a small step above weak. `android` and `ios` are parameters, not `cfg!`, so a desktop test can ask
 /// what a phone would get. (The settings' "High" on such a machine ran out of memory or
 /// at a dozen frames a second.)
+/// An Android chip whose name no table here knows: not a Mali with a model,
+/// not an Adreno with a model. It gets the neutral middle picture.
+fn unknown_android_chip(name: &str) -> bool {
+    crate::mali::parse_mali_model(name).is_none() && parse_adreno_model(name).is_none()
+}
+
 fn picture(
     backend: wgpu::Backend,
     device_type: wgpu::DeviceType,
@@ -406,7 +418,12 @@ fn picture(
             || crate::mali::mali_class(name) == crate::mali::MaliClass::Flagship
         {
             Picture::FlagshipAndroid
-        } else if crate::mali::mali_class(name) == crate::mali::MaliClass::Mid {
+        } else if crate::mali::mali_class(name) == crate::mali::MaliClass::Mid
+            || unknown_android_chip(name)
+        {
+            // a chip no table knows (Xclipse, a new Adreno/Mali) starts in
+            // the neutral middle, not at the minimum; a known weak model
+            // (Mali-G52, Adreno 610) keeps the weak picture it had
             Picture::MidAndroid
         } else {
             Picture::Weak
@@ -416,12 +433,27 @@ fn picture(
         return if gl { Picture::Weak } else { Picture::Ios };
     }
     let shared = if gl { shared_chip_by_name(name) } else { None };
+    let pc = crate::pc_gpu::classify(0, name);
+    // a strong processor chip earns its step up by name on Vulkan/DirectX 12;
+    // on OpenGL its old driver keeps it weak (Claude's patch for this front),
+    // and a Mac's chip is not one of these names and keeps its own path
+    if device_type == wgpu::DeviceType::IntegratedGpu
+        && !gl
+        && backend != wgpu::Backend::Metal
+        && pc.integrated_strong
+    {
+        return Picture::IntegratedStrong;
+    }
     let weak = (gl && (shared == Some(true) || vram.is_none()))
         || (device_type == wgpu::DeviceType::IntegratedGpu && backend != wgpu::Backend::Metal)
         || vram.is_some_and(|v| v <= 2560);
     if weak {
         Picture::Weak
     } else if vram.is_some_and(|v| v <= 4200) {
+        // (an older discrete generation - RX 580, GTX 1080, Arc A380 - is
+        // classified and logged in pc_gpu, but its ceiling is NOT lowered by
+        // generation: a player who already had good graphics on it keeps
+        // them, and only the memory it carries caps it, as before)
         Picture::Modest
     } else {
         Picture::AsAsked
@@ -509,6 +541,8 @@ fn ao_for(picture: Picture, mode: AoMode, ao_max: AoQuality) -> AoQuality {
         (Picture::Modest, AoMode::Auto) => AoQuality::Cheap,
         (Picture::Modest, AoMode::On) => AoQuality::Full,
         (Picture::Ios | Picture::FlagshipAndroid, _) => AoQuality::Cheap,
+        (Picture::IntegratedStrong, AoMode::Auto) => AoQuality::Cheap,
+        (Picture::IntegratedStrong, AoMode::On) => AoQuality::Full,
         // a middle Mali: cheap only when asked for, off in `auto`
         (Picture::MidAndroid, AoMode::Auto) => AoQuality::Off,
         (Picture::MidAndroid, AoMode::On) => AoQuality::Cheap,
@@ -591,7 +625,7 @@ impl Ceiling {
     }
 }
 
-pub(super) fn ceiling(info: &wgpu::AdapterInfo, vram: Option<u64>) -> Ceiling {
+pub(super) fn ceiling(info: &wgpu::AdapterInfo, vram: Option<u64>, explicit: bool) -> Ceiling {
     ceiling_for(
         info.backend,
         info.device_type,
@@ -600,6 +634,7 @@ pub(super) fn ceiling(info: &wgpu::AdapterInfo, vram: Option<u64>) -> Ceiling {
         amd_opengl_on_windows(info),
         cfg!(target_os = "android"),
         cfg!(target_os = "ios"),
+        explicit,
     )
 }
 
@@ -611,12 +646,17 @@ fn ceiling_for(
     amd_gl: bool,
     android: bool,
     ios: bool,
+    explicit: bool,
 ) -> Ceiling {
     let gl = backend == wgpu::Backend::Gl;
     let sample_counts = 1 | 2 | 4 | 8;
-    if omsi_cfg::flags::OMSI_FULL_GPU.is_set() {
+    // the player's explicit choice is never lightened by a chip ceiling
+    // (the ceiling is the first-start default and protection); the crash
+    // protections - MSAA on AMD's OpenGL driver for Windows, AO's pipelines
+    // not built on OpenGL, no ray tracing on Android - still hold
+    if omsi_cfg::flags::OMSI_FULL_GPU.is_set() || explicit {
         return Ceiling {
-            msaa: 8,
+            msaa: if amd_gl { 1 } else { 8 },
             ssao: !gl,
             ao_max: if gl { AoQuality::Off } else { AoQuality::Full },
             ao_auto: if gl { AoQuality::Off } else { AoQuality::Full },
@@ -640,10 +680,15 @@ fn ceiling_for(
             AoQuality::Off
         } else {
             match pic {
-                Picture::Weak | Picture::Ios | Picture::FlagshipAndroid | Picture::MidAndroid => {
-                    AoQuality::Cheap
+                Picture::Weak
+                | Picture::Ios
+                | Picture::FlagshipAndroid
+                | Picture::MidAndroid => AoQuality::Cheap,
+                // (a strong integrated chip asked for AO gets the full one,
+                // as a modest card does; `auto` still gives it the cheap one)
+                Picture::Modest | Picture::IntegratedStrong | Picture::AsAsked => {
+                    AoQuality::Full
                 }
-                Picture::Modest | Picture::AsAsked => AoQuality::Full,
             }
         };
     let ao_auto = ao_for(pic, AoMode::Auto, ao_max);
@@ -698,6 +743,17 @@ fn ceiling_for(
             ray_tracing: false,
             ..base
         },
+        // (like a modest card - 16x anisotropy included - but never ray
+        // tracing: its structures would come out of the system's memory)
+        Picture::IntegratedStrong => Ceiling {
+            msaa: msaa.min(2),
+            shadow_size: 2048,
+            ray_tracing: false,
+            ..base
+        },
+        // (a first ray-tracing generation - RDNA2, RTX 20, Arc A - is
+        // classified in pc_gpu but traces exactly as before: no ceiling in
+        // this front lowers a picture a player already had)
         Picture::AsAsked => base,
     }
 }
@@ -744,6 +800,7 @@ fn lighter_picture_on(
         amd_opengl_on_windows(info),
         android,
         ios,
+        options.explicit_graphics,
     );
     let ao = ceiling.ao_for(options.ssao_mode);
     // (DLSS and FSR 3 on Windows reconstruct from a smaller picture: their own guidance
@@ -769,6 +826,19 @@ fn lighter_picture_on(
     };
     if omsi_cfg::flags::OMSI_FULL_GPU.is_set() {
         return options;
+    }
+    if options.explicit_graphics {
+        log::info!(
+            "{}: the player's explicit graphics choice stands - no chip ceiling lightens it",
+            info.name
+        );
+        // (the one crash protection left: MSAA closes the game on AMD's
+        // OpenGL driver for Windows, whatever was asked for)
+        return if amd_opengl_on_windows(info) && options.msaa > 1 {
+            RenderOptions { msaa: 1, ..options }
+        } else {
+            options
+        };
     }
     let options = if amd_opengl_on_windows(info) && options.msaa > 1 {
         log::warn!(
@@ -844,6 +914,19 @@ fn lighter_picture_on(
             );
             RenderOptions {
                 msaa: 1,
+                shadow_size: options.shadow_size.min(2048),
+                street_light: options.street_light.or(Some(false)),
+                ..options
+            }
+        }
+        Picture::IntegratedStrong => {
+            log::info!(
+                "{}: a strong processor chip - at most 2x MSAA and 2048 shadow maps, SMAA, 16x anisotropy, ambient occlusion {:?}, puddle reflections as asked, no ray tracing (OMSI_FULL_GPU=1 keeps the settings)",
+                info.name,
+                ao
+            );
+            RenderOptions {
+                msaa: options.msaa.min(2),
                 shadow_size: options.shadow_size.min(2048),
                 street_light: options.street_light.or(Some(false)),
                 ..options
@@ -1067,7 +1150,7 @@ mod tests {
         vram: Option<u64>,
         amd_gl: bool,
     ) -> Ceiling {
-        ceiling_on(backend, device_type, name, vram, amd_gl, false, false)
+        ceiling_on(backend, device_type, name, vram, amd_gl, false, false, false)
     }
     use wgpu::{Backend, DeviceType};
 
@@ -1871,6 +1954,181 @@ mod tests {
         // the full-reflections switch still wins the divisor, not the range
         let asked = rt_gate(true, 3840 * 2160, true);
         assert_eq!((asked.refl_div, asked.range), (1, 280.0));
+    }
+
+    /// Desktop chips by model (pc_gpu): a strong APU/Arc integrated earns the
+    /// modest step without ray tracing, a weak iGPU stays weak exactly as
+    /// before, and no discrete card's ceiling is lowered by its generation -
+    /// a player who already had good graphics keeps them.
+    /// The player's explicit choice is never lightened by detection: a high
+    /// preset saved in settings.cfg on a weak chip draws exactly as saved
+    /// (MSAA, shadows, anisotropy, SMAA's ceiling, AO, ray tracing, puddle
+    /// reflections), and the same settings without the explicit mark are
+    /// lightened as before.
+    #[test]
+    fn an_explicit_high_preset_on_a_weak_chip_stands() {
+        use crate::RenderOptions;
+        let info = wgpu::AdapterInfo {
+            name: "Intel(R) UHD Graphics 620".into(),
+            vendor: 0x8086,
+            device: 0x5917,
+            device_type: DeviceType::IntegratedGpu,
+            driver: String::new(),
+            driver_info: String::new(),
+            backend: Backend::Vulkan,
+            device_pci_bus_id: String::new(),
+            subgroup_min_size: 0,
+            subgroup_max_size: 0,
+            transient_saves_memory: false,
+        };
+        let asked = RenderOptions {
+            msaa: 4,
+            anisotropy: 16,
+            shadow_size: 4096,
+            ssao_mode: AoMode::Auto,
+            ray_tracing: true,
+            puddle_reflections: true,
+            explicit_graphics: true,
+            ..RenderOptions::default()
+        };
+        let o = lighter_picture_on(&info, None, asked, false, false);
+        assert_eq!(
+            (o.msaa, o.anisotropy, o.shadow_size, o.ray_tracing, o.puddle_reflections),
+            (4, 16, 4096, true, true)
+        );
+        assert_eq!(o.ssao_quality, AoQuality::Full);
+        let c = ceiling_on(Backend::Vulkan, DeviceType::IntegratedGpu, &info.name, None, false, false, false, true);
+        assert!(c.smaa && c.ray_tracing && c.msaa == 8 && c.anisotropy == 16);
+        // without the mark the same ask is lightened exactly as before
+        let o = lighter_picture_on(
+            &info,
+            None,
+            RenderOptions { explicit_graphics: false, ..asked },
+            false,
+            false,
+        );
+        assert_eq!((o.msaa, o.shadow_size, o.ray_tracing, o.puddle_reflections), (1, 1024, false, false));
+    }
+
+    #[test]
+    fn desktop_chips_are_tiered_by_model() {
+        use Backend::{Dx12, Gl, Vulkan};
+        use DeviceType::{DiscreteGpu, IntegratedGpu, Other};
+        for name in [
+            "AMD Radeon 780M Graphics",
+            "Intel(R) Arc(TM) 140V GPU (16GB)",
+        ] {
+            assert_eq!(
+                picture(Dx12, IntegratedGpu, name, None),
+                Picture::IntegratedStrong,
+                "{name}"
+            );
+            let c = ceiling_for(Dx12, IntegratedGpu, name, None, false);
+            assert_eq!(
+                (
+                    c.msaa,
+                    c.shadow_size,
+                    c.anisotropy,
+                    c.ray_tracing,
+                    c.puddle_reflections,
+                    c.smaa,
+                    c.ao_auto
+                ),
+                (2, 2048, 16, false, true, true, AoQuality::Cheap),
+                "{name}"
+            );
+        }
+        // on OpenGL its old driver keeps it weak (Claude's patch)
+        assert_eq!(
+            picture(Gl, IntegratedGpu, "AMD Radeon 780M Graphics", None),
+            Picture::Weak
+        );
+        // real driver strings, Claude's table included: a name without a
+        // model stays weak, the strong models earn the step on Vulkan too
+        for name in [
+            "AMD Radeon(TM) 780M",
+            "AMD Radeon 780M (RADV PHOENIX)",
+            "AMD Radeon 680M",
+            "AMD Radeon 760M Graphics",
+            "AMD Radeon 880M Graphics",
+            "AMD Radeon 890M Graphics",
+            "AMD Radeon(TM) 8060S Graphics",
+            "Intel(R) Arc(TM) Graphics",
+        ] {
+            assert_eq!(
+                picture(Vulkan, IntegratedGpu, name, None),
+                Picture::IntegratedStrong,
+                "{name}"
+            );
+            let c = ceiling_for(Vulkan, IntegratedGpu, name, None, false);
+            assert_eq!(c.ao_for(AoMode::On), AoQuality::Full, "{name}");
+        }
+        for name in [
+            "AMD Radeon(TM) Graphics",
+            "AMD Radeon Graphics (RADV RENOIR)",
+            "AMD Radeon 740M Graphics",
+        ] {
+            assert_eq!(picture(Vulkan, IntegratedGpu, name, None), Picture::Weak, "{name}");
+        }
+        // an Android chip no table knows starts neutral, not at the minimum;
+        // a known weak model keeps its weak picture
+        assert_eq!(
+            picture_on(Vulkan, IntegratedGpu, "Samsung Xclipse 940", None, true, false),
+            Picture::MidAndroid
+        );
+        assert_eq!(
+            picture_on(Vulkan, IntegratedGpu, "Mali-G52", None, true, false),
+            Picture::Weak
+        );
+        assert_eq!(
+            picture_on(Vulkan, IntegratedGpu, "Adreno (TM) 610", None, true, false),
+            Picture::Weak
+        );
+        for name in [
+            "AMD Radeon(TM) Vega 8 Graphics",
+            "Intel(R) UHD Graphics 620",
+            "Intel(R) Iris(R) Xe Graphics",
+        ] {
+            assert_eq!(
+                picture(Dx12, IntegratedGpu, name, None),
+                Picture::Weak,
+                "{name}"
+            );
+        }
+        // an older generation with the memory for it keeps the picture it
+        // already had: generation classifies, it does not lower a ceiling
+        for (name, vram) in [
+            ("AMD Radeon RX 580 Series", 8192),
+            ("NVIDIA GeForce GTX 1080", 8192),
+            ("Intel(R) Arc(TM) A380 Graphics", 6144),
+        ] {
+            assert_eq!(
+                picture(Vulkan, DiscreteGpu, name, Some(vram)),
+                Picture::AsAsked,
+                "{name}"
+            );
+            let c = ceiling_for(Vulkan, DiscreteGpu, name, Some(vram), false);
+            assert_eq!((c.msaa, c.shadow_size, c.anisotropy), (8, 8192, 16), "{name}");
+        }
+        for (name, rt) in [
+            ("AMD Radeon RX 6600", false),
+            ("NVIDIA GeForce RTX 2060", false),
+            ("Intel(R) Arc(TM) A770 Graphics", false),
+            ("AMD Radeon RX 7900 XT", false),
+            ("NVIDIA GeForce RTX 4070", false),
+            ("Mesa Intel(R) Arc(TM) B580 Graphics (BMG G21)", false),
+        ] {
+            assert_eq!(
+                picture(Vulkan, DiscreteGpu, name, Some(12288)),
+                Picture::AsAsked,
+                "{name}"
+            );
+            assert_eq!(
+                ceiling_for(Vulkan, DiscreteGpu, name, Some(12288), false).rt_reduced,
+                rt,
+                "{name}"
+            );
+        }
     }
 
     #[test]

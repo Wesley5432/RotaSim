@@ -80,6 +80,36 @@ pub(crate) fn fallback_path() -> Option<std::path::PathBuf> {
     )
 }
 
+/// The adapter the last start drew on (`~/.rotasim/gpu-adapter.cfg`, one
+/// `vendor:device:name` line, see `pc_gpu::saved_adapter_line`): on a hybrid
+/// machine it is tried first again, and where it is absent (a dock unplugged,
+/// a card removed) the score decides as before - the graphics settings are
+/// never rewritten either way.
+pub(crate) fn saved_adapter() -> Option<String> {
+    if auxiliary_context().is_some() {
+        return None;
+    }
+    let path = fallback_path()?.with_file_name("gpu-adapter.cfg");
+    std::fs::read_to_string(path).ok().map(|t| t.trim().to_string())
+}
+
+/// Remember the adapter being opened, by stable id (see [`saved_adapter`]).
+pub(crate) fn remember_adapter(info: &wgpu::AdapterInfo) {
+    if auxiliary_context().is_some() {
+        return;
+    }
+    let Some(path) = fallback_path().map(|p| p.with_file_name("gpu-adapter.cfg")) else {
+        return;
+    };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(
+        path,
+        crate::pc_gpu::saved_adapter_line(info.vendor, info.device, &info.name),
+    );
+}
+
 pub(crate) fn parse_fallbacks(text: &str) -> Vec<(String, u32, bool, String, bool)> {
     text.lines()
         .filter_map(|l| {

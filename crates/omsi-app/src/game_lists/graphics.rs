@@ -74,6 +74,7 @@ pub(crate) fn apply_graphics_changes(app: &mut App) {
     if let Some(draft) = draft {
         store_with(app, |v| overlay(v, &draft));
     }
+    app.settings.graphics_explicit = true;
     rebuild_session_graphics(app);
     app.menus.list_dirty = true;
     app.service_msg = Some((
