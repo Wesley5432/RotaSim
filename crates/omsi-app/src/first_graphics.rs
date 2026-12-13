@@ -8,13 +8,29 @@ pub(crate) fn choose(app: &mut crate::App) -> Option<&'static str> {
         return None;
     }
     let adapters = pollster::block_on(app.gfx.instance.enumerate_adapters(wgpu::Backends::all()));
-    let best = adapters.iter().min_by_key(|a| rank(a.get_info().device_type))?;
+    // a hybrid machine's card, by the same score the renderer tries adapters
+    // in (a card of its own, then more of its own memory), not merely the
+    // first discrete one listed
+    let best = adapters.iter().max_by_key(|a| {
+        let i = a.get_info();
+        omsi_render::pc_gpu::adapter_score(i.device_type, i.vendor, &i.name, omsi_render::card_vram_mb(a))
+    })?;
     let info = best.get_info();
     let ram_mb = crate::memory::physical_memory().map(|b| b >> 20);
     let preset = pick(info.device_type, omsi_render::card_vram_mb(best), &info.name, ram_mb);
     let (_, values) = omsi_launcher_lib::graphics_presets().into_iter().find(|(n, _)| *n == preset)?;
     let mut v = omsi_launcher_lib::get_settings().ok()?;
     merge(&mut v, &values);
+    // the vendor's upscaler as the first start's suggestion (DLSS on an RTX
+    // with its DLLs, FSR 3 on AMD with its, FSR 1 otherwise): this only ever
+    // runs on a first start, so no existing choice is overwritten
+    let available = omsi_cfg::upscaler_files::available(&omsi_cfg::upscaler_files::program_dir());
+    if let Some(upscaler) = omsi_render::pc_gpu::suggested_upscaler(info.vendor, &info.name, &available) {
+        if let Some(dst) = v.as_object_mut() {
+            dst.insert("upscaler".into(), serde_json::json!(upscaler));
+        }
+        log::info!("first start: upscaler {upscaler} suggested for {}", info.name);
+    }
     omsi_launcher_lib::save_settings(&v).ok()?;
     take(app, crate::settings::Settings::load());
     log::info!("first start: graphics preset {preset} for {} ({:?})", info.name, info.device_type);
@@ -43,19 +59,11 @@ fn take(app: &mut crate::App, settings: crate::settings::Settings) {
     app.session.spray.graphics = app.args.session_settings.graphics();
 }
 
-fn rank(t: wgpu::DeviceType) -> u8 {
-    match t {
-        wgpu::DeviceType::DiscreteGpu => 0,
-        wgpu::DeviceType::IntegratedGpu => 1,
-        wgpu::DeviceType::VirtualGpu | wgpu::DeviceType::Other => 2,
-        wgpu::DeviceType::Cpu => 3,
-    }
-}
-
-/// The processor's graphics strong enough for Medium (RotaSim: every other one outside a Mac
-/// starts on Low - Vega, the plain "Radeon Graphics" of the Ryzen 5000/7000, Intel's HD,
-/// UHD, Iris and Xe ran Medium at 15-25 frames a second, and out of memory on 8 GB).
-const STRONG_SHARED_CHIPS: [&str; 7] = ["660m", "680m", "760m", "780m", "880m", "890m", "8060s"];
+/// The processor's graphics strong enough for Medium are the strong integrated
+/// chips of `omsi_render::pc_gpu` (Radeon 660M-8060S, Arc 130V/140V), the same
+/// list the renderer's ceiling uses. Every other one outside a Mac starts on
+/// Low - Vega, the plain "Radeon Graphics" of the Ryzen 5000/7000, Intel's HD,
+/// UHD, Iris and Xe ran Medium at 15-25 frames a second, and out of memory on 8 GB.
 
 fn pick(kind: wgpu::DeviceType, vram_mb: Option<u64>, name: &str, ram_mb: Option<u64>) -> &'static str {
     let name = name.to_ascii_lowercase();
@@ -67,7 +75,7 @@ fn pick(kind: wgpu::DeviceType, vram_mb: Option<u64>, name: &str, ram_mb: Option
         _ if name.contains("intel") && (name.contains("hd graphics") || name.contains("uhd")) => "Low",
         // (an OpenGL driver calls every chip "other": an Intel one without "Arc" is the processor's)
         wgpu::DeviceType::Other if name.contains("intel") && !name.contains("arc") => "Low",
-        wgpu::DeviceType::IntegratedGpu if STRONG_SHARED_CHIPS.iter().any(|c| name.contains(c)) => "Medium",
+        wgpu::DeviceType::IntegratedGpu if omsi_render::pc_gpu::strong_integrated_name(&name) => "Medium",
         wgpu::DeviceType::IntegratedGpu => "Low",
         _ => match vram_mb {
             Some(m) if m >= 10_000 => "Extra",
@@ -104,6 +112,7 @@ mod tests {
         assert_eq!(pick(D::IntegratedGpu, None, "AMD Radeon(TM) Graphics", None), "Low");
         assert_eq!(pick(D::IntegratedGpu, None, "Intel(R) Iris(R) Xe Graphics", None), "Low");
         assert_eq!(pick(D::IntegratedGpu, None, "AMD Radeon 780M Graphics", Some(16_000)), "Medium");
+        assert_eq!(pick(D::IntegratedGpu, None, "Intel(R) Arc(TM) 140V GPU (16GB)", Some(16_000)), "Medium");
         assert_eq!(pick(D::Other, None, "Mesa Intel(R) Xe Graphics (TGL GT2)", None), "Low");
         assert_eq!(pick(D::Other, Some(16_384), "Intel(R) Arc(TM) A770 Graphics", None), "Extra");
         assert_eq!(pick(D::DiscreteGpu, Some(4_096), "NVIDIA GeForce GTX 1050 Ti", Some(4_000)), "Low");
