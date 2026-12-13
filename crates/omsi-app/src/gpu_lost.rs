@@ -9,11 +9,19 @@
 //! folder: `<losses>|<settings>`); from the second loss with the same settings every start
 //! draws lighter, as the restart does, until a graphics setting is changed (then they count
 //! from nothing again). OMSI_FULL_GPU=1 keeps the settings as they are.
+//!
+//! Lighter is not for ever: after `LIGHTER_STARTS` starts drawn lighter (the second line,
+//! `starts <n>`) the player's own settings are tried again, one loss short of lighter - so a
+//! driver update or a cooler room gives them back, and one more loss returns to lighter at
+//! once (no loop of crashes: the loss itself restarts lighter, `OMSI_SAFE_GPU`).
 
 use std::path::PathBuf;
 
 /// Losses with the same graphics settings from which every start draws lighter.
 const LOSSES: u32 = 2;
+
+/// Starts drawn lighter after which the player's own settings are tried again.
+const LIGHTER_STARTS: u32 = 3;
 
 /// The graphics settings the last read of the settings file had (before anything was made
 /// lighter), and whether they lost the device often enough to be drawn lighter.
@@ -45,6 +53,30 @@ fn after_loss(mark: &str, settings: &str) -> String {
         "{}|{settings}\n",
         losses_in(mark, settings).saturating_add(1)
     )
+}
+
+/// The starts drawn lighter that `mark` counts (its second line, `starts <n>`).
+fn starts_in(mark: &str) -> u32 {
+    mark.lines()
+        .nth(1)
+        .and_then(|l| l.trim().strip_prefix("starts "))
+        .and_then(|n| n.trim().parse().ok())
+        .unwrap_or(0)
+}
+
+/// The file's text after one more start drawn lighter with `settings`: counted, or - the
+/// `LIGHTER_STARTS`th - the losses set one short of lighter, so the next start tries the
+/// player's settings again.
+fn after_lighter_start(mark: &str, settings: &str) -> String {
+    let starts = starts_in(mark).saturating_add(1);
+    if starts >= LIGHTER_STARTS {
+        format!("{}|{settings}\n", LOSSES - 1)
+    } else {
+        format!(
+            "{}|{settings}\nstarts {starts}\n",
+            losses_in(mark, settings)
+        )
+    }
 }
 
 fn drawn_lighter(mark: &str, settings: &str) -> bool {
@@ -88,9 +120,16 @@ pub(crate) fn note(settings: &str) -> bool {
     let mut noted = NOTED.lock();
     if lighter && noted.as_ref().is_none_or(|n| !n.1) {
         log::warn!(
-            "graphics: these graphics settings lost the graphics device in {} drives - lighter graphics until one of them is changed (OMSI_FULL_GPU=1 keeps them)",
-            losses_in(&mark, settings)
+            "graphics: these graphics settings lost the graphics device in {} drives - lighter graphics for {} more starts, then they are tried again (OMSI_FULL_GPU=1 keeps them)",
+            losses_in(&mark, settings),
+            LIGHTER_STARTS.saturating_sub(starts_in(&mark))
         );
+    }
+    // (one start drawn lighter more, counted once per run: the first read of the file)
+    if lighter && noted.is_none() {
+        if let Some(p) = path() {
+            let _ = std::fs::write(&p, after_lighter_start(&mark, settings));
+        }
     }
     *noted = Some((settings.to_string(), lighter));
     lighter
@@ -153,5 +192,33 @@ mod tests {
         // a file written by hand or cut short counts nothing
         assert_eq!(losses_in("x|enhanced|4|true", a), 0);
         assert_eq!(losses_in("\n2|enhanced|4|true", a), 0);
+    }
+
+    /// Lighter graphics do not last for ever: after `LIGHTER_STARTS` lighter starts the
+    /// player's settings are tried again, and one more loss is lighter again at once.
+    #[test]
+    fn lighter_graphics_give_the_players_settings_back() {
+        let a = "enhanced|4|true";
+        let mut mark = after_loss(&after_loss("", a), a);
+        assert!(drawn_lighter(&mark, a));
+        for i in 1..LIGHTER_STARTS {
+            mark = after_lighter_start(&mark, a);
+            assert_eq!(starts_in(&mark), i);
+            assert!(drawn_lighter(&mark, a), "start {i} still lighter");
+        }
+        mark = after_lighter_start(&mark, a);
+        assert!(
+            !drawn_lighter(&mark, a),
+            "the player's settings are tried again"
+        );
+        assert_eq!(starts_in(&mark), 0);
+        assert_eq!(losses_in(&mark, a), LOSSES - 1);
+        // one more loss: lighter again at once, the starts counted from nothing
+        mark = after_loss(&mark, a);
+        assert!(drawn_lighter(&mark, a));
+        assert_eq!(starts_in(&mark), 0);
+        // an old file (one line) reads as no lighter start yet
+        assert_eq!(starts_in("2|enhanced|4|true\n"), 0);
+        assert_eq!(starts_in("2|enhanced|4|true\nstarts x\n"), 0);
     }
 }

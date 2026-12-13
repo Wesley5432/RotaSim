@@ -231,7 +231,7 @@ impl Renderer {
     /// phone is the cheap one and `on` on OpenGL stays off.
     pub fn set_ao_mode(&mut self, mode: AoMode) {
         self.options.ssao_mode = mode;
-        let quality = match ceiling() {
+        let quality = match ceiling().map(|c| c.respecting(&self.options)) {
             Some(c) => c.ao_for(mode),
             None => match mode {
                 AoMode::Off => AoQuality::Off,
@@ -239,6 +239,9 @@ impl Renderer {
             },
         };
         self.ao_wanted = quality;
+        self.ao_asked = quality;
+        // the player's own pick starts the governor's restorations afresh
+        self.ao_recoveries = 0;
         self.set_ao_quality(quality.min(self.ao_thermal_cap));
     }
 
@@ -259,6 +262,26 @@ impl Renderer {
             }
             AoQuality::Off => None,
         }
+    }
+
+    /// One step back up toward the AO the setting asks for, after the governor's
+    /// `lighten` lowered it and the card keeps up again, at most
+    /// `AO_RECOVERY_ATTEMPTS` times a session. What came back, or None when it
+    /// is already as asked (or the thermal cap still holds it down).
+    pub fn recover_ao(&mut self) -> Option<&'static str> {
+        let (next, attempts) = crate::gpu_memory::ao_recovery_step(
+            self.ao_wanted,
+            self.ao_asked,
+            self.ao_thermal_cap,
+            self.ao_recoveries,
+        )?;
+        self.ao_wanted = next;
+        self.ao_recoveries = attempts;
+        self.set_ao_quality(self.ao_wanted.min(self.ao_thermal_cap));
+        Some(match self.ao_wanted {
+            AoQuality::Full => "ambient occlusion (SSAO) full again",
+            _ => "ambient occlusion (SSAO) cheap again",
+        })
     }
 
     /// The thermal guard's ceiling on the ambient occlusion: at most `cap` while the
@@ -449,7 +472,7 @@ impl Renderer {
     }
 
     pub fn rebuild_with(&mut self, scene: &mut Scene, options: RenderOptions) -> bool {
-        let options = match ceiling() {
+        let options = match ceiling().map(|c| c.respecting(&options)) {
             Some(c) => {
                 // the AO a rebuild draws: what was asked, capped at the chip's most
                 // (a quality of off with the switch on is the old full one)

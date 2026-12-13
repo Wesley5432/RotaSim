@@ -467,9 +467,9 @@ impl AoQuality {
 }
 
 /// The `ssao` setting: `auto` (the chip decides), `on` (asked for, capped where a chip
-/// cannot hold the full one) or `off`. The old boolean file migrates 1 to `auto` and 0
-/// to `off` (settings.rs), so nobody who had it on loses it and nobody who had it off
-/// gets it back.
+/// cannot hold the full one) or `off`. The old boolean file migrates 1 to `on` and 0
+/// to `off` (settings.rs), so nobody who had it on loses it (`auto` on a weak or
+/// integrated chip is no SSAO at all) and nobody who had it off gets it back.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AoMode {
     #[default]
@@ -548,6 +548,9 @@ pub(crate) fn rt_gate(modest: bool, pixels: u64, refl_full: bool) -> RtGate {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Ceiling {
     pub msaa: u32,
+    /// The MSAA cap is a crash protection (AMD's OpenGL driver closes the game with
+    /// MSAA), not a tier default: it cuts even a value set by hand.
+    pub msaa_hard: bool,
     /// Whether any ambient occlusion may run at all (`ao_max` is not off).
     pub ssao: bool,
     /// The most ambient occlusion this chip may draw, however it is asked for.
@@ -589,6 +592,119 @@ impl Ceiling {
             AoMode::On => AoQuality::Full.min(self.ao_max),
         }
     }
+
+    /// This ceiling raised to the values the player set by hand (`options.explicit`):
+    /// a tier ceiling is a first-start default, never a downgrade of a manual choice.
+    /// Hard crash protections stay: AMD OpenGL MSAA, AO where its pipelines are not
+    /// built (`ao_max` off), ray tracing where it lost the device, SMAA on a weak
+    /// Android chip. Everything else the player asked for stands.
+    pub fn respecting(mut self, options: &RenderOptions) -> Ceiling {
+        use crate::ExplicitGraphics as E;
+        let e = options.explicit;
+        if e.has(E::MSAA) && !self.msaa_hard { self.msaa = self.msaa.max(options.msaa); }
+        if e.has(E::ANISOTROPY) { self.anisotropy = self.anisotropy.max(options.anisotropy); }
+        if e.has(E::SHADOW_SIZE) { self.shadow_size = self.shadow_size.max(options.shadow_size); }
+        if e.has(E::SSAO) && self.ao_max != AoQuality::Off { self.ao_max = AoQuality::Full; }
+        if e.has(E::PUDDLE_REFLECTIONS) { self.puddle_reflections = true; }
+        if e.has(E::RAY_TRACING) && self.ray_tracing { self.rt_reduced = false; }
+        self
+    }
+}
+
+/// Downgrade notices for the player (Portuguese, one per reason per session): every
+/// time a ceiling/fallback actually lowers the picture, the game says so on screen
+/// instead of only in the log. The app drains these into its service message.
+#[derive(Default)]
+struct NoticeQueue {
+    seen: Vec<&'static str>,
+    pending: Vec<String>,
+}
+
+impl NoticeQueue {
+    /// Queue `text` under `reason`, once per session: true when it was queued.
+    fn push(&mut self, reason: &'static str, text: String) -> bool {
+        if self.seen.contains(&reason) { return false; }
+        self.seen.push(reason);
+        self.pending.push(text);
+        true
+    }
+    fn take(&mut self) -> Vec<String> { std::mem::take(&mut self.pending) }
+}
+
+static NOTICES: std::sync::Mutex<NoticeQueue> = std::sync::Mutex::new(NoticeQueue {
+    seen: Vec::new(),
+    pending: Vec::new(),
+});
+
+pub fn downgrade_notice(reason: &'static str, text: String) {
+    let mut queue = NOTICES.lock().unwrap_or_else(|e| e.into_inner());
+    if queue.push(reason, text.clone()) {
+        log::warn!("gráficos reduzidos ({reason}): {text}");
+    }
+}
+
+pub fn take_downgrade_notices() -> Vec<String> {
+    NOTICES.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
+/// The downgrades `result` actually made to `asked`, as (reason, notice) pairs:
+/// a notice only where the picture was really lowered - `ssao=auto` resolving
+/// cheap is the chip deciding as asked, not a fallback, and FXAA the player
+/// chose is not SMAA lost.
+fn downgrade_notices(
+    asked: &RenderOptions,
+    result: &RenderOptions,
+    smaa_kept: bool,
+) -> Vec<(&'static str, String)> {
+    let mut notices = Vec::new();
+    if result.msaa < asked.msaa {
+        notices.push(("msaa", format!("MSAA reduzido para {}x nesta placa (ajuste em Configurações → Gráficos).", result.msaa)));
+    }
+    if result.anisotropy < asked.anisotropy {
+        notices.push(("anisotropy", format!("Filtro anisotrópico reduzido para {}x nesta placa.", result.anisotropy)));
+    }
+    if result.shadow_size < asked.shadow_size {
+        notices.push(("shadow", format!("Sombras reduzidas para {} nesta placa.", result.shadow_size)));
+    }
+    if asked.ssao_mode == AoMode::On && result.ssao_quality < AoQuality::Full {
+        notices.push(("ssao", "Oclusão de ambiente (SSAO) reduzida nesta placa.".into()));
+    }
+    if asked.puddle_reflections && !result.puddle_reflections {
+        notices.push(("puddle", "Reflexos nas poças desligados nesta placa.".into()));
+    }
+    if asked.ray_tracing && !result.ray_tracing {
+        notices.push(("ray_tracing", "Ray tracing desligado nesta placa (proteção contra falha do driver).".into()));
+    }
+    if !smaa_kept && asked.explicit.has(crate::ExplicitGraphics::SMAA) {
+        notices.push(("smaa", "SMAA indisponível neste aparelho: usando FXAA.".into()));
+    }
+    notices
+}
+
+/// Governor AO restorations allowed in one session: the picture is given back
+/// step by step while the card keeps up, but a card that keeps failing is not
+/// restored for ever (a device loss on top is recorded in `gpu-lost.cfg` and
+/// restarts lighter, at most twice in a row - no crash loop).
+pub(crate) const AO_RECOVERY_ATTEMPTS: u32 = 2;
+
+/// One governor AO restoration step: the quality to restore to and the attempts
+/// spent, or None when already as asked, held by the thermal cap, or out of
+/// attempts.
+pub(crate) fn ao_recovery_step(
+    wanted: AoQuality,
+    asked: AoQuality,
+    thermal_cap: AoQuality,
+    attempts: u32,
+) -> Option<(AoQuality, u32)> {
+    if wanted >= asked || thermal_cap <= wanted || attempts >= AO_RECOVERY_ATTEMPTS {
+        return None;
+    }
+    let next = match wanted {
+        AoQuality::Off => AoQuality::Cheap,
+        _ => AoQuality::Full,
+    }
+    .min(asked);
+    Some((next, attempts + 1))
 }
 
 pub(super) fn ceiling(info: &wgpu::AdapterInfo, vram: Option<u64>) -> Ceiling {
@@ -617,6 +733,7 @@ fn ceiling_for(
     if omsi_cfg::flags::OMSI_FULL_GPU.is_set() {
         return Ceiling {
             msaa: 8,
+            msaa_hard: false,
             ssao: !gl,
             ao_max: if gl { AoQuality::Off } else { AoQuality::Full },
             ao_auto: if gl { AoQuality::Off } else { AoQuality::Full },
@@ -649,6 +766,7 @@ fn ceiling_for(
     let ao_auto = ao_for(pic, AoMode::Auto, ao_max);
     let base = Ceiling {
         msaa,
+        msaa_hard: amd_gl,
         ssao: ao_max != AoQuality::Off,
         ao_max,
         ao_auto,
@@ -669,7 +787,9 @@ fn ceiling_for(
             // Mali; the phone default of 4 is the ceiling now)
             anisotropy: 4,
             ray_tracing: false,
-            smaa: false,
+            // SMAA->FXAA is a weak Android (tile-based) chip's bandwidth saving; a
+            // weak desktop chip/APU keeps the SMAA the player asked for
+            smaa: !android,
             ..base
         },
         Picture::Modest => Ceiling {
@@ -736,6 +856,9 @@ fn lighter_picture_on(
     android: bool,
     ios: bool,
 ) -> RenderOptions {
+    let asked = options;
+    // a value the player set by hand is never downgraded by the tier (see
+    // `Ceiling::respecting`); the ceiling only caps defaults and presets
     let ceiling = ceiling_for(
         info.backend,
         info.device_type,
@@ -744,7 +867,8 @@ fn lighter_picture_on(
         amd_opengl_on_windows(info),
         android,
         ios,
-    );
+    )
+    .respecting(&options);
     let ao = ceiling.ao_for(options.ssao_mode);
     // (DLSS and FSR 3 on Windows reconstruct from a smaller picture: their own guidance
     // is the full 16x anisotropy with the mip bias, whatever the preset left it at; the
@@ -779,7 +903,7 @@ fn lighter_picture_on(
     } else {
         options
     };
-    match picture(
+    let result = match picture(
         info.backend,
         info.device_type,
         &info.name,
@@ -802,10 +926,10 @@ fn lighter_picture_on(
             // come out of the system's memory, and with the rest of Enhanced+ on a shared chip
             // they ran it out of memory and lost the device, at a few frames a second)
             RenderOptions {
-                msaa: 1,
-                shadow_size: options.shadow_size.min(1024),
+                msaa: options.msaa.min(ceiling.msaa),
+                shadow_size: options.shadow_size.min(ceiling.shadow_size),
                 street_light: options.street_light.or(Some(false)),
-                puddle_reflections: false,
+                puddle_reflections: options.puddle_reflections && ceiling.puddle_reflections,
                 ..options
             }
         }
@@ -817,8 +941,8 @@ fn lighter_picture_on(
                 ao
             );
             RenderOptions {
-                msaa: options.msaa.min(2),
-                shadow_size: options.shadow_size.min(2048),
+                msaa: options.msaa.min(ceiling.msaa),
+                shadow_size: options.shadow_size.min(ceiling.shadow_size),
                 street_light: options.street_light.or(Some(false)),
                 ..options
             }
@@ -829,8 +953,8 @@ fn lighter_picture_on(
                 info.name
             );
             RenderOptions {
-                msaa: options.msaa.min(2),
-                shadow_size: options.shadow_size.min(2048),
+                msaa: options.msaa.min(ceiling.msaa),
+                shadow_size: options.shadow_size.min(ceiling.shadow_size),
                 // (the street light's bounce is a phone's thermal budget spent on a
                 // second full picture a frame: `auto` stays off even here)
                 street_light: options.street_light.or(Some(false)),
@@ -843,14 +967,19 @@ fn lighter_picture_on(
                 info.name
             );
             RenderOptions {
-                msaa: 1,
-                shadow_size: options.shadow_size.min(2048),
+                msaa: options.msaa.min(ceiling.msaa),
+                shadow_size: options.shadow_size.min(ceiling.shadow_size),
                 street_light: options.street_light.or(Some(false)),
                 ..options
             }
         }
         Picture::AsAsked => options,
+    };
+    // said on screen, not only in the log, whenever the picture was lowered
+    for (reason, text) in downgrade_notices(&asked, &result, ceiling.smaa) {
+        downgrade_notice(reason, text);
     }
+    result
 }
 
 /// What the game holds on the graphics card now (bytes), see [`Renderer::gpu_memory`].
@@ -1284,6 +1413,7 @@ mod tests {
             c(Backend::Vulkan, DeviceType::DiscreteGpu, Some(20421), false),
             Ceiling {
                 msaa: 8,
+                msaa_hard: false,
                 ssao: true,
                 ao_max: AoQuality::Full,
                 ao_auto: AoQuality::Full,
@@ -1300,6 +1430,7 @@ mod tests {
             c(Backend::Vulkan, DeviceType::DiscreteGpu, Some(4076), false),
             Ceiling {
                 msaa: 2,
+                msaa_hard: false,
                 ssao: true,
                 ao_max: AoQuality::Full,
                 ao_auto: AoQuality::Cheap,
@@ -1316,6 +1447,7 @@ mod tests {
             c(Backend::Dx12, DeviceType::IntegratedGpu, Some(8192), false),
             Ceiling {
                 msaa: 1,
+                msaa_hard: false,
                 ssao: true,
                 ao_max: AoQuality::Cheap,
                 ao_auto: AoQuality::Off,
@@ -1325,13 +1457,15 @@ mod tests {
                 anisotropy: 4,
                 ray_tracing: false,
                 rt_reduced: false,
-                smaa: false
+                // a weak desktop chip keeps SMAA; only weak Android falls to FXAA
+                smaa: true
             }
         );
         assert_eq!(
             c(Backend::Gl, DeviceType::Other, Some(16304), true),
             Ceiling {
                 msaa: 1,
+                msaa_hard: true,
                 ssao: false,
                 ao_max: AoQuality::Off,
                 ao_auto: AoQuality::Off,
@@ -1350,6 +1484,7 @@ mod tests {
     fn a_rebuild_takes_a_sample_count_the_device_has() {
         let apple = Ceiling {
             msaa: 8,
+            msaa_hard: false,
             ssao: true,
             ao_max: AoQuality::Cheap,
             ao_auto: AoQuality::Cheap,
@@ -1370,6 +1505,7 @@ mod tests {
         assert_eq!(apple.msaa_for(8), 4);
         let modest = Ceiling {
             msaa: 2,
+            msaa_hard: false,
             ssao: true,
             ao_max: AoQuality::Full,
             ao_auto: AoQuality::Cheap,
@@ -1754,6 +1890,87 @@ mod tests {
             false,
         );
         assert_eq!(o.street_light, Some(true));
+    }
+
+    /// A value set by hand is never downgraded by the tier: a weak desktop chip
+    /// (an APU) keeps the player's MSAA, anisotropy, shadow map, full AO and puddle
+    /// reflections; the same values from a default/preset are still capped. Hard
+    /// protections still cut: AMD OpenGL MSAA, AO on OpenGL, RT on the weak chip.
+    #[test]
+    fn a_manual_choice_is_never_downgraded_by_the_tier() {
+        use crate::ExplicitGraphics as E;
+        let info = wgpu::AdapterInfo {
+            name: "AMD Radeon 780M Graphics".into(), vendor: 0x1002, device: 0,
+            device_type: DeviceType::IntegratedGpu, device_pci_bus_id: String::new(),
+            driver: String::new(), driver_info: String::new(), backend: Backend::Vulkan,
+            subgroup_min_size: 0, subgroup_max_size: 0, transient_saves_memory: false,
+        };
+        let asked = super::RenderOptions {
+            msaa: 4, anisotropy: 16, shadow_size: 4096, ssao: true,
+            ssao_mode: AoMode::On, ssao_quality: AoQuality::Full,
+            puddle_reflections: true, ray_tracing: true,
+            explicit: E(E::MSAA | E::ANISOTROPY | E::SHADOW_SIZE | E::SSAO | E::PUDDLE_REFLECTIONS | E::RAY_TRACING),
+            ..super::RenderOptions::default()
+        };
+        let o = lighter_picture_on(&info, Some(8192), asked, false, false);
+        assert_eq!((o.msaa, o.anisotropy, o.shadow_size), (4, 16, 4096), "as set by hand");
+        assert_eq!(o.ssao_quality, AoQuality::Full);
+        assert!(o.puddle_reflections);
+        assert!(!o.ray_tracing, "RT on a shared chip lost the device: hard protection");
+        // the same picture without the manual mark: the tier caps it as before
+        let o = lighter_picture_on(&info, Some(8192), super::RenderOptions { explicit: E::default(), ..asked }, false, false);
+        assert_eq!((o.msaa, o.anisotropy, o.shadow_size), (1, 4, 1024));
+        assert_eq!(o.ssao_quality, AoQuality::Cheap);
+        assert!(!o.puddle_reflections);
+        // SMAA: desktop Weak keeps it, weak Android falls to FXAA
+        assert!(ceiling_for(Backend::Vulkan, DeviceType::IntegratedGpu, "AMD Radeon 780M", Some(8192), false).smaa);
+        assert!(!ceiling_on(Backend::Vulkan, DeviceType::IntegratedGpu, "Mali-G52", None, false, true, false).smaa);
+    }
+
+    /// A notice only on a real fallback, with its reason, once per session:
+    /// no lowering, no notice; `ssao=auto` resolving cheap and FXAA the player
+    /// chose are not fallbacks; the same reason twice is one notice.
+    #[test]
+    fn a_notice_only_on_a_real_fallback_once_per_reason() {
+        use crate::ExplicitGraphics as E;
+        let asked = super::RenderOptions {
+            msaa: 4, ssao: true, ssao_mode: AoMode::On,
+            ssao_quality: AoQuality::Full, explicit: E(E::SMAA),
+            ..super::RenderOptions::default()
+        };
+        assert!(downgrade_notices(&asked, &asked, true).is_empty(), "no fallback, no notice");
+        let lowered = super::RenderOptions {
+            msaa: 1, ssao_quality: AoQuality::Cheap, ..asked
+        };
+        let notices = downgrade_notices(&asked, &lowered, false);
+        let reasons: Vec<_> = notices.iter().map(|(r, _)| *r).collect();
+        assert_eq!(reasons, ["msaa", "ssao", "smaa"]);
+        assert!(notices.iter().all(|(_, text)| !text.is_empty()));
+        // auto resolving cheap is the chip deciding as asked; FXAA chosen is the player's
+        let auto = super::RenderOptions { ssao_mode: AoMode::Auto, explicit: E::default(), ..asked };
+        assert!(downgrade_notices(&auto, &lowered, false).iter().all(|(r, _)| *r == "msaa"));
+        let mut queue = NoticeQueue::default();
+        assert!(queue.push("msaa", "uma".into()));
+        assert!(!queue.push("msaa", "outra".into()), "once per session");
+        assert!(queue.push("ssao", "outra".into()), "another reason is another notice");
+        assert_eq!(queue.take(), ["uma", "outra"]);
+        assert!(queue.take().is_empty());
+        assert!(!queue.push("msaa", "de novo".into()), "drained is not forgotten");
+    }
+
+    /// Governor AO recovery is bounded: two restorations a session, then the
+    /// lighter picture stands (no lighten/restore oscillation for ever).
+    #[test]
+    fn governor_ao_recovery_is_bounded() {
+        let (q, n) = ao_recovery_step(AoQuality::Off, AoQuality::Full, AoQuality::Full, 0).unwrap();
+        assert_eq!((q, n), (AoQuality::Cheap, 1));
+        let (q, n) = ao_recovery_step(q, AoQuality::Full, AoQuality::Full, n).unwrap();
+        assert_eq!((q, n), (AoQuality::Full, AO_RECOVERY_ATTEMPTS));
+        // lowered again after both attempts: no third restoration
+        assert_eq!(ao_recovery_step(AoQuality::Cheap, AoQuality::Full, AoQuality::Full, n), None);
+        // as asked, or held by the thermal cap: nothing to restore
+        assert_eq!(ao_recovery_step(AoQuality::Full, AoQuality::Full, AoQuality::Full, 0), None);
+        assert_eq!(ao_recovery_step(AoQuality::Off, AoQuality::Full, AoQuality::Off, 0), None);
     }
 
     /// `ssao=auto|on|off` against every tier: auto is full only on a card of its own,

@@ -49,7 +49,7 @@ objc2-metal = { version = "0.3.2", default-features = false, features = ["std", 
 libc.workspace = true
 
 [dev-dependencies]
-naga = { workspace = true, features = ["spv-out", "glsl-out", "hlsl-out"] }
+naga = { workspace = true, features = ["spv-out", "glsl-out", "hlsl-out", "msl-out"] }
 env_logger.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies.wgpu]

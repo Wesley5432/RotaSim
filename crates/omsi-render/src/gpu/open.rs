@@ -1206,6 +1206,14 @@ impl Renderer {
             } else {
                 options.ssao_quality
             },
+            ao_asked: if !options.ssao {
+                AoQuality::Off
+            } else if options.ssao_quality == AoQuality::Off {
+                AoQuality::Full
+            } else {
+                options.ssao_quality
+            },
+            ao_recoveries: 0,
             ao_thermal_cap: AoQuality::Full,
             options,
             env_heading: Default::default(),

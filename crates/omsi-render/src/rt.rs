@@ -795,6 +795,7 @@ impl Renderer {
                     gate.refl_div,
                     gate.range
                 );
+                crate::gpu_memory::downgrade_notice("rt_reduced", format!("Ray tracing reduzido para esta resolução (reflexos 1 raio a cada {}x{} pixels, alcance {:.0} m).", gate.refl_div, gate.refl_div, gate.range));
                 rt.gate = gate;
                 let (reflect, composite, denoise_layout, temporal_refl, atrous) =
                     RayTracer::make_refl(&self.device, &rt.refl_layout, gate.refl_div);

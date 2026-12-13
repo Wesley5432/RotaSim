@@ -15,6 +15,18 @@ pub(crate) fn choose(app: &mut crate::App) -> Option<&'static str> {
     let (_, values) = omsi_launcher_lib::graphics_presets().into_iter().find(|(n, _)| *n == preset)?;
     let mut v = omsi_launcher_lib::get_settings().ok()?;
     merge(&mut v, &values);
+    // a capable card is born capable: Enhanced (High and up) with the vendor's
+    // upscaler when its DLLs are beside the game - first start only, never an
+    // existing player's choice (the GPU-PC front owns the general suggestion)
+    if matches!(preset, "High" | "Extra" | "Max" | "Ultra" | "Photorealistic") {
+        let available = omsi_cfg::upscaler_files::available(&omsi_cfg::upscaler_files::program_dir());
+        if let Some(upscaler) = first_upscaler(&info.name, &available) {
+            if let Some(obj) = v.as_object_mut() {
+                obj.insert("upscaler".into(), serde_json::json!(upscaler));
+            }
+            log::info!("first start: upscaler {upscaler} for {}", info.name);
+        }
+    }
     omsi_launcher_lib::save_settings(&v).ok()?;
     take(app, crate::settings::Settings::load());
     log::info!("first start: graphics preset {preset} for {} ({:?})", info.name, info.device_type);
@@ -41,6 +53,20 @@ fn take(app: &mut crate::App, settings: crate::settings::Settings) {
     app.args.session_settings = crate::startup::SessionSettings::for_session(&app.settings, &app.args);
     app.session.sky.look = app.args.session_settings;
     app.session.spray.graphics = app.args.session_settings.graphics();
+}
+
+/// The vendor's upscaler for a first start, when its files are there: DLSS on an
+/// RTX, FSR 3 on a Radeon (or an RTX without DLSS files), MetalFX on a Mac.
+fn first_upscaler(name: &str, available: &[&str]) -> Option<&'static str> {
+    let name = name.to_ascii_lowercase();
+    let want: &[&str] = if name.contains("rtx") || name.contains("nvidia") {
+        &["dlss", "fsr3"]
+    } else if name.contains("apple") {
+        &["metalfx"]
+    } else {
+        &["fsr3"]
+    };
+    want.iter().copied().find(|u| available.contains(u))
 }
 
 fn rank(t: wgpu::DeviceType) -> u8 {
@@ -80,7 +106,7 @@ fn pick(kind: wgpu::DeviceType, vram_mb: Option<u64>, name: &str, ram_mb: Option
 
 #[cfg(test)]
 mod tests {
-    use super::{first_start, merge, pick, take};
+    use super::{first_start, first_upscaler, merge, pick, take};
     use clap::Parser;
     use serde_json::json;
     use wgpu::DeviceType as D;
@@ -108,6 +134,15 @@ mod tests {
         assert_eq!(pick(D::Other, Some(16_384), "Intel(R) Arc(TM) A770 Graphics", None), "Extra");
         assert_eq!(pick(D::DiscreteGpu, Some(4_096), "NVIDIA GeForce GTX 1050 Ti", Some(4_000)), "Low");
         assert_eq!(pick(D::DiscreteGpu, Some(8_192), "AMD Radeon RX 6600", Some(16_000)), "High");
+    }
+
+    #[test]
+    fn a_capable_card_is_born_with_its_vendors_upscaler() {
+        assert_eq!(first_upscaler("NVIDIA GeForce RTX 4070", &["dlss", "fsr3", "taa"]), Some("dlss"));
+        assert_eq!(first_upscaler("NVIDIA GeForce RTX 4070", &["fsr3", "taa"]), Some("fsr3"));
+        assert_eq!(first_upscaler("AMD Radeon RX 7800 XT", &["dlss", "fsr3"]), Some("fsr3"));
+        assert_eq!(first_upscaler("Apple M4 Pro", &["metalfx", "taa"]), Some("metalfx"));
+        assert_eq!(first_upscaler("AMD Radeon RX 6600", &["taa"]), None);
     }
 
     #[test]
