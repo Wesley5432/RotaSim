@@ -569,14 +569,21 @@ fn the_interlock_holds_traction_in_every_phase_but_rest() {
         lift.moving = !matches!(n, 0 | 4 | 7);
         assert_eq!(lift.phase().number(), n as f32, "phase {n}");
         assert_eq!(lift.interlocked(), n != 0, "interlock in phase {n}");
-        let torque = crate::vehicle::traction_torque(900.0, lift.interlocked());
+        let tt = crate::vehicle::traction_torque;
+        let on = lift.interlocked();
         if n == 0 {
-            assert_eq!(torque, 900.0, "stowed: the bus drives");
+            assert_eq!(tt(900.0, on, 0.0), 900.0, "stowed: the bus drives");
+            assert_eq!(tt(-900.0, on, 0.0), -900.0, "stowed: the bus reverses");
         } else {
-            assert_eq!(torque, 0.0, "phase {n}: accelerating makes no traction");
+            // standing: neither forwards nor the reverse gear moves it off
+            assert_eq!(tt(900.0, on, 0.0), 0.0, "phase {n}: no drive forwards");
+            assert_eq!(tt(-900.0, on, 0.0), 0.0, "phase {n}: no drive in reverse");
+            // rolling: what speeds it up goes, what holds it back stays
+            assert_eq!(tt(900.0, on, 0.5), 0.0, "phase {n}: no speeding up forwards");
+            assert_eq!(tt(-900.0, on, -0.5), 0.0, "phase {n}: no speeding up backwards");
+            assert_eq!(tt(-900.0, on, 0.5), -900.0, "phase {n}: braking forwards stays");
+            assert_eq!(tt(900.0, on, -0.5), 900.0, "phase {n}: braking backwards stays");
         }
-        // braking torque is never taken away
-        assert_eq!(crate::vehicle::traction_torque(-900.0, lift.interlocked()), -900.0);
     }
 }
 

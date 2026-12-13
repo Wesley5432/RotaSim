@@ -251,7 +251,7 @@ impl VehicleInstance {
             m_wheel
         };
         // (RotaSim: the lift interlock - platform not stowed, no traction)
-        let m_wheel = traction_torque(m_wheel, self.lift_interlock);
+        let m_wheel = traction_torque(m_wheel, self.lift_interlock, self.physics.speed);
         // each wheel: its own brake force, and its share of the vehicle's (the rolling
         // resistance's share is the physics' own)
         let n = (self.v_wheels.len() * 2).max(1) as f32;
@@ -945,10 +945,13 @@ fn collide_sections(
     impacts
 }
 
-/// RotaSim: traction under the lift interlock - a platform not stowed means
-/// accelerating generates no drive torque, in every phase of the mechanism.
-pub fn traction_torque(m_wheel: f32, lift_interlock: bool) -> f32 {
-    if lift_interlock && m_wheel > 0.0 {
+/// RotaSim: traction under the lift interlock - a platform not stowed means no torque
+/// that moves the bus off or speeds it up, forwards or in reverse (a reverse gear's
+/// drive is a negative torque: blocking only the positive one let the bus back away
+/// with the platform out). Torque against the motion (`speed`, m/s, forwards positive)
+/// - the engine braking a rolling bus - is left alone; at a standstill nothing drives.
+pub fn traction_torque(m_wheel: f32, lift_interlock: bool, speed: f32) -> f32 {
+    if lift_interlock && m_wheel * speed >= 0.0 {
         0.0
     } else {
         m_wheel
