@@ -262,8 +262,10 @@ impl DirectionalAxle {
 
 /// `[articulacao]` / `[articulation]` (RotaSim): the joint damper, the share of a
 /// coupled section's lateral tyre force felt at the coupling, and pusher
-/// anti-jackknife protection. The defaults are deliberately mild; a mod may set
-/// `damping 0`, `lateral_gain 0` and `anti_jackknife 0` for the old behaviour.
+/// anti-jackknife protection. A vehicle without the section keeps the old behaviour
+/// (`Default`: no damper, no lateral force, no protection) - an existing articulated
+/// mod drives exactly as in 0.1.6. A mod that declares the section starts from the
+/// mild reference values (`Articulation::REFERENCE`) and may change each one.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Articulation {
     /// 0 = undamped kinematic joint, 1 = the reference damper, up to 3.
@@ -274,14 +276,21 @@ pub struct Articulation {
 }
 
 impl Default for Articulation {
+    /// No `[articulacao]` section: the joint as it was (kinematic, no lateral force,
+    /// no anti-jackknife).
     fn default() -> Self {
-        Self { damping: 1.0, lateral_gain: 0.25, anti_jackknife: true }
+        Self { damping: 0.0, lateral_gain: 0.0, anti_jackknife: false }
     }
 }
 
 impl Articulation {
+    /// What a declared `[articulacao]` starts from: the reference damper, a quarter of
+    /// the section's lateral force, pusher protection on.
+    pub const REFERENCE: Articulation =
+        Articulation { damping: 1.0, lateral_gain: 0.25, anti_jackknife: true };
+
     pub fn parse(lines: &[&str]) -> Articulation {
-        let mut a = Articulation::default();
+        let mut a = Articulation::REFERENCE;
         for l in lines {
             let l = l.split("//").next().unwrap_or("").trim();
             let Some((k, v)) = l.split_once(char::is_whitespace) else {
@@ -1199,6 +1208,14 @@ mod tests {
         assert_eq!(v.directional_axles[0].mode, DirectionalMode::SameDirection);
         assert_eq!(v.fixed_axles, vec![1]);
         assert_eq!((v.articulation.damping, v.articulation.anti_jackknife), (0.5, false));
+        // (declared, the keys it leaves out take the reference values)
+        assert_eq!(v.articulation.lateral_gain, Articulation::REFERENCE.lateral_gain);
+        // no `[articulacao]` at all: the joint of 0.1.6, nothing added
+        let plain = Vehicle::parse(&CfgFile::from_str("x.bus", "[mass]\n10\n"));
+        assert_eq!(
+            plain.articulation,
+            Articulation { damping: 0.0, lateral_gain: 0.0, anti_jackknife: false }
+        );
         assert!(Suspension::for_axle(&[], 0).is_none());
     }
 
