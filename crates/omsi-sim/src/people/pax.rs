@@ -214,6 +214,12 @@ pub struct Pax {
     pub chair_told: u8,
     /// RotaSim: on the platform of the lift (see `lift`), drawn and carried with it.
     pub on_lift: bool,
+    /// RotaSim: rolling on or off the lift's platform (see `lift`): which way, since
+    /// when (`PeopleSim::time`), and where the roll began (the world) - the chair
+    /// rolls the metre instead of teleporting it.
+    pub lift_roll: Option<(u8, f64, DVec3)>,
+    /// RotaSim: when the driver was last told this rider waits for the lift.
+    pub lift_told_at: f64,
     /// RotaSim: parked in the bus's wheelchair space facing the rear, belted in (see
     /// `chair_bay`).
     pub belted: bool,
@@ -297,6 +303,8 @@ impl Pax {
             ramp_since: None,
             chair_told: 0,
             on_lift: false,
+            lift_roll: None,
+            lift_told_at: 0.0,
             belted: false,
             reduced_mobility: false,
         }

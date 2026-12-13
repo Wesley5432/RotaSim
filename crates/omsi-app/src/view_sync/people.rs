@@ -691,6 +691,7 @@ impl Humans {
             scene,
             bus,
             own_shown,
+            self.sim.lift_warn,
         );
     }
 
@@ -778,6 +779,7 @@ impl PeopleView {
                     scene,
                     vehicle,
                     false,
+                    true,
                 ),
                 None => lift::hide(drawn, renderer, scene),
             }
@@ -1154,7 +1156,8 @@ impl PeopleView {
                 self.chairs.place(renderer, scene, floor, xf, st.lit * 0.5);
                 // (RotaSim: parked in the wheelchair space, belted in)
                 if p.belted {
-                    self.chairs.place_belt(renderer, scene, floor, xf, st.lit * 0.5);
+                    self.chairs
+                        .place_belt(renderer, scene, floor, xf, st.lit * 0.5);
                 }
             }
             if p.hidden.is_some()

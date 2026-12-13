@@ -60,8 +60,8 @@ fn the_lift_goes_out_down_up_and_away_as_the_driver_presses() {
     );
     // nobody on it: up and away in one (by the floor on the way)
     assert_eq!(h.lift_command(), Some(LiftGoal::Stowed));
-    run(&mut h, &bus, DOWN_SECONDS, &mut |_| {});
-    assert!(h.lift_now().unwrap().level());
+    run(&mut h, &bus, DOWN_SECONDS + 0.5, &mut |_| {});
+    assert!(h.lift_now().unwrap().level(), "{:?}", h.lift_now().unwrap());
     run(&mut h, &bus, OUT_SECONDS, &mut |_| {});
     assert!(h.lift_now().unwrap().stowed());
 }
@@ -166,15 +166,30 @@ fn a_wheelchair_user_boards_up_the_lift() {
             h.task_to_bus(0, &buses, &bix, &world);
         }
     };
-    run(&mut h, &bus, OUT_SECONDS + DOWN_SECONDS, &mut task);
+    run(
+        &mut h,
+        &bus,
+        OUT_SECONDS + DOWN_SECONDS + LIFT_ROLL_S as f32,
+        &mut task,
+    );
     assert!(h.pax(0).unwrap().on_lift);
     assert_eq!(h.pax(0).unwrap().pax_state, 2.0, "seated in the chair");
     let low = h.pax(0).unwrap().pos.z;
     // up with it, and in at the floor
     h.lift_command();
-    run(&mut h, &bus, DOWN_SECONDS * 0.5, &mut task);
-    assert!(h.pax(0).unwrap().pos.z > low + 0.1, "carried up");
-    run(&mut h, &bus, DOWN_SECONDS * 0.5 + 0.2, &mut task);
+    run(&mut h, &bus, DOWN_SECONDS * 0.5 + 2.0, &mut task);
+    assert!(
+        h.pax(0).unwrap().pos.z > low + 0.1,
+        "carried up: low={low} pax={:?} lift={:?}",
+        h.pax(0).unwrap(),
+        h.lift_now().unwrap()
+    );
+    run(
+        &mut h,
+        &bus,
+        DOWN_SECONDS * 0.5 + LIFT_ROLL_S as f32 + 1.5,
+        &mut task,
+    );
     let p = h.pax(0).unwrap();
     assert_eq!(p.task, Task::InBusToPlace);
     assert!(!p.on_lift);
@@ -228,7 +243,12 @@ fn a_wheelchair_user_gets_off_down_the_lift() {
     assert!(h.pax(0).unwrap().on_lift);
     assert_eq!(h.pax(0).unwrap().inside, None);
     h.lift.as_mut().unwrap().goal = LiftGoal::Ground;
-    run(&mut h, &bus, DOWN_SECONDS + 0.2, &mut task);
+    run(
+        &mut h,
+        &bus,
+        DOWN_SECONDS + LIFT_ROLL_S as f32 * 2.0 + 1.5,
+        &mut task,
+    );
     assert!(
         h.pax(0)
             .is_none_or(|p| p.task != Task::InBusToExit && !p.on_lift),
@@ -357,7 +377,12 @@ fn a_wheelchair_user_boards_a_bus_whose_doors_name_no_path_point() {
     run(&mut h, &bus, OUT_SECONDS + DOWN_SECONDS, &mut task);
     assert!(h.pax(0).unwrap().on_lift, "on the generic platform");
     h.lift_command();
-    run(&mut h, &bus, DOWN_SECONDS + 0.2, &mut task);
+    run(
+        &mut h,
+        &bus,
+        DOWN_SECONDS + LIFT_ROLL_S as f32 + 1.5,
+        &mut task,
+    );
     let p = h.pax(0).unwrap();
     assert_eq!(p.task, Task::InBusToPlace);
     assert_eq!(p.inside, Some(BusId::Player));
@@ -424,4 +449,264 @@ fn a_timetable_bus_shows_its_platform_while_the_ramp_clock_runs() {
     bus.id = BusId::Player;
     h.pax_mut(0).unwrap().bus = Some(BusId::Player);
     assert!(h.ai_lifts(std::slice::from_ref(&bus)).is_empty());
+}
+
+#[test]
+fn a_press_while_the_rider_waits_at_the_kerb_does_not_send_the_lift_away() {
+    let (mut h, bus) = lift_bus("press-waits");
+    let world = crate::world_data::WorldData::default();
+    let buses = vec![bus.clone()];
+    let bix = ix(&bus);
+    let place = h.reserve_chair_place(&bus, &vec![false; bus.cabin.seats.len()], None);
+    {
+        let p = h.pax_mut(0).unwrap();
+        p.task = Task::WalkingToBus;
+        p.seat = place;
+        p.st = 3;
+    }
+    h.lift_command();
+    run(&mut h, &bus, OUT_SECONDS + DOWN_SECONDS + 1.0, &mut |_| {});
+    assert!(h.lift_now().unwrap().down());
+    // the driver presses again before the rider has rolled on: it stays down
+    assert_eq!(h.lift_command(), Some(LiftGoal::Ground));
+    assert_eq!(h.lift_now().unwrap().goal, LiftGoal::Ground);
+    // and the rider rolls on over the flap, position continuous, never a teleport
+    let mut last = h.pax(0).unwrap().pos;
+    let mut task = |h: &mut PeopleSim| {
+        if h.pax(0).is_some_and(|p| p.task == Task::WalkingToBus) {
+            h.task_to_bus(0, &buses, &bix, &world);
+        }
+    };
+    for _ in 0..30 {
+        run(&mut h, &bus, 0.1, &mut task);
+        let pos = h.pax(0).unwrap().pos;
+        assert!((pos - last).length() < 0.35, "rolled, not teleported");
+        last = pos;
+    }
+    assert!(h.pax(0).unwrap().on_lift && h.pax(0).unwrap().lift_roll.is_none());
+}
+
+#[test]
+fn the_flap_locks_the_chair_before_the_platform_rises() {
+    let (mut h, bus) = lift_bus("flap-locks");
+    h.lift_command();
+    run(&mut h, &bus, OUT_SECONDS + DOWN_SECONDS + 1.0, &mut |_| {});
+    let l = *h.lift_now().unwrap();
+    assert!(l.down() && l.flap > 0.99, "flap open as a ramp at the kerb");
+    h.lift.as_mut().unwrap().goal = LiftGoal::Level;
+    run(&mut h, &bus, 0.4, &mut |_| {});
+    let l = *h.lift_now().unwrap();
+    assert!(
+        l.low >= 1.0 && l.flap < 1.0,
+        "still down while the flap shuts"
+    );
+    run(&mut h, &bus, DOWN_SECONDS + 0.5, &mut |_| {});
+    assert!(h.lift_now().unwrap().level());
+    assert_eq!(h.lift_now().unwrap().flap, 0.0);
+}
+
+#[test]
+fn a_rider_left_halfway_is_taken_to_the_nearer_end() {
+    let (mut h, bus) = lift_bus("rescue");
+    // on the platform, halfway down, the bus's own switches having left it there
+    {
+        let lift = h.lift.as_mut().unwrap();
+        lift.place(1.0, 0.4);
+        lift.goal = LiftGoal::Ground;
+        lift.mirrored = true;
+    }
+    h.on_platform(0, &bus, &h.lift.unwrap());
+    assert!(h.pax(0).unwrap().on_lift);
+    run(&mut h, &bus, 10.0, &mut |_| {});
+    let l = *h.lift_now().unwrap();
+    assert!(
+        l.level(),
+        "rescued up to the floor, not stuck halfway: {l:?}"
+    );
+    assert!(!l.mirrored, "taken over from the bus's own switches");
+}
+
+#[test]
+fn a_lift_stowed_under_a_boarding_rider_leaves_them_inside() {
+    let (mut h, bus) = lift_bus("stowed-under");
+    let world = crate::world_data::WorldData::default();
+    let buses = vec![bus.clone()];
+    let bix = ix(&bus);
+    let place = h.reserve_chair_place(&bus, &vec![false; bus.cabin.seats.len()], None);
+    {
+        let p = h.pax_mut(0).unwrap();
+        p.task = Task::WalkingToBus;
+        p.seat = place;
+        p.on_lift = true;
+    }
+    h.task_to_bus(0, &buses, &bix, &world);
+    let p = h.pax(0).unwrap();
+    assert_eq!(p.task, Task::InBusToPlace);
+    assert!(!p.on_lift, "inside, not stuck in the fold");
+}
+
+#[test]
+fn the_interlock_holds_traction_in_every_phase_but_rest() {
+    let (h, _bus) = lift_bus("interlock");
+    let base = *h.lift_now().unwrap();
+    // (out, low, flap, goal): one standing place per phase 0..=8
+    let places = [
+        (0.0, 0.0, 0.0, LiftGoal::Stowed),
+        (0.5, 0.0, 0.0, LiftGoal::Ground),
+        (1.0, 0.5, 0.0, LiftGoal::Ground),
+        (1.0, 1.0, 0.5, LiftGoal::Ground),
+        (1.0, 1.0, 1.0, LiftGoal::Ground),
+        (1.0, 1.0, 0.5, LiftGoal::Level),
+        (1.0, 0.5, 0.0, LiftGoal::Level),
+        (1.0, 0.0, 0.0, LiftGoal::Level),
+        (0.5, 0.0, 0.0, LiftGoal::Stowed),
+    ];
+    for (n, (out, low, flap, goal)) in places.into_iter().enumerate() {
+        let mut lift = base;
+        lift.place(out, low);
+        lift.flap = flap;
+        lift.goal = goal;
+        lift.moving = !matches!(n, 0 | 4 | 7);
+        assert_eq!(lift.phase().number(), n as f32, "phase {n}");
+        assert_eq!(lift.interlocked(), n != 0, "interlock in phase {n}");
+        let tt = crate::vehicle::traction_torque;
+        let on = lift.interlocked();
+        if n == 0 {
+            assert_eq!(tt(900.0, on, 0.0), 900.0, "stowed: the bus drives");
+            assert_eq!(tt(-900.0, on, 0.0), -900.0, "stowed: the bus reverses");
+        } else {
+            // standing: neither forwards nor the reverse gear moves it off
+            assert_eq!(tt(900.0, on, 0.0), 0.0, "phase {n}: no drive forwards");
+            assert_eq!(tt(-900.0, on, 0.0), 0.0, "phase {n}: no drive in reverse");
+            // rolling: what speeds it up goes, what holds it back stays
+            assert_eq!(
+                tt(900.0, on, 0.5),
+                0.0,
+                "phase {n}: no speeding up forwards"
+            );
+            assert_eq!(
+                tt(-900.0, on, -0.5),
+                0.0,
+                "phase {n}: no speeding up backwards"
+            );
+            assert_eq!(
+                tt(-900.0, on, 0.5),
+                -900.0,
+                "phase {n}: braking forwards stays"
+            );
+            assert_eq!(
+                tt(900.0, on, -0.5),
+                900.0,
+                "phase {n}: braking backwards stays"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_mechanism_runs_the_same_at_any_frame_rate() {
+    let (h, _bus) = lift_bus("fps");
+    let run_at = |dt: f32| {
+        let mut lift = *h.lift_now().unwrap();
+        lift.goal = LiftGoal::Ground;
+        let mut t = 0.0f32;
+        let mut down_at = f32::MAX;
+        while t < 14.0 {
+            lift.step(dt, true);
+            t += dt;
+            if lift.down() && lift.flap > 0.99 && down_at == f32::MAX {
+                down_at = t;
+            }
+        }
+        (lift, down_at)
+    };
+    let (slow, slow_down) = run_at(1.0 / 15.0);
+    let (fast, fast_down) = run_at(1.0 / 144.0);
+    assert!(slow.down() && fast.down());
+    assert!((slow.out - fast.out).abs() < 1e-4 && (slow.low - fast.low).abs() < 1e-4);
+    assert!((slow.flap - fast.flap).abs() < 1e-4, "same final state");
+    assert!(
+        (slow_down - fast_down).abs() <= 1.0 / 15.0,
+        "down within one coarse frame: {slow_down} vs {fast_down}"
+    );
+}
+
+#[test]
+fn saving_and_loading_mid_phase_restores_the_same_state() {
+    let (h, _bus) = lift_bus("save-load");
+    let base = *h.lift_now().unwrap();
+    for kind in [
+        LiftKind::Escada,
+        LiftKind::Gaveta,
+        LiftKind::Dobravel,
+        LiftKind::Paralelo,
+        LiftKind::Geladeira,
+        LiftKind::Rampa,
+    ] {
+        for (out, low, flap, goal) in [
+            (0.0, 0.0, 0.0, LiftGoal::Stowed),
+            (0.5, 0.0, 0.0, LiftGoal::Ground),
+            (1.0, 0.5, 0.0, LiftGoal::Ground),
+            (1.0, 1.0, 0.5, LiftGoal::Ground),
+            (1.0, 1.0, 1.0, LiftGoal::Ground),
+            (1.0, 0.5, 0.0, LiftGoal::Level),
+            (1.0, 0.0, 0.0, LiftGoal::Level),
+            (0.5, 0.0, 0.0, LiftGoal::Stowed),
+        ] {
+            let mut lift = base;
+            lift.kind = kind;
+            lift.place(out, low);
+            lift.flap = flap;
+            lift.goal = goal;
+            let line = lift.save_line();
+            let mut back = base;
+            assert!(back.restore_line(&line), "{line}");
+            assert_eq!(back.kind, kind);
+            assert_eq!(back.goal, goal);
+            assert!((back.out - out).abs() < 1e-5 && (back.low - low).abs() < 1e-5);
+            assert!((back.flap - flap).abs() < 1e-5);
+            assert_eq!(back.phase().number(), lift.phase().number(), "{line}");
+        }
+    }
+}
+
+#[test]
+fn a_mod_with_no_kind_declared_behaves_as_before() {
+    // no [elevador_tipo], no hint: the Brazilian stair-platform, and the
+    // long-standing seconds and extremes a 0.1.6 mod script reads
+    assert_eq!(LiftKind::default(), LiftKind::Escada);
+    assert_eq!(LiftKind::Escada.seconds().0, OUT_SECONDS);
+    assert_eq!(LiftKind::Escada.seconds().1, DOWN_SECONDS);
+    let (mut h, bus) = lift_bus("no-kind");
+    assert_eq!(h.lift_now().unwrap().kind, LiftKind::Escada);
+    h.lift_command();
+    run(&mut h, &bus, OUT_SECONDS, &mut |_| {});
+    assert!(h.lift_now().unwrap().level(), "out at the floor, as before");
+    run(&mut h, &bus, DOWN_SECONDS + 1.0, &mut |_| {});
+    let l = *h.lift_now().unwrap();
+    assert!(l.down() && l.out == 1.0 && l.low == 1.0, "same extremes");
+}
+
+#[test]
+fn the_watchdog_ends_a_phase_that_would_last_for_ever() {
+    let (mut h, mut bus) = lift_bus("watchdog");
+    // rider on the platform halfway, door shut on it: nothing may move, and
+    // the phase would last for ever without the watchdog
+    {
+        let lift = h.lift.as_mut().unwrap();
+        lift.place(1.0, 0.4);
+        lift.goal = LiftGoal::Ground;
+        lift.mirrored = true;
+    }
+    h.on_platform(0, &bus, &h.lift.unwrap());
+    bus.exit_open = vec![false; bus.cabin.exits.len()];
+    run(&mut h, &bus, 30.0, &mut |_| {});
+    let l = *h.lift_now().unwrap();
+    assert_eq!(l.goal, LiftGoal::Level, "taken to the nearer end: {l:?}");
+    assert!(!l.mirrored);
+    // door open again: it completes, the rider ends at a valid end
+    bus.exit_open = vec![true; bus.cabin.exits.len()];
+    run(&mut h, &bus, DOWN_SECONDS + 1.0, &mut |_| {});
+    assert!(h.lift_now().unwrap().level());
+    assert!(h.pax(0).unwrap().on_lift, "still on it, at the floor");
 }

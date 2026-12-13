@@ -186,3 +186,24 @@ fn the_file_can_have_rotasim_animate_any_lift() {
     assert_eq!(own.moved, [1], "the mesh named, animated or not");
     assert!(own.has_lift());
 }
+
+#[test]
+fn the_file_names_the_lift_mechanism() {
+    use super::lift_anim::LiftKind;
+    assert_eq!(
+        AccessCfg::parse("[elevador_tipo]\ngeladeira\n").kind,
+        Some(LiftKind::Geladeira)
+    );
+    assert_eq!(
+        AccessCfg::parse("[lift_kind]\nfridge\n").kind,
+        Some(LiftKind::Geladeira)
+    );
+    let ramp = AccessCfg::parse("[elevador_tipo]\nrampa\n");
+    assert_eq!((ramp.kind, ramp.ramp), (Some(LiftKind::Rampa), Some(true)));
+    assert_eq!(AccessCfg::parse("[elevador_tipo]\nbanana\n").kind, None);
+    assert_eq!(
+        AccessCfg::parse("").kind,
+        None,
+        "no word: the default stands"
+    );
+}

@@ -4,6 +4,8 @@ use super::*;
 
 mod environment;
 use environment::option_set_environment;
+mod view_devices;
+use view_devices::{set_head_tracking_option, set_triple_option, toggle_head_tracking_invert};
 
 // Built-in steering profiles. These are gameplay tuning choices, not vehicle-specific
 // factory specifications. Profile 5 is a read-only indication of custom slider values.
@@ -501,85 +503,6 @@ pub(super) fn option_set(
     }
 }
 
-fn set_head_tracking_option(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
-    let s = &mut app.settings;
-    let (key, to) = if verb == "head_tracking_smoothing" {
-        ("head_tracking_smoothing", &mut s.head_tracking_smoothing)
-    } else {
-        ("head_tracking_dead_zone", &mut s.head_tracking_dead_zone)
-    };
-    *to = omsi_launcher_lib::head_tracking_value(key, Some(v as f64)) as f32;
-    Some((key, to.to_string()))
-}
-
-fn set_triple_option(app: &mut App, key: &str, v: f32) -> Option<(&'static str, String)> {
-    let (key, field) = match key {
-        "triple_bezel_mm" => ("triple_bezel_mm", &mut app.settings.triple.bezel_mm),
-        "triple_left_angle_deg" => (
-            "triple_left_angle_deg",
-            &mut app.settings.triple.left_angle_deg,
-        ),
-        "triple_right_angle_deg" => (
-            "triple_right_angle_deg",
-            &mut app.settings.triple.right_angle_deg,
-        ),
-        "triple_eye_height_mm" => (
-            "triple_eye_height_mm",
-            &mut app.settings.triple.eye_height_mm,
-        ),
-        _ => return None,
-    };
-    let min = if key == "triple_eye_height_mm" {
-        -500.0
-    } else {
-        0.0
-    };
-    let max = match key {
-        "triple_bezel_mm" => 100.0,
-        "triple_eye_height_mm" => 500.0,
-        _ => 90.0,
-    };
-    *field = v.clamp(min, max);
-    Some((key, field.to_string()))
-}
-
-fn toggle_head_tracking_invert(
-    app: &mut App,
-    id: &str,
-    on: bool,
-    bit: String,
-) -> Option<(&'static str, String)> {
-    let (key, field) = match id {
-        "head_tracking_invert_yaw" => (
-            "head_tracking_invert_yaw",
-            &mut app.settings.head_tracking_invert_yaw,
-        ),
-        "head_tracking_invert_pitch" => (
-            "head_tracking_invert_pitch",
-            &mut app.settings.head_tracking_invert_pitch,
-        ),
-        "head_tracking_invert_roll" => (
-            "head_tracking_invert_roll",
-            &mut app.settings.head_tracking_invert_roll,
-        ),
-        "head_tracking_invert_x" => (
-            "head_tracking_invert_x",
-            &mut app.settings.head_tracking_invert_x,
-        ),
-        "head_tracking_invert_y" => (
-            "head_tracking_invert_y",
-            &mut app.settings.head_tracking_invert_y,
-        ),
-        "head_tracking_invert_z" => (
-            "head_tracking_invert_z",
-            &mut app.settings.head_tracking_invert_z,
-        ),
-        _ => return None,
-    };
-    *field = on;
-    Some((key, bit))
-}
-
 /// The two new graphics sliders, kept separate to avoid growing the already-long
 /// general settings handler past the size budget.
 fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
@@ -632,6 +555,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "passenger_full_bus_reaction" => s.passenger_full_bus_reaction,
         "pax_short_rides_stand" => s.pax_short_rides_stand,
         "pax_wheelchair_lift" => s.pax_wheelchair_lift,
+        "pax_lift_warning" => s.pax_lift_warning,
         "navigator" => {
             if app.vr_active() {
                 app.vr_nav_profile().enabled
@@ -840,6 +764,13 @@ fn toggle_set_gameplay(
             Some(("passenger_full_bus_reaction", bit))
         }
         "pax_wheelchair_lift" => crate::humans::set_wheelchair_lift(app, on),
+        "pax_lift_warning" => {
+            app.settings.pax_lift_warning = on;
+            if let Some(h) = app.session.humans.as_mut() {
+                h.lift_warn = on;
+            }
+            Some(("pax_lift_warning", bit))
+        }
         "pax_short_rides_stand" => {
             app.settings.pax_short_rides_stand = on;
             if let Some(h) = app.session.humans.as_mut() {

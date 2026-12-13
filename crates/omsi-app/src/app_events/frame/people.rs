@@ -368,20 +368,37 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 p.vehicle.trigger("int_kinderwagenwunsch");
             }
             h.write_pax_vars(&mut p.vehicle);
+            // (RotaSim: the lift interlock holds traction while not stowed)
+            p.vehicle.lift_interlock = h.lift_now().is_some_and(|l| l.interlocked());
             // (RotaSim: the lift's state for a bus that models its own lift)
             // (`RotaSim_Lift_Interlock`: 1 while the platform is not stowed, for a
             // bus script that holds its stop brake until the lift is away)
-            let lift = h.lift_now().map_or([0.0; 4], |l| {
-                [l.out, l.low, l.goal.number(), f32::from(!l.stowed())]
+            let lift = h.lift_now().map_or([0.0; 7], |l| {
+                [
+                    l.out,
+                    l.low,
+                    l.goal.number(),
+                    f32::from(!l.stowed()),
+                    l.phase().number(),
+                    f32::from(l.moving),
+                    l.flap,
+                ]
             });
             for (name, v) in [
                 "RotaSim_Lift_Out",
                 "RotaSim_Lift_Low",
                 "RotaSim_Lift_Goal",
                 "RotaSim_Lift_Interlock",
+                // the mechanism's phase (0 stowed, 1 unfolding, 2 lowering, 3 flap
+                // opening, 4 at the kerb, 5 flap closing, 6 raising, 7 at the floor,
+                // 8 folding), whether it travels, and the outer flap (0 shut as a
+                // lock, 1 open as a ramp): a mod animates its own lift in phases
+                "RotaSim_Lift_Phase",
+                "RotaSim_Lift_Moving",
+                "RotaSim_Lift_Flap",
             ]
-                .into_iter()
-                .zip(lift)
+            .into_iter()
+            .zip(lift)
             {
                 p.vehicle.set_var(name, v);
             }
@@ -435,13 +452,16 @@ fn wheelchair_note(n: omsi_sim::people::wheelchair::WheelchairNote, key: &str) -
             "Wheelchair passenger at door {door}: keep it open while the ramp goes out",
             &[("{door}", &(door + 1))],
         ),
-        Note::NoRoom => tr("No room for the wheelchair passenger: they wait for the next bus").into_owned(),
+        Note::NoRoom => {
+            tr("No room for the wheelchair passenger: they wait for the next bus").into_owned()
+        }
         Note::WantsOff { door: Some(door) } => tr_fill(
             "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp",
             &[("{door}", &(door + 1))],
         ),
         Note::WantsOff { door: None } => {
-            tr("Wheelchair passenger gets off at the next stop: keep the door open for the ramp").into_owned()
+            tr("Wheelchair passenger gets off at the next stop: keep the door open for the ramp")
+                .into_owned()
         }
         Note::Lift { door } => tr_fill(
             "Wheelchair passenger waits at the lift by door {door}: stop, open it and lower the lift ({key})",

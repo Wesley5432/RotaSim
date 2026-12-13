@@ -489,6 +489,8 @@ pub struct PeopleSim {
     /// RotaSim: the player's bus has a wheelchair lift the driver works (`pax_wheelchair_lift`
     /// in the settings), and the lift as it is (see `lift`).
     pub lift_on: bool,
+    /// RotaSim: the lift's amber warning lamp blinks while it travels (`pax_lift_warning`).
+    pub lift_warn: bool,
     pub lift: Option<super::lift::Lift>,
     /// RotaSim: the bus's own lift as its own switches move it (`lift::follow_own_lift`).
     pub own_lift_seen: super::lift::OwnLiftSeen,

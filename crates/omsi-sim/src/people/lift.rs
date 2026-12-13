@@ -21,6 +21,8 @@
 //! its places - so Alt+L and a wheelchair rider work on every bus, animated lift or not.
 //! A timetable bus shows the same platform while its ramp clock runs (`ai_lifts`).
 
+pub use super::lift_anim::LiftKind;
+use super::lift_anim::{LiftPhase, eased, flap_step, phase_of, uneased};
 use super::wheelchair::{WHEELCHAIR_SEAT, WheelchairNote};
 use super::*;
 
@@ -37,6 +39,14 @@ const LIFT_STILL: f64 = 0.3;
 pub const LIFT_WARN_EVERY: f64 = 5.0;
 /// How far under the floor the stowed platform lies (m).
 const STOWED_BELOW: f32 = 0.12;
+/// Seconds a rider may stand on a lift that travels nowhere between its ends before
+/// RotaSim takes it over and sends it to the nearer end (`lift_frame`'s rescue).
+const LIFT_RESCUE_S: f64 = 3.0;
+/// No travelling phase with a rider lasts longer than this before the watchdog
+/// takes the platform to the nearer end.
+const LIFT_WATCHDOG_S: f64 = 25.0;
+/// Seconds a wheelchair rolls between kerb and platform, or platform and floor.
+pub const LIFT_ROLL_S: f64 = 1.8;
 
 /// Where the driver sends the lift.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -135,6 +145,28 @@ pub struct Lift {
     /// variable no mesh reads, meshes of another layout hidden - never leaves the bus
     /// with no platform at all. Set by `drive_own_lift`.
     pub own_shown: bool,
+    /// RotaSim: which mechanism it is (`lift_anim`): the generic platform is drawn as
+    /// that mechanism and the axes take its seconds. The Brazilian stair-platform
+    /// unless the bus's accessibility file or its meshes say otherwise.
+    pub kind: LiftKind,
+    /// The outer flap: 0 shut as a roll-stop locking the chair, 1 open as a ramp at
+    /// the kerb (`lift_anim::flap_step`).
+    pub flap: f32,
+    /// The axes' linear progress behind `out`/`low`'s eased place (`lift_anim::eased`).
+    pub lin_out: f32,
+    pub lin_low: f32,
+    /// It travelled last step (the warning light's and `RotaSim_Lift_Moving`'s truth).
+    pub moving: bool,
+    /// A chair is rolling on or off over the flap: the platform holds still for them.
+    pub hold: bool,
+    /// Since when (`PeopleSim::time`) a rider has stood on it with it neither at the
+    /// floor nor at the kerb and not travelling (0: not so): the rescue clock that
+    /// keeps nobody stuck on it for ever (`lift_rescue`).
+    pub stuck_since: f64,
+    /// Watchdog: the phase last seen and since when (`PeopleSim::time`), so no
+    /// phase with a rider on it lasts for ever (`lift_watchdog`).
+    pub phase_seen: f32,
+    pub phase_since: f64,
 }
 
 /// RotaSim: the top of the platform of bus `bus`'s own animated lift where it is now
@@ -175,41 +207,141 @@ impl Lift {
             deck: None,
             ramp: false,
             own_shown: false,
+            kind: LiftKind::default(),
+            flap: 0.0,
+            lin_out: 0.0,
+            lin_low: 0.0,
+            moving: false,
+            hold: false,
+            stuck_since: 0.0,
+            phase_seen: 0.0,
+            phase_since: 0.0,
         }
     }
 
     /// One step of `dt` seconds towards the goal; none unless `may_move` (the bus still, the
-    /// door open). True when it moved.
+    /// door open). True when it moved. The axes follow the mechanism's curve
+    /// (`lift_anim::eased`: settle, accelerate, brake, settle, inside the kind's
+    /// seconds), the flap opens only down at the kerb and shuts - locking the chair -
+    /// before the platform may rise or fold, and while a chair rolls over it (`hold`)
+    /// the platform stands still. A reversal retraces the same curve, no jump.
     pub fn step(&mut self, dt: f32, may_move: bool) -> bool {
-        if !may_move || dt <= 0.0 {
+        self.moving = false;
+        if dt <= 0.0 {
             return false;
         }
-        let before = (self.out, self.low);
-        let (dout, dlow) = (dt / OUT_SECONDS, dt / DOWN_SECONDS);
-        match self.goal {
-            LiftGoal::Ground if self.out < 1.0 => self.out = (self.out + dout).min(1.0),
-            LiftGoal::Ground => self.low = (self.low + dlow).min(1.0),
-            LiftGoal::Level if self.low > 0.0 => self.low = (self.low - dlow).max(0.0),
-            LiftGoal::Level => self.out = (self.out + dout).min(1.0),
-            LiftGoal::Stowed if self.low > 0.0 => self.low = (self.low - dlow).max(0.0),
-            LiftGoal::Stowed => self.out = (self.out - dout).max(0.0),
+        // (set from outside - the bus's own switches, a timetable clock: resume the
+        // curve from where the platform stands)
+        if (eased(self.lin_out) - self.out).abs() > 0.02 {
+            self.lin_out = uneased(self.out);
         }
-        // (the steps' sums fall a hair short of the end)
-        let snap = |v: f32| {
-            if v < 1e-4 {
-                0.0
-            } else if v > 1.0 - 1e-4 {
-                1.0
-            } else {
-                v
-            }
+        if (eased(self.lin_low) - self.low).abs() > 0.02 {
+            self.lin_low = uneased(self.low);
+        }
+        let before = (self.out, self.low, self.flap);
+        // the flap first: open at the kerb while staying there (or while a chair is
+        // still rolling over it), shut before anything else may travel
+        let flap_open =
+            self.out >= 1.0 && self.low > 0.8 && (self.goal == LiftGoal::Ground || self.hold);
+        if may_move {
+            self.flap = flap_step(self.flap, dt, self.kind, flap_open);
+        }
+        if !may_move || self.hold {
+            self.moving = before != (self.out, self.low, self.flap);
+            return self.moving;
+        }
+        if self.flap > 0.0 && !flap_open {
+            // still locking the chair: the platform does not rise under an open flap
+            self.moving = before != (self.out, self.low, self.flap);
+            return self.moving;
+        }
+        let (out_s, down_s, _) = self.kind.seconds();
+        let (dout, dlow) = (dt / out_s, dt / down_s);
+        match self.goal {
+            LiftGoal::Ground if self.lin_out < 1.0 => self.lin_out = (self.lin_out + dout).min(1.0),
+            LiftGoal::Ground => self.lin_low = (self.lin_low + dlow).min(1.0),
+            LiftGoal::Level if self.lin_low > 0.0 => self.lin_low = (self.lin_low - dlow).max(0.0),
+            LiftGoal::Level => self.lin_out = (self.lin_out + dout).min(1.0),
+            LiftGoal::Stowed if self.lin_low > 0.0 => self.lin_low = (self.lin_low - dlow).max(0.0),
+            LiftGoal::Stowed => self.lin_out = (self.lin_out - dout).max(0.0),
+        }
+        (self.out, self.low) = (eased(self.lin_out), eased(self.lin_low));
+        self.moving = before != (self.out, self.low, self.flap);
+        self.moving
+    }
+
+    /// Where in its cycle it is (`lift_anim::LiftPhase`).
+    pub fn phase(&self) -> LiftPhase {
+        phase_of(
+            self.out,
+            self.low,
+            self.flap,
+            self.goal.number(),
+            self.moving,
+        )
+    }
+
+    /// Set where it stands from outside (the bus's own switches followed, a timetable
+    /// bus's clock): the curve and the flap follow, so the phase reads true.
+    pub fn place(&mut self, out: f32, low: f32) {
+        (self.out, self.low) = (out.clamp(0.0, 1.0), low.clamp(0.0, 1.0));
+        (self.lin_out, self.lin_low) = (uneased(self.out), uneased(self.low));
+        self.flap = if self.down() { 1.0 } else { 0.0 };
+    }
+
+    /// Its state as one line (kind, goal, out, low, flap), and back: saving and
+    /// loading in the middle of any phase restores the same mechanism state.
+    pub fn save_line(&self) -> String {
+        format!(
+            "{:?} {} {:.6} {:.6} {:.6}",
+            self.kind,
+            self.goal.number(),
+            self.out,
+            self.low,
+            self.flap
+        )
+    }
+    pub fn restore_line(&mut self, line: &str) -> bool {
+        let mut it = line.split_whitespace();
+        let (Some(kind), Some(goal), Some(out), Some(low), Some(flap)) =
+            (it.next(), it.next(), it.next(), it.next(), it.next())
+        else {
+            return false;
         };
-        (self.out, self.low) = (snap(self.out), snap(self.low));
-        before != (self.out, self.low)
+        let (Ok(goal), Ok(out), Ok(low), Ok(flap)) = (
+            goal.parse::<f32>(),
+            out.parse::<f32>(),
+            low.parse::<f32>(),
+            flap.parse::<f32>(),
+        ) else {
+            return false;
+        };
+        self.kind = match kind {
+            "Gaveta" => LiftKind::Gaveta,
+            "Dobravel" => LiftKind::Dobravel,
+            "Paralelo" => LiftKind::Paralelo,
+            "Geladeira" => LiftKind::Geladeira,
+            "Rampa" => LiftKind::Rampa,
+            _ => LiftKind::Escada,
+        };
+        self.goal = match goal as i32 {
+            1 => LiftGoal::Level,
+            2 => LiftGoal::Ground,
+            _ => LiftGoal::Stowed,
+        };
+        self.place(out, low);
+        self.flap = flap.clamp(0.0, 1.0);
+        self.moving = false;
+        true
     }
 
     pub fn stowed(&self) -> bool {
         self.out <= 0.0
+    }
+    /// The interlock: not stowed - in any phase but rest - the bus gets no
+    /// traction (`vehicle::traction_torque`) and `RotaSim_Lift_Interlock` reads 1.
+    pub fn interlocked(&self) -> bool {
+        !self.stowed()
     }
     /// Out at the floor: a wheelchair rolls between it and the bus.
     pub fn level(&self) -> bool {
@@ -433,7 +565,7 @@ pub fn ramp_platform(elapsed: f64) -> Option<(f32, f32)> {
     } else {
         (1.0 - (elapsed - cycle - HOLD - down_s) / out_s, 0.0)
     };
-    Some((o as f32, low as f32))
+    Some((eased(o as f32), eased(low as f32)))
 }
 
 /// Whether the lift's door of bus `bn` is open: the entry or exit at its path point; a
@@ -482,15 +614,84 @@ impl PeopleSim {
             let (d, k) = lift_door(&bn.cabin, centre);
             self.lift = Some(Lift::at_door(cabin_key(bn), &d, k));
         }
+        let (rolling_on, rider_on) = self.lift_rider_state();
         let Some(lift) = self.lift.as_mut() else {
             return;
         };
+        // which mechanism it is: the bus's accessibility file first, a low threshold
+        // a ramp, else the Brazilian stair-platform (`lift_anim`); the bus's own
+        // meshes may still hint one in `drive_own_lift`
+        if let Some(kind) = bn.cabin.access.as_ref().and_then(|a| a.kind) {
+            lift.kind = kind;
+            lift.ramp = kind == LiftKind::Rampa;
+        } else if lift.ramp || lift.at.z < 0.32 {
+            lift.kind = LiftKind::Rampa;
+        }
         let still = bn.speed.abs() < LIFT_STILL;
         let open = open_at(bn, lift);
         (lift.rolling, lift.door_shut) = (!still, !open);
+        // a chair rolling on or off holds the platform still; a rider standing on it
+        // is never folded away with it, and never left stuck between the ends: a lift
+        // that stands neither at the floor nor at the kerb with a rider on it - the
+        // bus's own switches left it halfway, a goal of stowed under them - is taken
+        // over after a few seconds and sent to the nearer end, where they get on or
+        // off. (Rolling with the bus or a shut door holds it as before, with the
+        // warning below; the rescue runs once it stands with the door open again.)
+        lift.hold = rolling_on;
+        if rider_on && !rolling_on {
+            if lift.goal == LiftGoal::Stowed && !lift.stowed() {
+                lift.mirrored = false;
+                lift.goal = if lift.low < 0.5 {
+                    LiftGoal::Level
+                } else {
+                    LiftGoal::Ground
+                };
+            }
+            if lift.level() || lift.down() || lift.stowed() {
+                lift.stuck_since = 0.0;
+            } else if still && open && !lift.moving {
+                if lift.stuck_since == 0.0 {
+                    lift.stuck_since = self.time;
+                } else if self.time - lift.stuck_since >= LIFT_RESCUE_S {
+                    lift.mirrored = false;
+                    lift.goal = if lift.low < 0.5 {
+                        LiftGoal::Level
+                    } else {
+                        LiftGoal::Ground
+                    };
+                    lift.stuck_since = 0.0;
+                }
+            }
+        } else {
+            lift.stuck_since = 0.0;
+        }
+        // (watchdog: no phase with a rider on it lasts for ever - a door shut on
+        // it, the bus rolling, the bus's own switches leaving it halfway: after
+        // `LIFT_WATCHDOG_S` in one travelling phase it is taken to the nearer
+        // end, where the rider can always get off or in)
+        {
+            let phase = lift.phase().number();
+            if phase != lift.phase_seen {
+                lift.phase_seen = phase;
+                lift.phase_since = self.time;
+            } else if (rider_on || rolling_on)
+                && !matches!(phase, 0.0 | 4.0 | 7.0)
+                && self.time - lift.phase_since >= LIFT_WATCHDOG_S
+            {
+                lift.mirrored = false;
+                lift.goal = if lift.low < 0.5 {
+                    LiftGoal::Level
+                } else {
+                    LiftGoal::Ground
+                };
+                lift.phase_since = self.time;
+            }
+        }
         // (the bus's own lift moved by its own switches: where it is, not where it goes)
         if !lift.mirrored {
             lift.step(dt, still && open);
+        } else {
+            lift.moving = false;
         }
         // (RotaSim: no interlock holds the player's bus - its script may make one of
         // `RotaSim_Lift_Interlock` - so the warning comes early and keeps coming:
@@ -510,6 +711,29 @@ impl PeopleSim {
     /// The driver pressed the lift key: its next goal (out and down, up, away). None: the
     /// player's bus has no lift (the option off, or no door for one).
     pub fn lift_command(&mut self) -> Option<LiftGoal> {
+        // a chair rolling on or off, or waiting at the kerb with the platform down
+        // for them, or at the door with it level: the press waits - sending the
+        // platform away under them is how a rider was left stuck at the lift
+        // rolling on or off: the press queues where the platform goes next - the
+        // hold and the flap keep it still until the chair is settled, then it goes
+        if let Some(way) = (0..self.people.len())
+            .find_map(|i| self.pax(i).and_then(|p| p.lift_roll).map(|(way, _, _)| way))
+        {
+            let lift = self.lift.as_mut()?;
+            lift.mirrored = false;
+            lift.goal = match way {
+                0 => LiftGoal::Level,
+                2 => LiftGoal::Ground,
+                _ => LiftGoal::Stowed,
+            };
+            return Some(lift.goal);
+        }
+        if let Some(lift) = self.lift
+            && ((lift.down() && self.lift_waiting(true))
+                || (lift.level() && self.lift_waiting(false)))
+        {
+            return Some(lift.goal);
+        }
         let (on_it, leaving) = self.lift_riders();
         let lift = self.lift.as_mut()?;
         // (Alt+L takes over from the bus's own switches)
@@ -524,13 +748,43 @@ impl PeopleSim {
         let (mut on_it, mut leaving, mut boarding) = (false, false, false);
         for i in 0..self.people.len() {
             let Some(p) = self.pax(i) else { continue };
-            on_it |= p.on_lift;
+            on_it |= p.on_lift || p.lift_roll.is_some();
             if self.people[i].wheelchair {
                 leaving |= p.task == Task::InBusToExit && p.inside == Some(BusId::Player);
                 boarding |= p.task == Task::WalkingToBus && p.bus == Some(BusId::Player);
             }
         }
         (on_it, leaving && !boarding)
+    }
+
+    /// A chair rolling on or off the lift, and a rider standing on its platform.
+    fn lift_rider_state(&self) -> (bool, bool) {
+        let (mut rolling, mut on) = (false, false);
+        for i in 0..self.people.len() {
+            if let Some(p) = self.pax(i) {
+                rolling |= p.lift_roll.is_some();
+                on |= p.on_lift;
+            }
+        }
+        (rolling, on)
+    }
+
+    /// A wheelchair rider about to use the platform as it stands: waiting at the kerb
+    /// to get on (`boarding`), or at the lift's door inside to get off.
+    fn lift_waiting(&self, boarding: bool) -> bool {
+        (0..self.people.len()).any(|i| {
+            self.people[i].wheelchair
+                && self.pax(i).is_some_and(|p| {
+                    if boarding {
+                        p.task == Task::WalkingToBus
+                            && p.bus == Some(BusId::Player)
+                            && p.st == 3
+                            && !p.on_lift
+                    } else {
+                        p.task == Task::InBusToExit && p.st == 7 && !p.on_lift
+                    }
+                })
+        })
     }
 
     /// The lift of the player's bus, as it is now.
@@ -603,8 +857,15 @@ impl PeopleSim {
                 continue;
             };
             let mut lift = Lift::at_door(cabin_key(bn), &door, number);
-            lift.out = o;
-            lift.low = low;
+            if let Some(kind) = bn.cabin.access.as_ref().and_then(|a| a.kind) {
+                lift.kind = kind;
+                lift.ramp = kind == LiftKind::Rampa;
+            } else if lift.at.z < 0.32 {
+                lift.kind = LiftKind::Rampa;
+                lift.ramp = true;
+            }
+            lift.place(o, low);
+            lift.moving = low < 1.0 || o < 1.0;
             lift.goal = if low >= 1.0 {
                 LiftGoal::Ground
             } else if o >= 1.0 {
@@ -629,6 +890,18 @@ impl PeopleSim {
             return;
         };
         let own = super::own_lift::cached(&bus.ty.model.path, &bus.ty.model);
+        // the mechanism its own meshes hint at (a fridge compartment, steps, a ramp),
+        // where the accessibility file did not name one
+        if lift.kind == LiftKind::Escada
+            && let Some(kind) = own
+                .moved
+                .iter()
+                .chain(&own.lifted)
+                .filter_map(|&k| bus.ty.model.meshes.get(k))
+                .find_map(|m| LiftKind::hinted_by(&m.file))
+        {
+            lift.kind = kind;
+        }
         if lift.ramp != own.ramp {
             lift.ramp = own.ramp;
             // (a ramp has no floor stop: one sent there goes out to the kerb)
@@ -774,7 +1047,7 @@ impl PeopleSim {
     }
 
     /// Seated in the chair on the platform (the world: they are outside the bus).
-    fn on_platform(&mut self, i: usize, bn: &BusNow, lift: &Lift) {
+    pub(super) fn on_platform(&mut self, i: usize, bn: &BusNow, lift: &Lift) {
         let top = lift.platform_top();
         let floor = bn.world(top);
         let model = self.people[i].ty.def.seat_height;
@@ -794,14 +1067,70 @@ impl PeopleSim {
     fn off_platform(&mut self, i: usize, at: DVec3) {
         if let Some(p) = self.pax_mut(i) {
             p.on_lift = false;
+            p.lift_roll = None;
             p.pax_state = 1.0;
             p.pos = at;
         }
     }
 
+    /// Another rider on the platform or rolling over its flap: one chair at a time,
+    /// as on a real lift - the next waits instead of the two being glued together.
+    fn lift_busy_by_other(&self, i: usize) -> bool {
+        (0..self.people.len()).any(|k| {
+            k != i
+                && self
+                    .pax(k)
+                    .is_some_and(|p| p.on_lift || p.lift_roll.is_some())
+        })
+    }
+
+    /// Start rolling between kerb, platform and floor: 0 kerb onto the platform,
+    /// 1 platform into the bus, 2 floor onto the platform, 3 platform to the kerb.
+    /// The chair is the lift's from here (`on_lift`), the platform holds still for
+    /// the roll (`Lift::hold`), and the metre is rolled, not teleported.
+    fn start_roll(&mut self, i: usize, bn: &BusNow, lift: &Lift, way: u8) {
+        let from = self.pax(i).map_or(DVec3::ZERO, |p| p.pos);
+        let now = self.time;
+        if let Some(p) = self.pax_mut(i) {
+            p.on_lift = true;
+            p.st = 0;
+            p.speed = 0.0;
+            p.seat_h = WHEELCHAIR_SEAT;
+            p.pax_state = 2.0;
+            p.lift_roll = Some((way, now, from));
+        }
+        self.roll_step(i, bn, lift);
+    }
+
+    /// One frame of the roll towards `dest` (the world): the chair eased along it.
+    /// True once there. The destination is read afresh each frame, so a platform
+    /// that settles under them is followed, never left behind.
+    fn roll_step(&mut self, i: usize, bn: &BusNow, lift: &Lift) -> bool {
+        let Some((way, since, from)) = self.pax(i).and_then(|p| p.lift_roll) else {
+            return true;
+        };
+        let model = self.people[i].ty.def.seat_height;
+        let seat = DVec3::Z * f64::from(WHEELCHAIR_SEAT - model);
+        let dest = match way {
+            0 | 2 => bn.world(lift.platform_top()) + seat,
+            1 => bn.world(lift.at) + seat,
+            _ => bn.world(lift.kerb_spot()) + seat,
+        };
+        let t = ((self.time - since) / LIFT_ROLL_S).clamp(0.0, 1.0) as f32;
+        let e = f64::from(super::lift_anim::eased(t));
+        if let Some(p) = self.pax_mut(i) {
+            p.pos = from + (dest - from) * e;
+            p.yaw = (bn.heading_at(lift.platform_top()) + lift.facing_in()).to_radians();
+            if t >= 1.0 {
+                p.lift_roll = None;
+            }
+        }
+        t >= 1.0
+    }
+
     /// Task 3 for a wheelchair user boarding the player's bus by its lift: to the kerb in
-    /// front of it, on once it is down, up with it, in once it is at the floor. The bus gone,
-    /// or the place lost: back to the stop.
+    /// front of it, on once it is down and its flap is open, up with it, in once it is at
+    /// the floor - rolling each metre. The bus gone, or the place lost: back to the stop.
     pub(super) fn board_by_lift(
         &mut self,
         i: usize,
@@ -829,9 +1158,25 @@ impl PeopleSim {
             self.set_task(i, next, buses, bus_ix, world);
             return;
         }
+        if let Some((way, _, _)) = p.lift_roll {
+            if self.roll_step(i, bn, &lift) {
+                if way == 1 {
+                    self.off_platform(i, bn.world(lift.at));
+                    self.greet_or_complain(i, bn);
+                    self.set_task(i, Task::InBusToPlace, buses, bus_ix, world);
+                } else {
+                    self.on_platform(i, bn, &lift);
+                }
+            }
+            return;
+        }
         if p.on_lift {
             if lift.level() {
-                // at the floor: in, along the paths to the place
+                // at the floor: roll in, then along the paths to the place
+                self.start_roll(i, bn, &lift, 1);
+            } else if lift.stowed() {
+                // the bus's own switches stowed it under them: they are in the
+                // doorway, inside - on to their place, never stuck in the fold
                 self.off_platform(i, bn.world(lift.at));
                 self.greet_or_complain(i, bn);
                 self.set_task(i, Task::InBusToPlace, buses, bus_ix, world);
@@ -841,21 +1186,19 @@ impl PeopleSim {
             return;
         }
         if p.st == 3 {
-            if lift.down() && lift.ramp {
-                // over the ramp: straight in, along the paths to the place
-                self.off_platform(i, bn.world(lift.at));
-                self.greet_or_complain(i, bn);
-                self.set_task(i, Task::InBusToPlace, buses, bus_ix, world);
+            if lift.down() && lift.flap > 0.8 && !self.lift_busy_by_other(i) {
+                // over the flap as a ramp: onto the platform, or over a ramp
+                // straight in
+                self.start_roll(i, bn, &lift, if lift.ramp { 1 } else { 0 });
                 return;
             }
-            if lift.down() {
-                self.on_platform(i, bn, &lift);
-                return;
-            }
-            // waiting on the kerb: the driver is told, the door asked for
+            // waiting on the kerb: the driver is told, and told again while they
+            // wait, so a rider is never left there in silence
+            let now = self.time;
             let pp = self.pax_mut(i).unwrap();
-            if pp.chair_told & super::wheelchair::TOLD_RAMP == 0 {
+            if pp.chair_told & super::wheelchair::TOLD_RAMP == 0 || now - pp.lift_told_at >= 15.0 {
                 pp.chair_told |= super::wheelchair::TOLD_RAMP;
+                pp.lift_told_at = now;
                 self.wheelchair_note = Some(WheelchairNote::Lift { door: lift.door });
             }
             // (a worked-out threshold names no entry: the lift's door by number is asked
@@ -887,8 +1230,8 @@ impl PeopleSim {
     }
 
     /// Task 5 for a wheelchair user getting off the player's bus by its lift: along the
-    /// paths to its door, on once it is out at the floor at a stop, down with it, off once it
-    /// is at the kerb. False: not theirs to do here.
+    /// paths to its door, on once it is out at the floor where the bus stands, down with
+    /// it, off over its flap once it is at the kerb - rolling each metre.
     pub(super) fn leave_by_lift(
         &mut self,
         i: usize,
@@ -902,42 +1245,55 @@ impl PeopleSim {
         if bn.id == BusId::Player && !p.on_lift {
             self.stop_request = true;
         }
-        if p.on_lift {
-            if lift.down() {
-                // at the kerb: off, and away along the pavement
-                let out = lift.kerb_spot();
-                let at = bn.world(out);
-                self.off_platform(i, at);
-                if let Some(pp) = self.pax_mut(i) {
-                    pp.inside = None;
+        let mut off_to_kerb = |h: &mut Self, i: usize| {
+            let out = lift.kerb_spot();
+            let at = bn.world(out);
+            h.off_platform(i, at);
+            if let Some(pp) = h.pax_mut(i) {
+                pp.inside = None;
+            }
+            let heading = bn.heading_at(out) - lift.facing_in();
+            let away = bn.world(out + Vec3::X * lift.side * 2.0);
+            h.walk_street_from_bus(i, at, heading, at_stop, away, world, remove);
+        };
+        if let Some((way, _, _)) = p.lift_roll {
+            if self.roll_step(i, bn, &lift) {
+                if way == 3 {
+                    off_to_kerb(self, i);
+                } else {
+                    self.on_platform(i, bn, &lift);
                 }
-                let h = bn.heading_at(out) - lift.facing_in();
-                let away = bn.world(out + Vec3::X * lift.side * 2.0);
-                self.walk_street_from_bus(i, at, h, at_stop, away, world, remove);
+            }
+            return;
+        }
+        if p.on_lift {
+            if lift.down() && lift.flap > 0.8 {
+                // at the kerb, the flap open as a ramp: roll off and away
+                self.start_roll(i, bn, &lift, 3);
+            } else if lift.stowed() {
+                // stowed under them by the bus's own switches: back inside at the
+                // door to wait for it level again, never stuck in the fold
+                self.off_platform(i, bn.world(lift.at));
+                if let Some(pp) = self.pax_mut(i) {
+                    pp.inside = Some(BusId::Player);
+                    pp.st = 7;
+                }
             } else {
                 self.on_platform(i, bn, &lift);
             }
             return;
         }
-        if p.st == 7 && lift.ramp && lift.down() && at_stop.is_some() && bn.speed.abs() < LIFT_STILL
+        // where the bus stands with the platform ready is where they get off: a
+        // driver who stopped and lowered it between stops is not refused
+        if p.st == 7
+            && bn.speed.abs() < LIFT_STILL
+            && !self.lift_busy_by_other(i)
+            && ((lift.ramp && lift.down() && lift.flap > 0.8) || lift.level())
         {
-            // over the ramp: straight out to the kerb, and away along the pavement
-            let out = lift.kerb_spot();
-            let at = bn.world(out);
-            self.off_platform(i, at);
             if let Some(pp) = self.pax_mut(i) {
                 pp.inside = None;
             }
-            let h = bn.heading_at(out) - lift.facing_in();
-            let away = bn.world(out + Vec3::X * lift.side * 2.0);
-            self.walk_street_from_bus(i, at, h, at_stop, away, world, remove);
-            return;
-        }
-        if p.st == 7 && lift.level() && at_stop.is_some() && bn.speed.abs() < LIFT_STILL {
-            if let Some(pp) = self.pax_mut(i) {
-                pp.inside = None;
-            }
-            self.on_platform(i, bn, &lift);
+            self.start_roll(i, bn, &lift, if lift.ramp { 3 } else { 2 });
             return;
         }
         let pp = self.pax_mut(i).unwrap();
@@ -1055,10 +1411,13 @@ pub fn follow_own_lift(
             }
         })
         .collect();
+    // (a variable jittering by a hair at its end is standing, not travelling:
+    // counted as moving for ever it never settled, the platform read 0.99 for ever
+    // and a rider on it - or waiting for it - was stuck at a lift that was down)
     if values
         .iter()
         .zip(&seen.last)
-        .any(|(v, l)| (v - l).abs() > 1e-3)
+        .any(|(v, l)| (v - l).abs() > 0.01)
     {
         seen.still_since = now;
     }
@@ -1096,7 +1455,7 @@ pub fn follow_own_lift(
     let snap = |f: f32| {
         if f <= 0.02 {
             0.0
-        } else if f >= 0.95 && settled {
+        } else if f >= 0.98 || (f >= 0.92 && settled) {
             1.0
         } else {
             f.min(0.99)
@@ -1105,12 +1464,13 @@ pub fn follow_own_lift(
     let (out, low) = (snap(out), snap(low));
     if out <= 0.0 && low <= 0.0 {
         if lift.mirrored {
-            (lift.out, lift.low, lift.goal, lift.mirrored) = (0.0, 0.0, LiftGoal::Stowed, false);
+            lift.place(0.0, 0.0);
+            (lift.goal, lift.mirrored) = (LiftGoal::Stowed, false);
         }
         return;
     }
     lift.mirrored = true;
-    (lift.out, lift.low) = (out, low);
+    lift.place(out, low);
     lift.goal = if low >= 1.0 {
         LiftGoal::Ground
     } else if out >= 1.0 {

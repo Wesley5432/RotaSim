@@ -60,6 +60,17 @@ fn plugin_ws_rows(app: &App) -> Vec<(String, String)> {
         host(2, "WebSocket host 3", "ws_host_3_edit"),
     ]
 }
+/// The camera page's "Reset the seat position" button (apart from `options_pages`, which is
+/// at its size budget).
+fn seat_reset_row() -> (String, String) {
+    button(
+        "Reset the seat position",
+        "Reset",
+        "Put the seat back where the vehicle has it.",
+        "seat_reset",
+    )
+}
+
 pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let s = &app.settings;
     let file = settings_file();
@@ -98,6 +109,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         slider_row(app, "pax_wheelchair_percent", "Wheelchair passengers", "Adults waiting at the stops who come in a wheelchair: they take a standing place by an entry, never a seat, ride free, and get on and off only once the door has stood open for the ramp; 0 % as in OMSI 2", &|v| format!("{v:.0}%")),
         slider_row(app, "pax_reduced_mobility_percent", "Reduced-mobility passengers", "Adults waiting at the stops with reduced mobility (older passengers, pregnancy, an injury): they walk and board more slowly, board with priority and take the seat nearest a door; 0 % as in OMSI 2", &|v| format!("{v:.0}%")),
         switch_row(app, "pax_wheelchair_lift", "Wheelchair lift", "The bus you drive has a lift at the door nearest the middle (or its own lift or ramp): Alt+L sends it where the wheelchair passenger needs it, to the kerb to get on and to the floor to get off, with the bus stopped and that door open"),
+        switch_row(app, "pax_lift_warning", "Lift warning lamp", "The amber lamp on the wheelchair lift blinks while the platform travels, as on a real lift").filter(|_| s.pax_wheelchair_lift),
         switch_row(app, "passenger_hailing", "Passengers signal approaching buses", "Optional visual hailing; only effective with supported natural animations"),
         switch_row(app, "passenger_mass", "Passengers add weight to the bus", "Each rider's weight, from their .hum file, is added to the bus where they sit or stand: a full bus pulls away, brakes and climbs as the heavier vehicle it is; off, the bus weighs what its file says"),
         slider_row(app, "passenger_weight_kg", "Passenger weight", "For passengers whose file gives no weight; default 75 kg", &|v| format!("{v:.0} kg")).filter(|_| s.passenger_mass),
@@ -256,12 +268,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         ])
         .flatten()
         .collect();
-    camera.push(button(
-        "Reset the seat position",
-        "Reset",
-        "Put the seat back where the vehicle has it.",
-        "seat_reset",
-    ));
+    camera.push(seat_reset_row());
     camera.extend(pick("mirror_hud", "Mirror panels on the screen", "Copies of the bus's mirrors over the picture in the cab, as in ETS2 (Ctrl+M shows or hides them); a bus whose panels you arranged keeps its own"));
     if app.player.is_some() && !app.vr_active() && s.mirror_size != 0 {
         camera.push(button("Arrange the mirror panels", "Open", "Drag them where you want them and change their size, saved for this vehicle (Ctrl+Shift+M).", "mirror_hud_edit"));

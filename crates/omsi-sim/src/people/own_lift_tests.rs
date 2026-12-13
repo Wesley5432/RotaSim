@@ -154,6 +154,15 @@ fn a_lift_variable_follows_what_its_name_says() {
         deck: None,
         ramp: false,
         own_shown: false,
+        kind: Default::default(),
+        flap: 0.0,
+        lin_out: 0.0,
+        lin_low: 0.0,
+        moving: false,
+        hold: false,
+        stuck_since: 0.0,
+        phase_seen: 0.0,
+        phase_since: 0.0,
     };
     assert_eq!(LiftPart::Out.value(&lift), 1.0);
     assert_eq!(LiftPart::Low.value(&lift), 0.5);
@@ -312,6 +321,15 @@ interior\\bancos.o3d
         deck: None,
         ramp: false,
         own_shown: false,
+        kind: Default::default(),
+        flap: 0.0,
+        lin_out: 0.0,
+        lin_low: 0.0,
+        moving: false,
+        hold: false,
+        stuck_since: 0.0,
+        phase_seen: 0.0,
+        phase_since: 0.0,
     };
     let s = OwnLift::moved_shift(&lift);
     assert!(

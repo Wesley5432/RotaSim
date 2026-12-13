@@ -92,6 +92,7 @@ impl Humans {
         self.wheelchair_share = s.pax_wheelchair_percent.clamp(0.0, 100.0) / 100.0;
         self.reduced_mobility_share = s.pax_reduced_mobility_percent.clamp(0.0, 100.0) / 100.0;
         self.lift_on = s.pax_wheelchair_lift;
+        self.lift_warn = s.pax_lift_warning;
         self.stand_chance = s.standing_chance;
         self.short_rides_stand = s.pax_short_rides_stand;
         self.voices = match s.pax_voices.as_str() {
