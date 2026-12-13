@@ -3585,3 +3585,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Pedana per sedie a rotelle: richiesta all'autobus di cui sei bigliettaio"
 "Conductor:": "Bigliettaio:"
 "Get into the bus to work its lift": "Sali sull'autobus per azionare la pedana"
+"No longer the conductor of #{owner}'s bus": "Non sei più il controllore dell’autobus del giocatore #{owner}"

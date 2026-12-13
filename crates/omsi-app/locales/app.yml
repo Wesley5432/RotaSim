@@ -9093,6 +9093,8 @@ _version: 2
   en: "the conductor of #{owner}'s bus"
 "No longer the conductor of my bus":
   en: "No longer the conductor of my bus"
+"No longer the conductor of #{owner}'s bus":
+  en: "No longer the conductor of #{owner}'s bus"
 "Make them the conductor of my bus":
   en: "Make them the conductor of my bus"
 "Draw the mouse cursor in the game":

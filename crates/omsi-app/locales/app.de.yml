@@ -4734,3 +4734,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Rollstuhllift: beim Bus angefordert, dessen Schaffner du bist"
 "Conductor:": "Schaffner:"
 "Get into the bus to work its lift": "Steig in den Bus, um den Lift zu bedienen"
+"No longer the conductor of #{owner}'s bus": "Du bist nicht mehr Schaffner im Bus von Spieler #{owner}"

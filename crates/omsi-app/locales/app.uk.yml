@@ -3673,3 +3673,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Підйомник для візків: запит до автобуса, де ви кондуктор"
 "Conductor:": "Кондуктор:"
 "Get into the bus to work its lift": "Зайдіть в автобус, щоб керувати підйомником"
+"No longer the conductor of #{owner}'s bus": "Ви більше не кондуктор автобуса гравця #{owner}"

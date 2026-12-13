@@ -4421,3 +4421,4 @@
 "Wheelchair lift: asked of the bus you are the conductor of": "Elevador de cadires de rodes: demanat a l'autobús del qual ets cobrador"
 "Conductor:": "Cobrador:"
 "Get into the bus to work its lift": "Puja a l'autobús per fer anar l'elevador"
+"No longer the conductor of #{owner}'s bus": "Ja no ets el conductor de l’autobús del jugador #{owner}"

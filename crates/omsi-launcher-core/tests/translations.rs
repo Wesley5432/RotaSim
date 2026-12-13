@@ -169,3 +169,30 @@ fn every_text_is_translated_into_every_language() {
         report(&lacking, "languages are not complete")
     );
 }
+
+#[test]
+fn brazilian_portuguese_translates_ai_people_vehicles_and_conductor_ui() {
+    let mut all = languages();
+    let pt = all.remove("pt").expect("Brazilian Portuguese locale");
+
+    for (key, expected) in [
+        ("Passengers", "Passageiros"),
+        ("AI vehicle", "Veículo de IA"),
+        ("AI vehicles on the map", "Veículos de IA no mapa"),
+        (
+            "AI vehicles {}, people {}",
+            "Veículos de IA: {}; pessoas: {}",
+        ),
+        (
+            "People wait at the stops and ride along",
+            "Pessoas aguardam nas paradas e embarcam nos ônibus",
+        ),
+        ("Conductor:", "Cobrador:"),
+        (
+            "No longer the conductor of my bus",
+            "Não é mais o cobrador do meu ônibus",
+        ),
+    ] {
+        assert_eq!(pt.get(key).map(String::as_str), Some(expected), "{key}");
+    }
+}
