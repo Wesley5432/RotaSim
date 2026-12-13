@@ -27,8 +27,15 @@ pub(crate) fn choose(app: &mut crate::App) -> Option<&'static str> {
         .min_by_key(|a| rank(a.get_info().device_type))?;
     let info = best.get_info();
     let ram_mb = crate::memory::physical_memory().map(|b| b >> 20);
-    let preset = pick(info.device_type, omsi_render::card_vram_mb(best), &info.name, ram_mb);
-    let (_, values) = omsi_launcher_lib::graphics_presets().into_iter().find(|(n, _)| *n == preset)?;
+    let preset = pick(
+        info.device_type,
+        omsi_render::card_vram_mb(best),
+        &info.name,
+        ram_mb,
+    );
+    let (_, values) = omsi_launcher_lib::graphics_presets()
+        .into_iter()
+        .find(|(n, _)| *n == preset)?;
     let mut v = omsi_launcher_lib::get_settings().ok()?;
     merge(&mut v, &values);
     omsi_launcher_lib::save_settings(&v).ok()?;
@@ -83,17 +90,26 @@ fn rank(t: wgpu::DeviceType) -> u8 {
 /// UHD, Iris and Xe ran Medium at 15-25 frames a second, and out of memory on 8 GB).
 const STRONG_SHARED_CHIPS: [&str; 7] = ["660m", "680m", "760m", "780m", "880m", "890m", "8060s"];
 
-fn pick(kind: wgpu::DeviceType, vram_mb: Option<u64>, name: &str, ram_mb: Option<u64>) -> &'static str {
+fn pick(
+    kind: wgpu::DeviceType,
+    vram_mb: Option<u64>,
+    name: &str,
+    ram_mb: Option<u64>,
+) -> &'static str {
     let name = name.to_ascii_lowercase();
     match kind {
         wgpu::DeviceType::Cpu | wgpu::DeviceType::VirtualGpu => "Low",
         _ if name.contains("apple") => "High",
         // (a machine of less than 8 GB: the map, the buses and the system need what is left)
         _ if ram_mb.is_some_and(|r| r < 7_000) => "Low",
-        _ if name.contains("intel") && (name.contains("hd graphics") || name.contains("uhd")) => "Low",
+        _ if name.contains("intel") && (name.contains("hd graphics") || name.contains("uhd")) => {
+            "Low"
+        }
         // (an OpenGL driver calls every chip "other": an Intel one without "Arc" is the processor's)
         wgpu::DeviceType::Other if name.contains("intel") && !name.contains("arc") => "Low",
-        wgpu::DeviceType::IntegratedGpu if STRONG_SHARED_CHIPS.iter().any(|c| name.contains(c)) => "Medium",
+        wgpu::DeviceType::IntegratedGpu if STRONG_SHARED_CHIPS.iter().any(|c| name.contains(c)) => {
+            "Medium"
+        }
         wgpu::DeviceType::IntegratedGpu => "Low",
         _ => match vram_mb {
             Some(m) if m >= 10_000 => "Extra",

@@ -404,7 +404,14 @@ impl Renderer {
                             occlusion_query_set: None,
                             multiview_mask: None,
                         });
-                        pass.set_pipeline(&self.tone.post.as_ref().expect("post AA pipelines").smaa_blend);
+                        pass.set_pipeline(
+                            &self
+                                .tone
+                                .post
+                                .as_ref()
+                                .expect("post AA pipelines")
+                                .smaa_blend,
+                        );
                         pass.set_bind_group(0, &blend_bg, &[]);
                         pass.draw(0..3, 0..1);
                         if !overlays.is_empty() {
@@ -440,7 +447,14 @@ impl Renderer {
                             occlusion_query_set: None,
                             multiview_mask: None,
                         });
-                        pass.set_pipeline(&self.tone.post.as_ref().expect("post AA pipelines").smaa_blend);
+                        pass.set_pipeline(
+                            &self
+                                .tone
+                                .post
+                                .as_ref()
+                                .expect("post AA pipelines")
+                                .smaa_blend,
+                        );
                         pass.set_bind_group(0, &blend_bg, &[]);
                         pass.draw(0..3, 0..1);
                         present_bg = mid_bg;

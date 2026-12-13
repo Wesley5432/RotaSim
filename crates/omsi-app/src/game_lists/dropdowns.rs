@@ -517,13 +517,17 @@ mod tests {
         ] {
             for on in [false, true] {
                 let s = text_in_mode(
-                    &format!("version=6\nrealistic_road_physics={}\nmax_fps=144\n", on as u8),
+                    &format!(
+                        "version=6\nrealistic_road_physics={}\nmax_fps=144\n",
+                        on as u8
+                    ),
                     mode,
                 );
                 assert_eq!(s.max_fps, 144, "{mode}: the rest of the file still reads");
                 assert_eq!(s.realistic_road_physics, on, "{mode}: read");
                 assert!(
-                    s.to_text().contains(&format!("realistic_road_physics={}\n", on as u8)),
+                    s.to_text()
+                        .contains(&format!("realistic_road_physics={}\n", on as u8)),
                     "{mode}: written back"
                 );
             }

@@ -234,8 +234,8 @@ impl ApplicationHandler for App {
                 {}
             // (RotaSim: ← → and Space turn the loading screen's tips)
             WindowEvent::KeyboardInput { ref event, .. }
-                if event.state == ElementState::Pressed
-                    && self.loading_key(event.physical_key) => {}
+                if event.state == ElementState::Pressed && self.loading_key(event.physical_key) => {
+            }
             WindowEvent::KeyboardInput { event, .. } => {
                 // a plugin's text field being typed into takes the keys pressed (their
                 // releases go on, so that nothing held stays held)
@@ -633,7 +633,9 @@ impl ApplicationHandler for App {
         }
         let loading = self.gfx.loading.next_frame().is_some();
         let flow = if loading {
-            winit::event_loop::ControlFlow::WaitUntil(Instant::now() + crate::loading_controller::FRAME_INTERVAL)
+            winit::event_loop::ControlFlow::WaitUntil(
+                Instant::now() + crate::loading_controller::FRAME_INTERVAL,
+            )
         } else {
             winit::event_loop::ControlFlow::Wait
         };

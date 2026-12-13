@@ -1869,7 +1869,11 @@ mod tests {
         let reduced = rt_gate(true, 1920 * 1080, false);
         assert_eq!((reduced.refl_div, reduced.range), (3, 280.0));
         assert_eq!(rt_gate(false, 3840 * 2160, false), reduced, "4K");
-        assert_eq!(rt_gate(false, 3440 * 1440, false), reduced, "ultrawide 1440p is 4.95 Mpx");
+        assert_eq!(
+            rt_gate(false, 3440 * 1440, false),
+            reduced,
+            "ultrawide 1440p is 4.95 Mpx"
+        );
         // the full-reflections switch still wins the divisor, not the range
         let asked = rt_gate(true, 3840 * 2160, true);
         assert_eq!((asked.refl_div, asked.range), (1, 280.0));
