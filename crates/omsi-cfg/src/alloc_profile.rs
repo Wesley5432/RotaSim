@@ -83,7 +83,7 @@ mod tests {
         assert!(a2 - a1 >= 2 && b2 - b1 >= 128, "allocations counted");
         assert_eq!(
             l2 - l1,
-            72,
+            100,
             "live bytes follow alloc minus free (100 + 28 - 28)"
         );
         // a block from before counting freed now: the live count goes down, never wraps
