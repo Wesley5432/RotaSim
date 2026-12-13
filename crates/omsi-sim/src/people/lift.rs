@@ -21,8 +21,8 @@
 //! its places - so Alt+L and a wheelchair rider work on every bus, animated lift or not.
 //! A timetable bus shows the same platform while its ramp clock runs (`ai_lifts`).
 
-use super::lift_anim::{LiftPhase, eased, flap_step, phase_of, uneased};
 pub use super::lift_anim::LiftKind;
+use super::lift_anim::{LiftPhase, eased, flap_step, phase_of, uneased};
 use super::wheelchair::{WHEELCHAIR_SEAT, WheelchairNote};
 use super::*;
 
