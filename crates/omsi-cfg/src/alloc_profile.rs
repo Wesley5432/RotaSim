@@ -11,12 +11,14 @@
 //! meanwhile (the sim thread, the pools) land in whichever stage was running, so the
 //! numbers are a ranking to investigate, not an exact account.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 
 static ON: AtomicBool = AtomicBool::new(false);
 static ALLOCS: AtomicU64 = AtomicU64::new(0);
 static BYTES: AtomicU64 = AtomicU64::new(0);
-static LIVE: AtomicU64 = AtomicU64::new(0);
+/// Signed: a block allocated before counting was on and freed after takes away bytes this
+/// count never had (unsigned, it wrapped round to some 18 EB).
+static LIVE: AtomicI64 = AtomicI64::new(0);
 
 /// Turn counting on (the game does, once, at start, when `OMSI_ALLOC_PROFILE` is set).
 pub fn enable() {
@@ -35,7 +37,7 @@ pub fn note_alloc(bytes: usize) {
     if enabled() {
         ALLOCS.fetch_add(1, Ordering::Relaxed);
         BYTES.fetch_add(bytes as u64, Ordering::Relaxed);
-        LIVE.fetch_add(bytes as u64, Ordering::Relaxed);
+        LIVE.fetch_add(bytes as i64, Ordering::Relaxed);
     }
 }
 
@@ -43,7 +45,7 @@ pub fn note_alloc(bytes: usize) {
 #[inline]
 pub fn note_dealloc(bytes: usize) {
     if enabled() {
-        LIVE.fetch_sub(bytes as u64, Ordering::Relaxed);
+        LIVE.fetch_sub(bytes as i64, Ordering::Relaxed);
     }
 }
 
@@ -53,7 +55,8 @@ pub fn counts() -> (u64, u64, u64) {
     (
         ALLOCS.load(Ordering::Relaxed),
         BYTES.load(Ordering::Relaxed),
-        LIVE.load(Ordering::Relaxed),
+        // (blocks from before counting freed since read as none, never as a wrap)
+        LIVE.load(Ordering::Relaxed).max(0) as u64,
     )
 }
 
@@ -78,7 +81,11 @@ mod tests {
         note_dealloc(28);
         let (a2, b2, l2) = counts();
         assert!(a2 - a1 >= 2 && b2 - b1 >= 128, "allocations counted");
-        assert!(l2 >= l1 + 100 - 28 || l1 > l2, "live bytes follow alloc minus free");
+        assert_eq!(l2 - l1, 72, "live bytes follow alloc minus free (100 + 28 - 28)");
+        // a block from before counting freed now: the live count goes down, never wraps
+        note_dealloc(1 << 40);
+        assert_eq!(counts().2, 0, "no wrap round to 18 EB");
+        note_alloc(10);
         let _ = b0;
     }
 }
