@@ -1,8 +1,8 @@
 use super::{
-    AoMode, AoQuality, Ceiling, GpuMemory, Picture, Seen, allowance_with_ram,
-    anisotropy_with_temporal, ceiling_for as ceiling_on, chip_name, dxgi_names_card,
-    lighter_picture_on, one_card, parse_adreno_model, picture as picture_on, rt_gate,
-    shared_cap_mb, shared_chip_by_name,
+    AO_RECOVERY_ATTEMPTS, AoMode, AoQuality, Ceiling, GpuMemory, NoticeQueue, Picture, Seen,
+    allowance_with_ram, anisotropy_with_temporal, ao_recovery_step, ceiling_for as ceiling_on,
+    chip_name, downgrade_notices, dxgi_names_card, lighter_picture_on, one_card,
+    parse_adreno_model, picture as picture_on, rt_gate, shared_cap_mb, shared_chip_by_name,
 };
 
 /// A desktop chip's picture (the phones pass their flags explicitly below).
