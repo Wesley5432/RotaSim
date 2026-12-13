@@ -60,6 +60,17 @@ fn plugin_ws_rows(app: &App) -> Vec<(String, String)> {
         host(2, "WebSocket host 3", "ws_host_3_edit"),
     ]
 }
+/// The camera page's "Reset the seat position" button (apart from `options_pages`, which is
+/// at its size budget).
+fn seat_reset_row() -> (String, String) {
+    button(
+        "Reset the seat position",
+        "Reset",
+        "Put the seat back where the vehicle has it.",
+        "seat_reset",
+    )
+}
+
 pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let s = &app.settings;
     let file = settings_file();
@@ -257,12 +268,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         ])
         .flatten()
         .collect();
-    camera.push(button(
-        "Reset the seat position",
-        "Reset",
-        "Put the seat back where the vehicle has it.",
-        "seat_reset",
-    ));
+    camera.push(seat_reset_row());
     camera.extend(pick("mirror_hud", "Mirror panels on the screen", "Copies of the bus's mirrors over the picture in the cab, as in ETS2 (Ctrl+M shows or hides them); a bus whose panels you arranged keeps its own"));
     if app.player.is_some() && !app.vr_active() && s.mirror_size != 0 {
         camera.push(button("Arrange the mirror panels", "Open", "Drag them where you want them and change their size, saved for this vehicle (Ctrl+Shift+M).", "mirror_hud_edit"));
