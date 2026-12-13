@@ -3,7 +3,11 @@
 //! eased apart instead of interpenetrating and slowly driving through each other.
 //!
 //! The push is positional, split between the two by inverse mass (a car gives way to a
-//! bus, as in `AiBody::collision_impulse`), capped at a walking pace per car, and rides
+//! bus, as in `AiBody::collision_impulse`), capped at a walking pace per car, with a
+//! damping share on top of the depth alone: a pair still closing on each other
+//! along the way out is pushed further apart in proportion to that closing speed, so
+//! the overlap stops deepening instead of being undone only after the fact. The
+//! damping spends the same per-car budget as the depth push, never more. It rides
 //! on the body's `impact_offset` (`AiBody::separation_nudge`): nobody is knocked loose,
 //! nothing takes damage, the planner's state (lane, `s`, speed) is untouched, and the
 //! spring that already returns a struck car to its way draws a separated car back once
@@ -27,6 +31,10 @@ const SLOP: f64 = 0.02;
 /// Passes over the pairs a step: the second lets a chain in a jam (A into B into C)
 /// pass the push along within the same step. Each car's total push stays capped.
 const PASSES: usize = 2;
+/// The share of a closing pair's approach over one step that the damping push takes
+/// back out: half, so the closing speed is halved step by step (within the budget)
+/// instead of cancelled in one shove the spring then has to absorb.
+const DAMPING: f64 = 0.5;
 
 /// The least translation that takes footprint `a` out of `b`: the axis (unit, pointing
 /// from `a` towards `b`) and the depth (m) along it, or None when they do not overlap.
@@ -51,9 +59,43 @@ fn penetration(a: &Footprint, b: &Footprint) -> Option<(DVec2, f64)> {
     best
 }
 
+/// One overlapping pair's damping pushes: `a` and `b` further apart along `axis`
+/// (unit, from `a` towards `b`, the least translation out) in proportion to how fast
+/// they are still closing along it - each car's planner speed along its own heading,
+/// the only speeds a footprint carries - split by inverse mass and each side held to
+/// its remaining budget (m) for this step. Zero when they are not closing: a pair
+/// already coming apart needs no damping, and a standing pair (the deadlock this
+/// separation exists for) is the depth push's alone. The planner's speeds are not
+/// touched; the push rides on `impact_offset` like the depth's, so what it cancels
+/// is the approach of the bodies, step by step, while the overlap lasts.
+fn pair_damping(
+    a: &Footprint,
+    b: &Footprint,
+    axis: DVec2,
+    mass_a: f64,
+    mass_b: f64,
+    budget_a: f64,
+    budget_b: f64,
+    dt: f64,
+) -> (DVec2, DVec2) {
+    if !(dt > 0.0) {
+        return (DVec2::ZERO, DVec2::ZERO);
+    }
+    let closing = (a.fwd * a.speed as f64 - b.fwd * b.speed as f64).dot(axis);
+    if !(closing > 0.0) {
+        return (DVec2::ZERO, DVec2::ZERO);
+    }
+    let (ma, mb) = (mass_a.max(1.0), mass_b.max(1.0));
+    let total = DAMPING * closing * dt;
+    let push_a = (total * mb / (ma + mb)).min(budget_a.max(0.0));
+    let push_b = (total * ma / (ma + mb)).min(budget_b.max(0.0));
+    (-axis * push_a, axis * push_b)
+}
+
 /// One pair's pushes: `a` and `b` apart along the least translation, the depth (plus
-/// [`SLOP`]) split by inverse mass and each side held to its remaining budget (m) for
-/// this step. Zero when the footprints do not overlap.
+/// [`SLOP`]) split by inverse mass, then the damping of their closing speed
+/// ([`pair_damping`]) on what budget that leaves, each side held to its remaining
+/// budget (m) for this step in all. Zero when the footprints do not overlap.
 fn pair_push(
     a: &Footprint,
     b: &Footprint,
@@ -61,6 +103,7 @@ fn pair_push(
     mass_b: f64,
     budget_a: f64,
     budget_b: f64,
+    dt: f64,
 ) -> (DVec2, DVec2) {
     let Some((axis, depth)) = penetration(a, b) else {
         return (DVec2::ZERO, DVec2::ZERO);
@@ -69,7 +112,17 @@ fn pair_push(
     let total = depth + SLOP;
     let push_a = (total * mb / (ma + mb)).min(budget_a.max(0.0));
     let push_b = (total * ma / (ma + mb)).min(budget_b.max(0.0));
-    (-axis * push_a, axis * push_b)
+    let (damp_a, damp_b) = pair_damping(
+        a,
+        b,
+        axis,
+        mass_a,
+        mass_b,
+        budget_a - push_a,
+        budget_b - push_b,
+        dt,
+    );
+    (-axis * push_a + damp_a, axis * push_b + damp_b)
 }
 
 impl TrafficSim {
@@ -128,6 +181,7 @@ impl TrafficSim {
                         self.cars[fb.car].vehicle.physics.mass_kg as f64,
                         budget - spent[fa.car],
                         budget - spent[fb.car],
+                        dt as f64,
                     );
                     if pa != DVec2::ZERO || pb != DVec2::ZERO {
                         moved = true;
@@ -203,7 +257,7 @@ mod tests {
         let a = foot(DVec2::ZERO, 0.0);
         let b = foot(DVec2::new(0.0, 4.24), 0.0); // 0.26 m in, 0.28 with the slop
         // a 1 t car against a 12 t bus: the car takes 12/13 of the way out
-        let (pa, pb) = pair_push(&a, &b, 1_000.0, 12_000.0, 1.0, 1.0);
+        let (pa, pb) = pair_push(&a, &b, 1_000.0, 12_000.0, 1.0, 1.0, 0.02);
         assert!((pa.length() - 0.28 * 12.0 / 13.0).abs() < 1e-9, "{pa:?}");
         assert!((pb.length() - 0.28 / 13.0).abs() < 1e-9, "{pb:?}");
         assert!(
@@ -212,8 +266,57 @@ mod tests {
         );
         // one 20 ms step's budget at walking pace holds a deep overlap to a nudge
         let deep = foot(DVec2::new(0.0, 3.0), 0.0);
-        let (pa, pb) = pair_push(&a, &deep, 1_000.0, 1_000.0, 0.024, 0.024);
+        let (pa, pb) = pair_push(&a, &deep, 1_000.0, 1_000.0, 0.024, 0.024, 0.02);
         assert!((pa.length() - 0.024).abs() < 1e-9 && (pb.length() - 0.024).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_closing_pair_is_damped_apart_within_the_same_budget() {
+        // nose to tail heading north, the one behind closing at 2 m/s on the
+        // standing one ahead: half the approach over a 20 ms step is 0.02 m of
+        // extra separation, split by inverse mass
+        let mut a = foot(DVec2::ZERO, 0.0);
+        a.speed = 2.0;
+        let b = foot(DVec2::new(0.0, 4.24), 0.0);
+        let (da, db) = pair_damping(&a, &b, DVec2::Y, 1_000.0, 1_000.0, 1.0, 1.0, 0.02);
+        assert!(
+            (da.y + 0.01).abs() < 1e-9 && (db.y - 0.01).abs() < 1e-9,
+            "apart in proportion to the closing: {da:?} {db:?}"
+        );
+        // a car closing on a bus: the car takes 12/13 of the damping too
+        let (da, db) = pair_damping(&a, &b, DVec2::Y, 1_000.0, 12_000.0, 1.0, 1.0, 0.02);
+        assert!((da.length() - 0.02 * 12.0 / 13.0).abs() < 1e-9, "{da:?}");
+        assert!((db.length() - 0.02 / 13.0).abs() < 1e-9, "{db:?}");
+        // the remaining budget caps it, as it caps the depth push
+        let (da, db) = pair_damping(&a, &b, DVec2::Y, 1_000.0, 1_000.0, 0.004, 0.004, 0.02);
+        assert!((da.length() - 0.004).abs() < 1e-9 && (db.length() - 0.004).abs() < 1e-9);
+        // not closing - pulling away, or rolling together at one speed - no damping
+        let mut away = b;
+        away.speed = 3.0;
+        let still = foot(DVec2::ZERO, 0.0);
+        assert_eq!(
+            pair_damping(&still, &away, DVec2::Y, 1_000.0, 1_000.0, 1.0, 1.0, 0.02),
+            (DVec2::ZERO, DVec2::ZERO)
+        );
+        let mut together = b;
+        together.speed = 2.0;
+        assert_eq!(
+            pair_damping(&a, &together, DVec2::Y, 1_000.0, 1_000.0, 1.0, 1.0, 0.02),
+            (DVec2::ZERO, DVec2::ZERO)
+        );
+        // on top of the depth push where budget is left (0.14 m of depth each,
+        // 0.01 m of damping each), and never past the budget where it is not
+        let (pa, pb) = pair_push(&a, &b, 1_000.0, 1_000.0, 1.0, 1.0, 0.02);
+        assert!(
+            (pa.length() - 0.15).abs() < 1e-9 && (pb.length() - 0.15).abs() < 1e-9,
+            "depth plus damping: {pa:?} {pb:?}"
+        );
+        let deep = foot(DVec2::new(0.0, 3.0), 0.0);
+        let (pa, pb) = pair_push(&a, &deep, 1_000.0, 1_000.0, 0.024, 0.024, 0.02);
+        assert!(
+            (pa.length() - 0.024).abs() < 1e-9 && (pb.length() - 0.024).abs() < 1e-9,
+            "the damping spends the same budget, not a second one: {pa:?} {pb:?}"
+        );
     }
 
     /// Two cars standing nose-to-tail inside each other on one lane (the deadlock the

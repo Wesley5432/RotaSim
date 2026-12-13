@@ -275,7 +275,7 @@ impl RigidBody {
     }
 
     /// Apply the world impulse `p` at world offset `r` from the centre of gravity.
-    fn apply_impulse(&mut self, r: Vec3, p: Vec3) {
+    pub(super) fn apply_impulse(&mut self, r: Vec3, p: Vec3) {
         let inv = self.orientation.inverse();
         self.velocity += p / self.mass;
         self.omega += inv.mul_vec3(r).cross(inv.mul_vec3(p)) / self.inertia;
@@ -1380,8 +1380,8 @@ impl RigidBody {
             if vn_full >= 0.0 {
                 continue;
             }
-            // a gentle push is dead, a real blow gives a little back
-            let e = if -vn_full > 1.0 { RESTITUTION } else { 0.0 };
+            // a gentle push is dead, a real blow gives a little back (by what was hit)
+            let (e, scrape) = material::contact_with(o, -vn_full);
             let j = -(1.0 + e) * vn.min(0.0) / k_n;
             let mut p = n * j;
             let vt = v_c - n * vn;
@@ -1389,7 +1389,7 @@ impl RigidBody {
             if vt.length() > 1e-3 {
                 let t = vt.normalize();
                 let jt =
-                    (vt.length() / (self.inv_mass_at(r, t) + inv_other)).min(SCRAPE_FRICTION * j);
+                    (vt.length() / (self.inv_mass_at(r, t) + inv_other)).min(scrape * j);
                 p -= t * jt;
             }
             self.apply_impulse(r, p);

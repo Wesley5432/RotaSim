@@ -250,17 +250,13 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
             );
         }
         let f = crate::lan::footprint_of(&q.vehicle, [2.5, 11.5, 3.0, 0.0, 0.0, 1.5]);
-        placed_boxes.push(omsi_sim::collision::Obb {
-            center: glam::DVec2::new(f.x, f.y),
-            half: glam::DVec2::new(f.width as f64 * 0.5, f.length as f64 * 0.5),
-            heading: (f.heading as f64).to_radians(),
-            z0: f.z,
-            z1: f.z + 3.0,
-            velocity: glam::DVec2::ZERO,
-            mass: 12_000.0,
-            pole: None,
-            id: -1,
-        });
+        placed_boxes.push(placed_vehicle_box(
+            &f,
+            q.vehicle.heading,
+            q.vehicle.physics.speed,
+            q.vehicle.physics.mass_kg,
+            q.vehicle.ty.def.bounding_box.map(|bb| bb[2]),
+        ));
     }
     if !cx.player.placed.is_empty() {
         // (the traffic writes the list afresh every frame; without it, this does)
@@ -529,5 +525,106 @@ fn reground(w: &crate::scene::World, v: &mut omsi_sim::VehicleInstance) {
     }
     for t in v.trailers.iter_mut() {
         t.realign();
+    }
+}
+
+/// The collision box of a placed (or remote) vehicle for the player's bus to meet: its
+/// footprint, but with the vehicle's own motion and weight - it used to stand as a
+/// 12 t, 3 m tall box at rest whatever it was doing, so a placed bus that was rolling
+/// (or a light car) met the player as a parked heavyweight. `heading_deg` is the
+/// vehicle's heading (degrees, clockwise from north, so forward is `(sin, cos)` of it),
+/// `speed` its longitudinal speed (m/s, forward positive), `mass_kg` its physics mass
+/// and `bb_height` its `[boundingbox]` height. Anything missing or with no number in it
+/// falls back to the old box (at rest, 12 t, 3 m), so a standing vehicle is unchanged.
+fn placed_vehicle_box(
+    f: &omsi_net::Footprint,
+    heading_deg: f64,
+    speed: f32,
+    mass_kg: f32,
+    bb_height: Option<f32>,
+) -> omsi_sim::collision::Obb {
+    let speed = if speed.is_finite() { speed as f64 } else { 0.0 };
+    let h = heading_deg.to_radians();
+    let height = bb_height
+        .filter(|height| height.is_finite() && *height > 0.0)
+        .unwrap_or(3.0) as f64;
+    omsi_sim::collision::Obb {
+        center: glam::DVec2::new(f.x, f.y),
+        half: glam::DVec2::new(f.width as f64 * 0.5, f.length as f64 * 0.5),
+        heading: (f.heading as f64).to_radians(),
+        z0: f.z,
+        z1: f.z + height,
+        velocity: glam::DVec2::new(h.sin(), h.cos()) * speed,
+        mass: if mass_kg.is_finite() && mass_kg > 0.0 {
+            mass_kg
+        } else {
+            12_000.0
+        },
+        pole: None,
+        id: -1,
+    }
+}
+
+#[cfg(test)]
+mod placed_vehicle_box_tests {
+    use super::placed_vehicle_box;
+
+    fn footprint() -> omsi_net::Footprint {
+        omsi_net::Footprint {
+            x: 10.0,
+            y: 20.0,
+            z: 1.5,
+            heading: 90.0,
+            length: 11.5,
+            width: 2.5,
+        }
+    }
+
+    #[test]
+    fn a_standing_vehicle_keeps_the_old_box() {
+        let b = placed_vehicle_box(&footprint(), 90.0, 0.0, 0.0, None);
+        assert_eq!(b.center, glam::DVec2::new(10.0, 20.0));
+        assert_eq!(b.half, glam::DVec2::new(1.25, 5.75));
+        assert_eq!(b.velocity, glam::DVec2::ZERO);
+        assert_eq!(b.mass, 12_000.0);
+        assert_eq!((b.z0, b.z1), (1.5, 4.5));
+        assert_eq!(b.pole, None);
+        assert_eq!(b.id, -1);
+    }
+
+    #[test]
+    fn velocity_follows_heading_and_speed() {
+        // heading 90 deg is east: forward is (sin, cos) = (1, 0)
+        let b = placed_vehicle_box(&footprint(), 90.0, 8.0, 9_000.0, Some(3.2));
+        assert!((b.velocity.x - 8.0).abs() < 1e-9, "{:?}", b.velocity);
+        assert!(b.velocity.y.abs() < 1e-9, "{:?}", b.velocity);
+        // heading 0 is north, and reversing runs the other way
+        let b = placed_vehicle_box(&footprint(), 0.0, -2.0, 9_000.0, Some(3.2));
+        assert_eq!(b.velocity, glam::DVec2::new(0.0, -2.0));
+        // heading 180 is south
+        let b = placed_vehicle_box(&footprint(), 180.0, 5.0, 9_000.0, Some(3.2));
+        assert!(b.velocity.x.abs() < 1e-9, "{:?}", b.velocity);
+        assert!((b.velocity.y + 5.0).abs() < 1e-9, "{:?}", b.velocity);
+    }
+
+    #[test]
+    fn real_mass_and_height_win_over_the_fallbacks() {
+        let b = placed_vehicle_box(&footprint(), 0.0, 0.0, 1_200.0, Some(1.45));
+        assert_eq!(b.mass, 1_200.0);
+        assert!((b.z1 - (1.5 + 1.45)).abs() < 1e-6, "{}", b.z1);
+    }
+
+    #[test]
+    fn numbers_that_are_not_numbers_fall_back() {
+        for (speed, mass, height) in [
+            (f32::NAN, f32::NAN, Some(f32::NAN)),
+            (f32::INFINITY, -1.0, Some(0.0)),
+            (f32::NEG_INFINITY, 0.0, Some(-3.0)),
+        ] {
+            let b = placed_vehicle_box(&footprint(), 90.0, speed, mass, height);
+            assert_eq!(b.velocity, glam::DVec2::ZERO);
+            assert_eq!(b.mass, 12_000.0);
+            assert_eq!(b.z1, 4.5);
+        }
     }
 }
