@@ -3276,11 +3276,7 @@ pub fn graphics_presets() -> [(&'static str, Value); 7] {
     let post_aa = ["fxaa", "smaa", "smaa", "smaa", "smaa", "smaa", "smaa"];
     std::array::from_fn(|i| {
         let low = i == 0;
-        // (the AO a preset sets is `auto`, the chip's call: a preset is a level the
-        // player picks, not their own word on each switch. `on` asked the cheap AO of
-        // a phone too weak for it at Medium; the strong processor chips get it in
-        // `auto` already (`Picture::IntegratedStrong`), and an old file's `ssao=1`
-        // still reads as `on`, the player's own)
+        // (AO `auto`: the chip decides; an old file's `ssao=1` still reads as `on`)
         let preset = json!({
             "graphics": graphics[i], "ray_tracing": i >= 5, "msaa": msaa[i], "anisotropy": anisotropy[i],
             "shadow_size": shadow[i], "clouds": true, "rain_quality": rain[i], "windy_trees": !low, "detailed_trees": !low,

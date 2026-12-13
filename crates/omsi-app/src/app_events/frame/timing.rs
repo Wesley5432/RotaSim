@@ -5,6 +5,34 @@ use super::*;
 
 impl App {
     /// The frame's time, or none when the session ends (the graphics device is gone).
+    /// The governor's other half (frente 5): the AO it lowered is given back once the card
+    /// keeps up again (four fast readings in a row, as the render scale recovers), and a
+    /// downgrade the renderer had to make is said on screen, not only logged (kept queued
+    /// while another message is showing). Apart from `frame_timing`, at its size budget.
+    fn recover_and_announce_graphics(&mut self, fps: f32) {
+        self.perf.governor_good = if fps >= 50.0 {
+            self.perf.governor_good + 1
+        } else {
+            0
+        };
+        if self.perf.governor_good >= 4 {
+            self.perf.governor_good = 0;
+            if let Some(what) = self.renderer.as_mut().and_then(|r| r.recover_ao()) {
+                log::info!("frame rate {fps:.0} fps: {what}");
+                self.service_msg = Some((
+                    format!("A placa de vídeo voltou a acompanhar: {what}."),
+                    4.0,
+                ));
+            }
+        }
+        if self.service_msg.is_none() {
+            let notices = omsi_render::take_downgrade_notices();
+            if !notices.is_empty() {
+                self.service_msg = Some((notices.join(" "), 8.0));
+            }
+        }
+    }
+
     pub(super) fn frame_timing(&mut self, event_loop: &ActiveEventLoop) -> Option<FrameTime> {
         if self.xr.vr_nav_edit.is_some() && (!self.vr_active() || self.view != "driver") {
             self.finish_vr_nav_edit();
@@ -321,31 +349,7 @@ impl App {
                         }
                     }
                 }
-                // the AO the governor lowered is given back once the card keeps up
-                // again (four fast readings in a row, as the render scale recovers)
-                self.perf.governor_good = if fps >= 50.0 {
-                    self.perf.governor_good + 1
-                } else {
-                    0
-                };
-                if self.perf.governor_good >= 4 {
-                    self.perf.governor_good = 0;
-                    if let Some(what) = self.renderer.as_mut().and_then(|r| r.recover_ao()) {
-                        log::info!("frame rate {fps:.0} fps: {what}");
-                        self.service_msg = Some((
-                            format!("A placa de vídeo voltou a acompanhar: {what}."),
-                            4.0,
-                        ));
-                    }
-                }
-                // a downgrade the renderer had to make is said on screen, not only
-                // logged (kept queued while another message is showing)
-                if self.service_msg.is_none() {
-                    let notices = omsi_render::take_downgrade_notices();
-                    if !notices.is_empty() {
-                        self.service_msg = Some((notices.join(" "), 8.0));
-                    }
-                }
+                self.recover_and_announce_graphics(fps);
                 self.thermal_frame(cooling);
             }
         }

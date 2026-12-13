@@ -2148,6 +2148,7 @@ mod light_grid;
 mod light_maps;
 mod long_road;
 mod more;
+mod shader_variants;
 mod night_coverage;
 mod own_light;
 mod pbr_maps;
