@@ -101,6 +101,11 @@ pub struct Suspension {
     pub friction: f32,
     pub progression: f32,
     pub level_time: f32,
+    /// Anti-roll bar strength as a multiple of this axle's spring roll stiffness.
+    /// Zero (the default) is exactly the old suspension.
+    pub anti_roll: f32,
+    /// Multiplier of the realistic tyre's cornering stiffness for this axle.
+    pub cornering_factor: f32,
 }
 
 impl Suspension {
@@ -112,6 +117,8 @@ impl Suspension {
             friction: 0.0,
             progression: 0.0,
             level_time: 4.0,
+            anti_roll: 0.0,
+            cornering_factor: 1.0,
         };
         let mut explicit_progression = false;
         for l in lines {
@@ -134,6 +141,10 @@ impl Suspension {
                     explicit_progression = true;
                 }
                 "level_time" => s.level_time = num().unwrap_or(4.0).clamp(0.2, 120.0),
+                "anti_roll" => s.anti_roll = num().unwrap_or(0.0).clamp(0.0, 3.0),
+                "cornering_factor" => {
+                    s.cornering_factor = num().unwrap_or(1.0).clamp(0.25, 2.5)
+                }
                 _ => {}
             }
         }
@@ -160,6 +171,145 @@ impl Suspension {
             .find(|s| s.axle == Some(index))
             .or_else(|| list.iter().rev().find(|s| s.axle.is_none()))
             .copied()
+    }
+}
+
+/// How a declared directional axle behaves as speed rises.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DirectionalMode {
+    /// Counter-steer in manoeuvres, straight at speed (the usual bus system).
+    #[default]
+    Counter,
+    /// Counter-steer in manoeuvres, then a smaller same-direction angle at speed.
+    SameDirection,
+}
+
+/// `[eixo_direcional]` (RotaSim): a rear/tag axle the mod declares as steered.
+///
+/// ```text
+/// [eixo_direcional]
+/// axle 2
+/// max_angle_deg 12
+/// fade_start_kmh 15
+/// fade_end_kmh 40
+/// mode counter        // counter | same
+/// fixed_axle 1        // optional, may repeat: this axle never steers
+/// ```
+///
+/// Without the block nothing changes: every axle keeps OMSI's geometric angle and
+/// the manual tag-axle override in the options remains available.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DirectionalAxle {
+    pub axle: usize,
+    pub max_angle_deg: f32,
+    pub fade_start_kmh: f32,
+    pub fade_end_kmh: f32,
+    pub mode: DirectionalMode,
+}
+
+impl Default for DirectionalAxle {
+    fn default() -> Self {
+        Self { axle: 0, max_angle_deg: 12.0, fade_start_kmh: 15.0, fade_end_kmh: 40.0, mode: DirectionalMode::Counter }
+    }
+}
+
+impl DirectionalAxle {
+    pub fn parse(lines: &[&str]) -> (DirectionalAxle, Vec<usize>) {
+        let mut d = DirectionalAxle::default();
+        let mut fixed = Vec::new();
+        for l in lines {
+            let l = l.split("//").next().unwrap_or("").trim();
+            let Some((k, v)) = l.split_once(char::is_whitespace) else {
+                continue;
+            };
+            let (k, v) = (k.to_ascii_lowercase(), v.trim());
+            let num = || {
+                v.split_whitespace()
+                    .next()
+                    .and_then(|w| w.replace(',', ".").parse::<f32>().ok())
+            };
+            match k.as_str() {
+                "axle" | "eixo" => d.axle = v.parse().unwrap_or(0),
+                "max_angle_deg" | "angulo_maximo_graus" => {
+                    d.max_angle_deg = num().unwrap_or(12.0).clamp(0.0, 20.0)
+                }
+                "fade_start_kmh" | "inicio_fade_kmh" => {
+                    d.fade_start_kmh = num().unwrap_or(15.0).clamp(0.0, 120.0)
+                }
+                "fade_end_kmh" | "fim_fade_kmh" => {
+                    d.fade_end_kmh = num().unwrap_or(40.0).clamp(0.0, 160.0)
+                }
+                "mode" | "modo" => {
+                    d.mode = match v.to_ascii_lowercase().as_str() {
+                        "same" | "same_direction" | "mesmo" | "mesmo_sentido" => {
+                            DirectionalMode::SameDirection
+                        }
+                        _ => DirectionalMode::Counter,
+                    }
+                }
+                "fixed_axle" | "eixo_fixo" => {
+                    if let Ok(axle) = v.parse() {
+                        fixed.push(axle);
+                    }
+                }
+                _ => {}
+            }
+        }
+        d.fade_end_kmh = d.fade_end_kmh.max(d.fade_start_kmh + 1.0);
+        (d, fixed)
+    }
+}
+
+/// `[articulacao]` / `[articulation]` (RotaSim): the joint damper, the share of a
+/// coupled section's lateral tyre force felt at the coupling, and pusher
+/// anti-jackknife protection. The defaults are deliberately mild; a mod may set
+/// `damping 0`, `lateral_gain 0` and `anti_jackknife 0` for the old behaviour.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Articulation {
+    /// 0 = undamped kinematic joint, 1 = the reference damper, up to 3.
+    pub damping: f32,
+    /// Share (0..1) of the section's estimated lateral force applied to the leader.
+    pub lateral_gain: f32,
+    pub anti_jackknife: bool,
+}
+
+impl Default for Articulation {
+    fn default() -> Self {
+        Self { damping: 1.0, lateral_gain: 0.25, anti_jackknife: true }
+    }
+}
+
+impl Articulation {
+    pub fn parse(lines: &[&str]) -> Articulation {
+        let mut a = Articulation::default();
+        for l in lines {
+            let l = l.split("//").next().unwrap_or("").trim();
+            let Some((k, v)) = l.split_once(char::is_whitespace) else {
+                continue;
+            };
+            let (k, v) = (k.to_ascii_lowercase(), v.trim());
+            let num = || {
+                v.split_whitespace()
+                    .next()
+                    .and_then(|w| w.replace(',', ".").parse::<f32>().ok())
+            };
+            match k.as_str() {
+                "damping" | "amortecimento" => {
+                    a.damping = num().unwrap_or(1.0).clamp(0.0, 3.0)
+                }
+                "lateral_gain" | "ganho_lateral" => {
+                    a.lateral_gain = num().unwrap_or(0.25).clamp(0.0, 1.0)
+                }
+                "anti_jackknife" | "anti_canivete" => {
+                    a.anti_jackknife = !matches!(
+                        v.to_ascii_lowercase().as_str(),
+                        "0" | "false" | "off" | "nao" | "não"
+                    )
+                }
+                _ => {}
+            }
+        }
+        a
     }
 }
 
@@ -251,6 +401,11 @@ pub struct Vehicle {
     pub axles: Vec<Axle>,
     /// `[suspension]` blocks (openOMSI): the kind of strut per axle.
     pub suspensions: Vec<Suspension>,
+    /// `[eixo_direcional]` blocks (RotaSim) and axles declared fixed.
+    pub directional_axles: Vec<DirectionalAxle>,
+    pub fixed_axles: Vec<usize>,
+    /// `[articulacao]` (RotaSim); mild defaults when the block is absent.
+    pub articulation: Articulation,
     /// `[rail_traction]`, `[rail_brake]` and `[rail_coupler]` (openOMSI): the traction curve, the
     /// brake system and the couplers of a rail vehicle (see `rail_spec`).
     pub rail_traction: Option<crate::rail_spec::RailTraction>,
@@ -712,6 +867,30 @@ impl Vehicle {
                     let lines = r.rest_of_block();
                     v.suspensions.push(Suspension::parse(&lines));
                 }
+                "eixo_direcional" | "directional_axle" => {
+                    let lines = r.rest_of_block();
+                    let (directional, fixed) = DirectionalAxle::parse(&lines);
+                    v.directional_axles.push(directional);
+                    v.fixed_axles.extend(fixed);
+                }
+                "eixo_fixo" | "fixed_axle" => {
+                    let lines = r.rest_of_block();
+                    for line in lines {
+                        let line = line.split("//").next().unwrap_or("").trim();
+                        let value = line
+                            .strip_prefix("axle")
+                            .or_else(|| line.strip_prefix("eixo"))
+                            .map(str::trim)
+                            .unwrap_or(line);
+                        if let Ok(axle) = value.parse() {
+                            v.fixed_axles.push(axle);
+                        }
+                    }
+                }
+                "articulacao" | "articulation" => {
+                    let lines = r.rest_of_block();
+                    v.articulation = Articulation::parse(&lines);
+                }
                 "vehicle_script" => {
                     let rel = r.str().trim().to_string();
                     if !rel.is_empty() {
@@ -1005,7 +1184,7 @@ mod tests {
     fn suspension_blocks_pick_the_strut_of_each_axle() {
         let v = Vehicle::parse(&CfgFile::from_str(
             "x.bus",
-            "[mass]\n10\n[suspension]\ntype air\nlevel_time 6\n[suspension]\naxle 1\ntype leaf // rear\nfriction 3000\n[boundingbox]\n2.5\n11\n3.7\n0\n0\n2\n",
+            "[mass]\n10\n[suspension]\ntype air\nlevel_time 6\nanti_roll 0.4\ncornering_factor 1.2\n[suspension]\naxle 1\ntype leaf // rear\nfriction 3000\n[eixo_direcional]\naxle 2\nmax_angle_deg 11\nmode same\nfixed_axle 1\n[articulacao]\ndamping 0.5\nanti_jackknife 0\n[boundingbox]\n2.5\n11\n3.7\n0\n0\n2\n",
         ));
         assert_eq!(v.suspensions.len(), 2);
         assert!(
@@ -1016,6 +1195,10 @@ mod tests {
         let rear = Suspension::for_axle(&v.suspensions, 1).unwrap();
         assert_eq!((front.kind, front.level_time), (SuspensionKind::Air, 6.0));
         assert_eq!((rear.kind, rear.friction), (SuspensionKind::Leaf, 3000.0));
+        assert_eq!((front.anti_roll, front.cornering_factor), (0.4, 1.2));
+        assert_eq!(v.directional_axles[0].mode, DirectionalMode::SameDirection);
+        assert_eq!(v.fixed_axles, vec![1]);
+        assert_eq!((v.articulation.damping, v.articulation.anti_jackknife), (0.5, false));
         assert!(Suspension::for_axle(&[], 0).is_none());
     }
 

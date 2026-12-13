@@ -578,6 +578,14 @@ impl VehicleInstance {
                         .map(|&a| def.axles[a].inertia_inv)
                         .filter(|i| *i > 0.0)
                         .unwrap_or(crate::rigid::DEFAULT_INERTIA_INV),
+                    drive_scale: t.anti_jackknife_scale,
+                    lateral_gain: def.articulation.lateral_gain,
+                    lateral_slip: t.lateral_slip,
+                    cornering_factor: def
+                        .suspensions
+                        .iter()
+                        .map(|s| s.cornering_factor)
+                        .fold(1.0, f32::max),
                 }
             })
             .collect()

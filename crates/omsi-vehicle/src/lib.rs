@@ -16,4 +16,6 @@ pub use hof::Hof;
 pub use hof_template::{HofTemplate, Slot};
 pub use paths::VehiclePaths;
 pub use sound::{SoundCfg, SoundEntry, VolCurve};
-pub use vehicle::{Axle, Camera, Vehicle, VehicleKind};
+pub use vehicle::{
+    Articulation, Axle, Camera, DirectionalAxle, DirectionalMode, Vehicle, VehicleKind,
+};

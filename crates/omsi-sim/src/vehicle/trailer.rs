@@ -88,6 +88,16 @@ pub struct TrailerPart {
     /// `articulation_<n>_beta` (about the transverse axis) of this part's joint.
     pub(super) v_alpha: Option<omsi_script::VarId>,
     pub(super) v_beta: Option<omsi_script::VarId>,
+    /// `articulation_<n>_anti_jackknife`: traction scale the protection applies.
+    pub(super) v_anti_jackknife: Option<omsi_script::VarId>,
+    pub(super) anti_jackknife_scale: f32,
+    /// Estimated section-axle slip (rad) and lateral acceleration (m/s²).
+    pub(super) lateral_slip: f32,
+    pub(super) lateral_accel: f32,
+    /// Alpha against the angle the steering expects (degrees).
+    pub(super) alpha_deviation_deg: f32,
+    pub(super) prev_lead_heading: Option<f64>,
+    pub(super) speed_kmh: f32,
     pub(super) odometer: f32,
     pub(super) turned_put: f32,
     /// Placed by another game (a LAN player's rear section, `set_remote_pose`): it stays
@@ -417,6 +427,13 @@ impl TrailerPart {
             track: None,
             v_alpha: program.var(&format!("articulation_{joint}_alpha")),
             v_beta: program.var(&format!("articulation_{joint}_beta")),
+            v_anti_jackknife: program.var(&format!("articulation_{joint}_anti_jackknife")),
+            anti_jackknife_scale: 1.0,
+            lateral_slip: 0.0,
+            lateral_accel: 0.0,
+            alpha_deviation_deg: 0.0,
+            prev_lead_heading: None,
+            speed_kmh: 0.0,
             animators,
             mesh_transforms: vec![Mat4::IDENTITY; n],
             mesh_props: vec![MeshProps::default(); n],
@@ -785,6 +802,7 @@ impl TrailerPart {
         }
         // the height its axle had (the new one eases from it; nothing after a move)
         let prev_z = self.pivot.and(self.axle_z);
+        let had_pivot = self.pivot.is_some();
         let pivot = match self.pivot {
             Some(p) => p,
             None => {
@@ -814,7 +832,34 @@ impl TrailerPart {
                 }
             }
         }
+        let ai = main.ev(Ev::Ai).map(|v| v > 0.5).unwrap_or(false);
+        // The joint damper: the player's road section follows its kinematic
+        // target through the articulation damper instead of snapping to it.
+        // AI and rail parts keep the old geometry exactly.
+        if had_pivot && !ai && !self.ty.def.is_rail() && !self.reversed && dt > 0.0 {
+            let wrap = |a: f64| (a + 540.0).rem_euclid(360.0) - 180.0;
+            let limit = match self.ty.def.coupling_front_character {
+                Some([amax, _, _, kind]) if kind != 0.0 && amax > 0.0 => amax as f64,
+                _ => 0.0,
+            };
+            // Current alpha against last frame's lead heading: the damper
+            // scales alpha's rate, so the leader's own rotation this frame
+            // must not be counted as joint movement to be damped away.
+            let alpha = crate::rigid::articulation::damped_alpha(
+                wrap(self.prev_lead_heading.unwrap_or(lead_heading) - self.heading),
+                wrap(lead_heading - heading),
+                limit,
+                self.ty.def.articulation.damping,
+                main.physics.velocity_kmh(),
+                main.host.street_cond,
+                dt,
+            );
+            heading = lead_heading - alpha;
+            let h = heading.to_radians();
+            dir = glam::DVec2::new(h.sin(), h.cos());
+        }
         self.heading = heading;
+        self.prev_lead_heading = Some(lead_heading);
         // the bend the part's turning line runs on, from the part in front's and the joint
         // angle as they stand (no difference between frames, which a creeping bus or the
         // joint at its stop made jump)
@@ -829,12 +874,12 @@ impl TrailerPart {
                 self.coupling_front.y - self.axle_long,
             );
         }
+        self.update_articulation_state(main, ai, lead_heading, heading);
         let new_pivot = c - DVec3::new(dir.x, dir.y, 0.0) * self.length as f64;
         let axle_at = c - DVec3::new(dir.x, dir.y, 0.0) * self.ground_arm as f64;
         let ds = (new_pivot - pivot).truncate().length() as f32;
         self.odometer += ds * (main.physics.velocity_kmh().signum().max(0.0) * 2.0 - 1.0).max(-1.0);
         self.pivot = Some(new_pivot);
-        let ai = main.ev(Ev::Ai).map(|v| v > 0.5).unwrap_or(false);
         let shows = !self.ty.suspension_axles.is_empty();
         let lift = self.rest_springs(main);
         self.ground_lift = lift as f32;
@@ -973,7 +1018,18 @@ impl TrailerPart {
             }
         }
         self.pitch = pitch;
-        self.bank = main.bank;
+        self.bank = if ai || self.ty.def.is_rail() || self.reversed {
+            main.bank
+        } else {
+            let anti_roll = self
+                .ty
+                .def
+                .suspensions
+                .iter()
+                .map(|s| s.anti_roll)
+                .fold(0.0, f32::max);
+            crate::rigid::articulation::section_roll_deg(self.lateral_accel, anti_roll)
+        };
         // the trailer origin: coupling_front sits at c
         let rot = self.body_rotation();
         self.position = c - rot.transform_point3(self.coupling_front).as_dvec3();
@@ -1034,6 +1090,9 @@ impl TrailerPart {
         }
         if let Some(id) = self.v_beta {
             main.state.vars[id as usize] = beta as f32;
+        }
+        if let Some(id) = self.v_anti_jackknife {
+            main.state.vars[id as usize] = self.anti_jackknife_scale;
         }
         // A road part rolls at the speed of the vehicle times the cosine of the joint's
         // angle, a train's car at the leading one's, and each axle's wheels turn by that over
@@ -1163,11 +1222,29 @@ impl TrailerPart {
             return None;
         }
         let axle = self.ty.def.axles.get(a)?;
-        Some(
-            ((axle.long - self.axle_long) * self.kappa)
-                .atan()
-                .clamp(-1.05, 1.05),
-        )
+        if self.ty.def.fixed_axles.contains(&a) {
+            return Some(0.0);
+        }
+        let geometric = ((axle.long - self.axle_long) * self.kappa)
+            .atan()
+            .clamp(-1.05, 1.05);
+        if let Some(spec) = self.ty.def.directional_axles.iter().find(|d| d.axle == a) {
+            let front = self
+                .ty
+                .def
+                .axles
+                .iter()
+                .map(|x| x.long)
+                .fold(f32::MIN, f32::max);
+            let front_angle = ((front - self.axle_long) * self.kappa).atan();
+            return Some(crate::rigid::directional::directional_angle(
+                *spec,
+                geometric,
+                front_angle,
+                self.speed_kmh,
+            ));
+        }
+        Some(geometric)
     }
 
     /// `Axle_Suspension_*` of the part's sprung axles from the ground under each wheel, the
@@ -1225,4 +1302,49 @@ impl TrailerPart {
 /// wheels then turn by, 0x7debb0).
 pub(super) fn part_speed(speed: f32, alpha_deg: f32) -> f32 {
     speed * alpha_deg.to_radians().cos()
+}
+
+impl TrailerPart {
+    /// Lateral slip/acceleration, alpha deviation and anti-jackknife scale for
+    /// this frame (the player's road sections; AI/rail keep scale 1).
+    fn update_articulation_state(&mut self, main: &VehicleInstance, ai: bool, lead_heading: f64, heading: f64) {
+        self.speed_kmh = main.physics.velocity_kmh();
+        let speed = self.speed_kmh / 3.6;
+        let alpha = ((lead_heading - heading + 540.0).rem_euclid(360.0) - 180.0) as f32;
+        let arm = self.coupling_front.y - self.axle_long;
+        let expected = crate::rigid::articulation::expected_alpha_deg(self.lead_turn.0, arm);
+        self.alpha_deviation_deg = alpha - expected;
+        self.lateral_accel = speed * speed.abs() * self.kappa;
+        self.lateral_slip = -self.lateral_accel / (9.0 * 9.81)
+            - (alpha - expected).to_radians() * 0.15;
+        self.anti_jackknife_scale = if ai || self.ty.def.is_rail() {
+            1.0
+        } else {
+            crate::rigid::articulation::anti_jackknife_scale(
+                self.ty.def.articulation.anti_jackknife,
+                self.ty.def.axles.iter().any(|a| a.driven),
+                alpha,
+                expected,
+                main.physics.velocity_kmh(),
+            )
+        };
+    }
+}
+
+impl VehicleInstance {
+    /// How hard the coupled sections sway against the leader (-1..1, right
+    /// positive), for steering-wheel and rumble feedback: their own lateral
+    /// acceleration plus the joint angle's deviation from what the steering
+    /// expects.  No sections, no sway.
+    pub fn articulation_sway(&self) -> f32 {
+        self.trailers
+            .iter()
+            .filter(|t| !t.remote && !t.ty.def.is_rail())
+            .map(|t| {
+                (t.lateral_accel / 9.81).clamp(-0.6, 0.6)
+                    + (t.alpha_deviation_deg / 25.0).clamp(-0.4, 0.4)
+            })
+            .sum::<f32>()
+            .clamp(-1.0, 1.0)
+    }
 }

@@ -15,6 +15,35 @@ use omsi_vehicle::Vehicle;
 use std::path::PathBuf;
 
 fn main() {
+    if std::env::args().any(|a| a == "--synthetic") {
+        println!(
+            "{:<24} {:>8} {:>8} {:>8} {:>9} {:>9} {:>7} {:>9} {:>9}",
+            "synthetic bus",
+            "radius m",
+            "offtrack",
+            "tail m",
+            "alpha pk",
+            "alpha ss",
+            "roll°",
+            "under °/g",
+            "rear °"
+        );
+        for m in omsi_sim::rigid::handling::synthetic_measurements() {
+            println!(
+                "{:<24} {:>8.2} {:>8.2} {:>8.2} {:>9.2} {:>9.2} {:>7.2} {:>9.2} {:>9.2}",
+                m.name,
+                m.turn_radius_m,
+                m.off_tracking_m,
+                m.tail_swing_m,
+                m.alpha_peak_deg,
+                m.alpha_steady_deg,
+                m.roll_deg,
+                m.understeer_deg_per_g,
+                m.rear_axle_deg
+            );
+        }
+        return;
+    }
     let mut files: Vec<PathBuf> = Vec::new();
     let (mut kmh, mut steer) = (50.0f32, 0.25f32);
     let mut realistic = false;

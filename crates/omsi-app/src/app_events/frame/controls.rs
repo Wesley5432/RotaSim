@@ -123,6 +123,25 @@ impl App {
             .map(|p| p.vehicle.physics.velocity_kmh())
             .unwrap_or(0.0);
         let wheel_bump = ctl.wheel_bump(driving.map(|p| &p.vehicle), kmh, dt);
+        // The front tyres as they stand: load against rest (braking and a full
+        // bus weigh on the steering, accelerating lifts it) and grip against
+        // dry asphalt (weather, surface and standing water in `mu_scale`).
+        let (front_load, grip) = driving
+            .and_then(|p| p.vehicle.rigid.as_ref())
+            .map(|r| {
+                let front = r.wheels.iter().map(|w| w.attach.y).fold(f32::MIN, f32::max);
+                let (mut load, mut rest, mut grip) = (0.0, 0.0, 0.0);
+                for w in r.wheels.iter().filter(|w| w.attach.y > front - 0.5) {
+                    load += w.load.max(0.0);
+                    rest += w.rest_load.max(0.0);
+                    grip += w.load.max(0.0) * r.friction * w.mu_scale;
+                }
+                (
+                    if rest > 0.0 { load / rest } else { 1.0 },
+                    if load > 0.0 { grip / load / 0.85 } else { 1.0 },
+                )
+            })
+            .unwrap_or((1.0, 1.0));
         let curb_kick = ctl.curb_kick(driving.and_then(|p| p.vehicle.rigid.as_ref()));
         ctl.feedback(crate::controllers::FfInput {
             on: driving.is_some(),
@@ -131,6 +150,9 @@ impl App {
                 .and_then(|p| p.vehicle.rigid.as_ref())
                 .map(|r| r.accel_body.x)
                 .unwrap_or(0.0),
+            front_load,
+            grip,
+            articulation_sway: driving.map(|p| p.vehicle.articulation_sway()).unwrap_or(0.0),
             wheel_bump,
             wheel_bump_age: 0.0,
             curb_kick,
