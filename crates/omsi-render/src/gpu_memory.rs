@@ -698,15 +698,12 @@ fn ceiling_for(
             AoQuality::Off
         } else {
             match pic {
-                Picture::Weak
-                | Picture::Ios
-                | Picture::FlagshipAndroid
-                | Picture::MidAndroid => AoQuality::Cheap,
+                Picture::Weak | Picture::Ios | Picture::FlagshipAndroid | Picture::MidAndroid => {
+                    AoQuality::Cheap
+                }
                 // (a strong integrated chip asked for AO gets the full one,
                 // as a modest card does; `auto` still gives it the cheap one)
-                Picture::Modest | Picture::IntegratedStrong | Picture::AsAsked => {
-                    AoQuality::Full
-                }
+                Picture::Modest | Picture::IntegratedStrong | Picture::AsAsked => AoQuality::Full,
             }
         };
     let ao_auto = ao_for(pic, AoMode::Auto, ao_max);
@@ -1168,7 +1165,16 @@ mod tests {
         vram: Option<u64>,
         amd_gl: bool,
     ) -> Ceiling {
-        ceiling_on(backend, device_type, name, vram, amd_gl, false, false, false)
+        ceiling_on(
+            backend,
+            device_type,
+            name,
+            vram,
+            amd_gl,
+            false,
+            false,
+            false,
+        )
     }
     use wgpu::{Backend, DeviceType};
 
@@ -1968,7 +1974,11 @@ mod tests {
         let reduced = rt_gate(true, 1920 * 1080, false);
         assert_eq!((reduced.refl_div, reduced.range), (3, 280.0));
         assert_eq!(rt_gate(false, 3840 * 2160, false), reduced, "4K");
-        assert_eq!(rt_gate(false, 3440 * 1440, false), reduced, "ultrawide 1440p is 4.95 Mpx");
+        assert_eq!(
+            rt_gate(false, 3440 * 1440, false),
+            reduced,
+            "ultrawide 1440p is 4.95 Mpx"
+        );
         // the full-reflections switch still wins the divisor, not the range
         let asked = rt_gate(true, 3840 * 2160, true);
         assert_eq!((asked.refl_div, asked.range), (1, 280.0));
@@ -2013,31 +2023,70 @@ mod tests {
         // (everything the player asked for stands, but ray tracing: on the processor's
         // graphics it lost the device - a crash protection, not a ceiling)
         assert_eq!(
-            (o.msaa, o.anisotropy, o.shadow_size, o.ray_tracing, o.puddle_reflections),
+            (
+                o.msaa,
+                o.anisotropy,
+                o.shadow_size,
+                o.ray_tracing,
+                o.puddle_reflections
+            ),
             (4, 16, 4096, false, true)
         );
         assert_eq!(o.ssao_quality, AoQuality::Full);
-        let c = ceiling_on(Backend::Vulkan, DeviceType::IntegratedGpu, &info.name, None, false, false, false, true);
+        let c = ceiling_on(
+            Backend::Vulkan,
+            DeviceType::IntegratedGpu,
+            &info.name,
+            None,
+            false,
+            false,
+            false,
+            true,
+        );
         assert!(c.smaa && !c.ray_tracing && c.msaa == 8 && c.anisotropy == 16);
         // a card of its own keeps the explicit ray tracing
-        let c = ceiling_on(Backend::Vulkan, DeviceType::DiscreteGpu, "", Some(2048), false, false, false, true);
+        let c = ceiling_on(
+            Backend::Vulkan,
+            DeviceType::DiscreteGpu,
+            "",
+            Some(2048),
+            false,
+            false,
+            false,
+            true,
+        );
         assert!(c.ray_tracing && c.msaa == 8);
         // without the mark the same ask is lightened exactly as before
         let o = lighter_picture_on(
             &info,
             None,
-            RenderOptions { explicit_graphics: false, ..asked },
+            RenderOptions {
+                explicit_graphics: false,
+                ..asked
+            },
             false,
             false,
         );
-        assert_eq!((o.msaa, o.shadow_size, o.ray_tracing, o.puddle_reflections), (1, 1024, false, false));
+        assert_eq!(
+            (o.msaa, o.shadow_size, o.ray_tracing, o.puddle_reflections),
+            (1, 1024, false, false)
+        );
     }
 
     /// The player's explicit MSAA is kept, but only at a sample count the device takes:
     /// 8x asked on targets that take 1, 2 and 4 is 4x, never a count wgpu rejects.
     #[test]
     fn an_explicit_msaa_keeps_to_what_the_device_takes() {
-        let mut c = ceiling_on(Backend::Vulkan, DeviceType::DiscreteGpu, "", Some(8192), false, false, false, true);
+        let mut c = ceiling_on(
+            Backend::Vulkan,
+            DeviceType::DiscreteGpu,
+            "",
+            Some(8192),
+            false,
+            false,
+            false,
+            true,
+        );
         c.sample_counts = 1 | 2 | 4;
         assert_eq!(c.supported_msaa(8), 4);
         assert_eq!(c.supported_msaa(4), 4);
@@ -2105,12 +2154,23 @@ mod tests {
             "AMD Radeon Graphics (RADV RENOIR)",
             "AMD Radeon 740M Graphics",
         ] {
-            assert_eq!(picture(Vulkan, IntegratedGpu, name, None), Picture::Weak, "{name}");
+            assert_eq!(
+                picture(Vulkan, IntegratedGpu, name, None),
+                Picture::Weak,
+                "{name}"
+            );
         }
         // an Android chip no table knows starts neutral, not at the minimum;
         // a known weak model keeps its weak picture
         assert_eq!(
-            picture_on(Vulkan, IntegratedGpu, "Samsung Xclipse 940", None, true, false),
+            picture_on(
+                Vulkan,
+                IntegratedGpu,
+                "Samsung Xclipse 940",
+                None,
+                true,
+                false
+            ),
             Picture::MidAndroid
         );
         assert_eq!(
@@ -2145,7 +2205,11 @@ mod tests {
                 "{name}"
             );
             let c = ceiling_for(Vulkan, DiscreteGpu, name, Some(vram), false);
-            assert_eq!((c.msaa, c.shadow_size, c.anisotropy), (8, 8192, 16), "{name}");
+            assert_eq!(
+                (c.msaa, c.shadow_size, c.anisotropy),
+                (8, 8192, 16),
+                "{name}"
+            );
         }
         for (name, rt) in [
             ("AMD Radeon RX 6600", false),

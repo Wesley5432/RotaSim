@@ -648,9 +648,24 @@ mod tests {
     #[test]
     fn a_saved_adapter_is_found_by_id_and_by_name_as_reserve() {
         let line = saved_adapter_line(0x10de, 0x28e0, "NVIDIA GeForce RTX 4070 Laptop GPU");
-        assert!(saved_adapter_matches(&line, 0x10de, 0x28e0, "renamed by a driver"));
-        assert!(!saved_adapter_matches(&line, 0x8086, 0x46a6, "Intel(R) Iris(R) Xe Graphics"));
-        assert!(saved_adapter_matches(&line, 0, 0, "nvidia geforce rtx 4070 laptop gpu"));
+        assert!(saved_adapter_matches(
+            &line,
+            0x10de,
+            0x28e0,
+            "renamed by a driver"
+        ));
+        assert!(!saved_adapter_matches(
+            &line,
+            0x8086,
+            0x46a6,
+            "Intel(R) Iris(R) Xe Graphics"
+        ));
+        assert!(saved_adapter_matches(
+            &line,
+            0,
+            0,
+            "nvidia geforce rtx 4070 laptop gpu"
+        ));
         assert!(!saved_adapter_matches("", 0x10de, 0x28e0, "x"));
         // real strings: Meteor Lake's Arc with no model is strong integrated,
         // a generic Radeon name tells nothing

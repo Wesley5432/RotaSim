@@ -72,7 +72,12 @@ impl Renderer {
                 crate::pc_gpu::saved_adapter_matches(line, info.vendor, info.device, &info.name)
             })
         };
-        v.sort_by_key(|a| (std::cmp::Reverse(remembered(a)), std::cmp::Reverse(score(a))));
+        v.sort_by_key(|a| {
+            (
+                std::cmp::Reverse(remembered(a)),
+                std::cmp::Reverse(score(a)),
+            )
+        });
         if v.len() > 1 {
             let first = v[0].get_info();
             log::info!(
