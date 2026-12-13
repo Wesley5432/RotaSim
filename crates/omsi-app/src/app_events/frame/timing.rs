@@ -321,6 +321,24 @@ impl App {
                         }
                     }
                 }
+                // the AO the governor lowered is given back once the card keeps up
+                // again (four fast readings in a row, as the render scale recovers)
+                self.perf.governor_good = if fps >= 50.0 { self.perf.governor_good + 1 } else { 0 };
+                if self.perf.governor_good >= 4 {
+                    self.perf.governor_good = 0;
+                    if let Some(what) = self.renderer.as_mut().and_then(|r| r.recover_ao()) {
+                        log::info!("frame rate {fps:.0} fps: {what}");
+                        self.service_msg = Some((format!("A placa de vídeo voltou a acompanhar: {what}."), 4.0));
+                    }
+                }
+                // a downgrade the renderer had to make is said on screen, not only
+                // logged (kept queued while another message is showing)
+                if self.service_msg.is_none() {
+                    let notices = omsi_render::take_downgrade_notices();
+                    if !notices.is_empty() {
+                        self.service_msg = Some((notices.join(" "), 8.0));
+                    }
+                }
                 self.thermal_frame(cooling);
             }
         }
