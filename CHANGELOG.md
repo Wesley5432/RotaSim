@@ -10,6 +10,22 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased (RotaSim)
 
+- **openOMSI 0.3.60 improvements, adapted to RotaSim** (thanks to the openOMSI project):
+  the Android loading crash on Mali devices is fixed by construction (the loading bar
+  draws through wgpu only), nearby scenery textures and vehicle mipmaps recover under
+  memory pressure, dry glass and daytime lamps cost less, road markings stay clear at
+  low anisotropic filtering, and mirror budgets are honoured. A braked bus stays put
+  (turned wheels, ice), articulated buses no longer gain speed from the rear section
+  in a bend, pushing an AI car adds no repeated energy, and puddle grip reads the
+  current wetness. Passengers spawn and alight correctly after saves, stuck timetable
+  buses give up instead of blocking, traffic density follows weekday, holiday and
+  rush hour, and the sun follows map/METAR coordinates with roads drying by air, sun
+  and wind. Camera arrows hold to look, more shortcuts rebind, own-bus/radio/
+  announcement volumes are separate, maps can be starred and a random bus picked.
+  RotaSim keeps its realistic road physics as the default and passenger mass off by
+  default; the openOMSI loading-screen branding, Steam downloads and expanded plugin
+  access were not adopted.
+
 - **New ways to play: app driver and trucker** - an example plugin,
   [`docs/examples/plugins/modos_de_jogo`](docs/examples/plugins/modos_de_jogo/README.md), adds
   *Modos de jogo* to the pause menu (or Ctrl+Shift+J). As an **app driver** you go online, accept
