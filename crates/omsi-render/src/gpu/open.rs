@@ -146,38 +146,21 @@ impl Renderer {
                 .unwrap_or_default()
         );
         if let Some(m) = mem {
-            let mb =
-                |b: Option<u64>| b.map_or_else(|| "-".to_string(), |b| format!("{} MB", b >> 20));
             log::info!(
                 "graphics memory as {:?} reports it: {} MB its own, {} MB shared, budget {}, in use {}",
                 info.backend,
                 m.dedicated_bytes >> 20,
                 m.shared_bytes >> 20,
-                mb(m.budget_bytes),
-                mb(m.usage_bytes)
+                mb_text(m.budget_bytes),
+                mb_text(m.usage_bytes)
             );
         }
         // The legacy Intel Windows Vulkan branch has repeatedly crashed inside igvk64.dll
         // while compiling the larger multisampled/SSAO pipeline set. This is a driver access
         // violation, so wgpu cannot turn it into a recoverable error. Start those adapters
         // with the conservative feature set instead. OMSI_INTEL_FULL_GPU=1 is useful for
-        // retesting after a driver update without rebuilding the game. Arc cards and Arc
-        // integrated (Xe-LPG) are not that branch and draw as asked now - they used to be
-        // capped like a UHD 620 - with the remembered fallback as the net if a driver
-        // still goes down.
-        if let Some(class) = crate::pc_gpu::describe(info.vendor, &info.name) {
-            log::info!("graphics chip class: {} - {class}", info.name);
-        }
-        #[cfg(target_os = "linux")]
-        if let Some(driver) =
-            crate::pc_gpu::linux_driver_label(&info.name, &info.driver, &info.driver_info)
-        {
-            log::info!(
-                "graphics driver: {driver} ({} {})",
-                info.driver,
-                info.driver_info
-            );
-        }
+        // retesting after a driver update without rebuilding the game (`log_chip`: Arc).
+        log_chip(&info);
         let intel_vulkan_safe = cfg!(windows)
             && info.backend == wgpu::Backend::Vulkan
             && crate::pc_gpu::intel_legacy_vulkan(info.vendor, &info.name)
@@ -1369,5 +1352,30 @@ fn new_gpu_errors(errors: pipelines::errors::ErrorFlags) -> GpuErrors {
         device_lost: errors.device_lost,
         refused_submits: errors.refused_submits,
         rejected: Default::default(),
+    }
+}
+
+/// Bytes as the memory log line writes them: `-` when the driver does not tell.
+fn mb_text(b: Option<u64>) -> String {
+    b.map_or_else(|| "-".to_string(), |b| format!("{} MB", b >> 20))
+}
+
+/// The chip's class and, on Linux, its driver, logged at the device's opening. Arc cards and
+/// Arc integrated (Xe-LPG) are not the legacy Intel Vulkan branch and draw as asked now - they
+/// used to be capped like a UHD 620 - with the remembered fallback as the net if a driver
+/// still goes down. Apart from `open_on`, which is at its size budget.
+fn log_chip(info: &wgpu::AdapterInfo) {
+    if let Some(class) = crate::pc_gpu::describe(info.vendor, &info.name) {
+        log::info!("graphics chip class: {} - {class}", info.name);
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(driver) =
+        crate::pc_gpu::linux_driver_label(&info.name, &info.driver, &info.driver_info)
+    {
+        log::info!(
+            "graphics driver: {driver} ({} {})",
+            info.driver,
+            info.driver_info
+        );
     }
 }
