@@ -579,10 +579,26 @@ fn the_interlock_holds_traction_in_every_phase_but_rest() {
             assert_eq!(tt(900.0, on, 0.0), 0.0, "phase {n}: no drive forwards");
             assert_eq!(tt(-900.0, on, 0.0), 0.0, "phase {n}: no drive in reverse");
             // rolling: what speeds it up goes, what holds it back stays
-            assert_eq!(tt(900.0, on, 0.5), 0.0, "phase {n}: no speeding up forwards");
-            assert_eq!(tt(-900.0, on, -0.5), 0.0, "phase {n}: no speeding up backwards");
-            assert_eq!(tt(-900.0, on, 0.5), -900.0, "phase {n}: braking forwards stays");
-            assert_eq!(tt(900.0, on, -0.5), 900.0, "phase {n}: braking backwards stays");
+            assert_eq!(
+                tt(900.0, on, 0.5),
+                0.0,
+                "phase {n}: no speeding up forwards"
+            );
+            assert_eq!(
+                tt(-900.0, on, -0.5),
+                0.0,
+                "phase {n}: no speeding up backwards"
+            );
+            assert_eq!(
+                tt(-900.0, on, 0.5),
+                -900.0,
+                "phase {n}: braking forwards stays"
+            );
+            assert_eq!(
+                tt(900.0, on, -0.5),
+                900.0,
+                "phase {n}: braking backwards stays"
+            );
         }
     }
 }
