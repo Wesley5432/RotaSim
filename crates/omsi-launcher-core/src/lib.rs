@@ -3276,7 +3276,6 @@ pub fn graphics_presets() -> [(&'static str, Value); 7] {
     let post_aa = ["fxaa", "smaa", "smaa", "smaa", "smaa", "smaa", "smaa"];
     std::array::from_fn(|i| {
         let low = i == 0;
-        // (AO `auto`: the chip decides; an old file's `ssao=1` still reads as `on`)
         let preset = json!({
             "graphics": graphics[i], "ray_tracing": i >= 5, "msaa": msaa[i], "anisotropy": anisotropy[i],
             "shadow_size": shadow[i], "clouds": true, "rain_quality": rain[i], "windy_trees": !low, "detailed_trees": !low,
