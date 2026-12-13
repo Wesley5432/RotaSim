@@ -3342,119 +3342,8 @@ pub fn graphics_presets() -> [(&'static str, Value); 7] {
     })
 }
 
-/// Normalize vehicle smoke visibility for the game, launcher and saved profiles.
-pub fn vehicle_smoke(x: &str) -> &'static str {
-    match x.trim().to_ascii_lowercase().as_str() {
-        "player" | "player_only" => "player",
-        "off" | "none" => "off",
-        _ => "all",
-    }
-}
-
-/// The wet roads' reflections: `off` or `low`, else `high` (as the game reads its `puddles`).
-pub fn puddles(x: &str) -> &'static str {
-    match x.trim().to_ascii_lowercase().as_str() {
-        "off" | "0" | "none" => "off",
-        "low" => "low",
-        _ => "high",
-    }
-}
-
-/// The post anti-aliasing: `off`, `smaa`, else `fxaa` (as the game's `settings::post_aa`;
-/// a file without the line keeps the default, SMAA, in `graphics_and_interface_defaults`).
-fn post_aa(x: &str) -> &'static str {
-    match x.trim().to_ascii_lowercase().as_str() {
-        "off" | "0" | "none" | "false" => "off",
-        "smaa" => "smaa",
-        _ => "fxaa",
-    }
-}
-
-/// How far smaller things cast shadows (#3053): `far` or `farthest`, else `normal`.
-pub fn shadow_distance(x: &str) -> &'static str {
-    match x.trim().to_ascii_lowercase().as_str() {
-        "far" => "far",
-        "farthest" => "farthest",
-        _ => "normal",
-    }
-}
-
-/// The enhanced clouds' quality: `low`, else `high` (as the game's `settings::cloud_quality`).
-fn cloud_quality(x: &str) -> &'static str {
-    if x.trim().eq_ignore_ascii_case("low") {
-        "low"
-    } else {
-        "high"
-    }
-}
-
-/// Which lights cast shadows: `off` or `all`, else `street` (as the game's `settings::light_shadows`).
-fn light_shadows(x: &str) -> &'static str {
-    match x.trim().to_ascii_lowercase().as_str() {
-        "off" | "0" | "none" | "false" => "off",
-        "all" | "2" | "every" | "max" => "all",
-        _ => "street",
-    }
-}
-
-/// The ambient occlusion: `on` or `off`, else `auto` (as the game's
-/// `settings::ssao_mode`; the old boolean's 1 migrates to `auto`, its 0 to `off`).
-fn ssao_mode(x: &str) -> &'static str {
-    match x.trim().to_ascii_lowercase().as_str() {
-        "on" | "true" | "yes" => "on",
-        "off" | "0" | "false" | "no" => "off",
-        _ => "auto",
-    }
-}
-
-/// The `ssao` line's word for a settings value, the old boolean included.
-fn ssao_word(v: &Value) -> &'static str {
-    match v.get("ssao") {
-        Some(Value::Bool(true)) => "auto",
-        Some(Value::Bool(false)) => "off",
-        Some(Value::String(x)) => ssao_mode(x),
-        _ => "auto",
-    }
-}
-
-/// The street-scale light: `on` or `off`, else `auto` (as the game's `settings::street_light`).
-fn street_light(x: &str) -> &'static str {
-    match x.trim().to_ascii_lowercase().as_str() {
-        "on" | "1" | "true" => "on",
-        "off" | "0" | "false" => "off",
-        _ => "auto",
-    }
-}
-
-/// The rain's quality: `medium` or `low`, else `high` (as the game's `settings::rain_quality`).
-fn rain_quality(x: &str) -> &'static str {
-    match x.trim().to_ascii_lowercase().as_str() {
-        "medium" => "medium",
-        "low" => "low",
-        _ => "high",
-    }
-}
-
-/// How often the mirrors are drawn: `off`, `eco` or `full`, also from OMSI's
-/// `performance_realreflexions` (none, economy, full).
-fn mirror_refresh(x: &str) -> &'static str {
-    match x.trim().to_ascii_lowercase().as_str() {
-        "off" | "none" => "off",
-        "eco" | "economy" => "eco",
-        "every" | "every_frame" => "every",
-        _ => "full",
-    }
-}
-
-/// How the mirrors are shaded in the Enhanced pictures: `standard` (the plain light) or
-/// `enhanced` (as the window's picture).
-fn mirror_quality(x: &str) -> &'static str {
-    if x.trim().eq_ignore_ascii_case("enhanced") {
-        "enhanced"
-    } else {
-        "standard"
-    }
-}
+mod setting_words;
+pub use setting_words::*;
 
 pub fn perf_overlay_mode(value: &str) -> &'static str {
     match value.trim().to_ascii_lowercase().as_str() {
@@ -3962,69 +3851,13 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .unwrap_or(1.0)
                 )
             }
-            "triple_fov_deg" => {
-                v[&k] = json!(
-                    val.parse::<f64>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .map(|x| if x < 20.0 { 0.0 } else { x.min(120.0) })
-                        .unwrap_or(0.0)
-                )
-            }
-            "triple_width_mm" => {
-                v[&k] = json!(
-                    val.parse::<f64>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .map(|x| x.clamp(200.0, 2000.0))
-                        .unwrap_or(600.0)
-                )
-            }
-            "triple_distance_mm" => {
-                v[&k] = json!(
-                    val.parse::<f64>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .map(|x| x.clamp(200.0, 3000.0))
-                        .unwrap_or(650.0)
-                )
-            }
-            "triple_bezel_mm" => {
-                v[&k] = json!(
-                    val.parse::<f64>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .map(|x| x.clamp(0.0, 100.0))
-                        .unwrap_or(0.0)
-                )
-            }
-            "triple_left_angle_deg" => {
-                v[&k] = json!(
-                    val.parse::<f64>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .map(|x| x.clamp(0.0, 90.0))
-                        .unwrap_or(45.0)
-                )
-            }
-            "triple_right_angle_deg" => {
-                v[&k] = json!(
-                    val.parse::<f64>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .map(|x| x.clamp(0.0, 90.0))
-                        .unwrap_or(45.0)
-                )
-            }
-            "triple_eye_height_mm" => {
-                v[&k] = json!(
-                    val.parse::<f64>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .map(|x| x.clamp(-500.0, 500.0))
-                        .unwrap_or(0.0)
-                )
-            }
+            "triple_fov_deg"
+            | "triple_width_mm"
+            | "triple_distance_mm"
+            | "triple_bezel_mm"
+            | "triple_left_angle_deg"
+            | "triple_right_angle_deg"
+            | "triple_eye_height_mm" => v[&k] = json!(triple_value(&k, val)),
             "vr_scale" => {
                 v[&k] = json!(
                     val.parse::<f64>()
@@ -5510,16 +5343,11 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         "pad_steer_smooth={}\n",
         f("pad_steer_smooth", 120.0).clamp(0.0, 300.0)
     ));
-    let triple_fov = f("triple_fov_deg", 0.0);
     text.push_str(&format!(
         "triple_hud_center={}\nhud_safe_area={}\ntriple_fov_deg={}\n",
         b("triple_hud_center", true),
         b("hud_safe_area", false),
-        if triple_fov < 20.0 {
-            0.0
-        } else {
-            triple_fov.min(120.0)
-        }
+        triple_fov(f("triple_fov_deg", 0.0))
     ));
     text.push_str(&format!(
         "triple_screen={}\ntriple_span={}\n",
@@ -5660,12 +5488,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("pax_no_ticket", false)
     ));
     push_announce_settings(&mut text, &b, &f);
-    text.push_str(&format!(
-        "triple_left_angle_deg={}\ntriple_right_angle_deg={}\ntriple_eye_height_mm={}\n",
-        f("triple_left_angle_deg", 45.0).clamp(0.0, 90.0),
-        f("triple_right_angle_deg", 45.0).clamp(0.0, 90.0),
-        f("triple_eye_height_mm", 0.0).clamp(-500.0, 500.0)
-    ));
+    text.push_str(&triple_angles_text(&f));
     text.push_str(&format!(
         "photo_mode={}\n",
         if v.get("photo_mode").and_then(|x| x.as_str()) == Some("advanced") {
@@ -5862,15 +5685,7 @@ pub fn check_join(text: &str) -> Value {
 /// How the desktop launcher (`rotasim-launcher-app`) ends when it cannot show its window,
 /// read by the game's start guard (omsi-guard's `launcher_link`), which then tells the player
 /// what to do and offers the game's own menu instead. A panic still ends it with Rust's 101.
-pub mod launcher_exit {
-    /// The web view did not start (WebView2 or WebKitGTK refused the window).
-    pub const WEBVIEW_FAILED: i32 = 3;
-    /// Windows has no usable WebView2 runtime (none registered, or its files are gone).
-    pub const WEBVIEW_MISSING: i32 = 4;
-    /// Set by a launcher started on its own when it hands the failure to the game program:
-    /// what went wrong, in English, for the guard's message.
-    pub const FAILED_ENV: &str = "OPENOMSI_LAUNCHER_FAILED";
-}
+pub mod launcher_exit;
 
 /// The launcher's log: ~/.rotasim/launcher.log (on Windows in the openOMSI data folder).
 pub fn launcher_log_path() -> std::path::PathBuf {

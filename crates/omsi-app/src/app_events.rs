@@ -123,6 +123,28 @@ fn window_event_during_graphics_apply(event: &WindowEvent) -> bool {
     )
 }
 
+impl App {
+    /// An event a graphics change or a session's build in progress holds back (all but
+    /// drawing, closing, resizing and focus: `window_event_during_graphics_apply`).
+    /// Apart from `window_event`, which is at its size budget.
+    fn held_in_apply(&self, event: &WindowEvent) -> bool {
+        (self.menus.graphics_apply.is_some() || self.gfx.session_build.is_some())
+            && !window_event_during_graphics_apply(event)
+    }
+
+    /// A redraw: the window's start, the map's opening, the session's setup or a graphics
+    /// change in progress goes on, else the frame is drawn.
+    fn redraw(&mut self, event_loop: &ActiveEventLoop) {
+        if !self.drive_window_start(event_loop)
+            && !self.drive_map_opening(event_loop)
+            && !self.drive_session_setup(event_loop)
+            && !crate::game_lists::drive_graphics_apply(self, event_loop)
+        {
+            self.frame(event_loop);
+        }
+    }
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         self.resumed_impl(event_loop);
@@ -143,12 +165,7 @@ impl ApplicationHandler for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
-        if self.process_permission_event(event_loop, &event) {
-            return;
-        }
-        if (self.menus.graphics_apply.is_some() || self.gfx.session_build.is_some())
-            && !window_event_during_graphics_apply(&event)
-        {
+        if self.process_permission_event(event_loop, &event) || self.held_in_apply(&event) {
             return;
         }
         match event {
@@ -540,15 +557,7 @@ impl ApplicationHandler for App {
             // a finger (a phone; see touch.rs)
             WindowEvent::Touch(t) => self.on_touch(event_loop, t),
             // (while the renderer is still being built, the window's start goes on instead)
-            WindowEvent::RedrawRequested => {
-                if !self.drive_window_start(event_loop)
-                    && !self.drive_map_opening(event_loop)
-                    && !self.drive_session_setup(event_loop)
-                    && !crate::game_lists::drive_graphics_apply(self, event_loop)
-                {
-                    self.frame(event_loop);
-                }
-            }
+            WindowEvent::RedrawRequested => self.redraw(event_loop),
             _ => {}
         }
     }
