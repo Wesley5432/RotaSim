@@ -662,7 +662,10 @@ fn applying_a_preset_preserves_manual_choices() {
                 assert_eq!(v[*k], landed[0][*k], "{name}: {k} depends on the way there");
             }
         }
-        assert_eq!(landed[0]["upscaler"], "dlss", "{name}: the player's upscaler stands");
+        assert_eq!(
+            landed[0]["upscaler"], "dlss",
+            "{name}: the player's upscaler stands"
+        );
         assert_eq!(landed[0]["frame_generation"], "dlss2x", "{name}");
     }
     // Photorealistic -> Ultra in particular: the top level's own switches stand
@@ -715,7 +718,11 @@ fn applying_a_preset_preserves_manual_choices() {
 /// becomes `on` once and stays `on`; saving the saved file changes nothing.
 #[test]
 fn ssao_migration_is_idempotent() {
-    for (file, want) in [("ssao=1\n", "on"), ("ssao=0\n", "off"), ("ssao=auto\n", "auto")] {
+    for (file, want) in [
+        ("ssao=1\n", "on"),
+        ("ssao=0\n", "off"),
+        ("ssao=auto\n", "auto"),
+    ] {
         let v = settings_from_text(Some(file));
         assert_eq!(v["ssao"], want, "{file}");
         let saved = settings_to_text(&v, Some(file));

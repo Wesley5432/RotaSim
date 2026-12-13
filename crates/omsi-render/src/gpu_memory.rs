@@ -601,12 +601,24 @@ impl Ceiling {
     pub fn respecting(mut self, options: &RenderOptions) -> Ceiling {
         use crate::ExplicitGraphics as E;
         let e = options.explicit;
-        if e.has(E::MSAA) && !self.msaa_hard { self.msaa = self.msaa.max(options.msaa); }
-        if e.has(E::ANISOTROPY) { self.anisotropy = self.anisotropy.max(options.anisotropy); }
-        if e.has(E::SHADOW_SIZE) { self.shadow_size = self.shadow_size.max(options.shadow_size); }
-        if e.has(E::SSAO) && self.ao_max != AoQuality::Off { self.ao_max = AoQuality::Full; }
-        if e.has(E::PUDDLE_REFLECTIONS) { self.puddle_reflections = true; }
-        if e.has(E::RAY_TRACING) && self.ray_tracing { self.rt_reduced = false; }
+        if e.has(E::MSAA) && !self.msaa_hard {
+            self.msaa = self.msaa.max(options.msaa);
+        }
+        if e.has(E::ANISOTROPY) {
+            self.anisotropy = self.anisotropy.max(options.anisotropy);
+        }
+        if e.has(E::SHADOW_SIZE) {
+            self.shadow_size = self.shadow_size.max(options.shadow_size);
+        }
+        if e.has(E::SSAO) && self.ao_max != AoQuality::Off {
+            self.ao_max = AoQuality::Full;
+        }
+        if e.has(E::PUDDLE_REFLECTIONS) {
+            self.puddle_reflections = true;
+        }
+        if e.has(E::RAY_TRACING) && self.ray_tracing {
+            self.rt_reduced = false;
+        }
         self
     }
 }
@@ -623,12 +635,16 @@ struct NoticeQueue {
 impl NoticeQueue {
     /// Queue `text` under `reason`, once per session: true when it was queued.
     fn push(&mut self, reason: &'static str, text: String) -> bool {
-        if self.seen.contains(&reason) { return false; }
+        if self.seen.contains(&reason) {
+            return false;
+        }
         self.seen.push(reason);
         self.pending.push(text);
         true
     }
-    fn take(&mut self) -> Vec<String> { std::mem::take(&mut self.pending) }
+    fn take(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.pending)
+    }
 }
 
 static NOTICES: std::sync::Mutex<NoticeQueue> = std::sync::Mutex::new(NoticeQueue {
@@ -658,25 +674,52 @@ fn downgrade_notices(
 ) -> Vec<(&'static str, String)> {
     let mut notices = Vec::new();
     if result.msaa < asked.msaa {
-        notices.push(("msaa", format!("MSAA reduzido para {}x nesta placa (ajuste em Configurações → Gráficos).", result.msaa)));
+        notices.push((
+            "msaa",
+            format!(
+                "MSAA reduzido para {}x nesta placa (ajuste em Configurações → Gráficos).",
+                result.msaa
+            ),
+        ));
     }
     if result.anisotropy < asked.anisotropy {
-        notices.push(("anisotropy", format!("Filtro anisotrópico reduzido para {}x nesta placa.", result.anisotropy)));
+        notices.push((
+            "anisotropy",
+            format!(
+                "Filtro anisotrópico reduzido para {}x nesta placa.",
+                result.anisotropy
+            ),
+        ));
     }
     if result.shadow_size < asked.shadow_size {
-        notices.push(("shadow", format!("Sombras reduzidas para {} nesta placa.", result.shadow_size)));
+        notices.push((
+            "shadow",
+            format!("Sombras reduzidas para {} nesta placa.", result.shadow_size),
+        ));
     }
     if asked.ssao_mode == AoMode::On && result.ssao_quality < AoQuality::Full {
-        notices.push(("ssao", "Oclusão de ambiente (SSAO) reduzida nesta placa.".into()));
+        notices.push((
+            "ssao",
+            "Oclusão de ambiente (SSAO) reduzida nesta placa.".into(),
+        ));
     }
     if asked.puddle_reflections && !result.puddle_reflections {
-        notices.push(("puddle", "Reflexos nas poças desligados nesta placa.".into()));
+        notices.push((
+            "puddle",
+            "Reflexos nas poças desligados nesta placa.".into(),
+        ));
     }
     if asked.ray_tracing && !result.ray_tracing {
-        notices.push(("ray_tracing", "Ray tracing desligado nesta placa (proteção contra falha do driver).".into()));
+        notices.push((
+            "ray_tracing",
+            "Ray tracing desligado nesta placa (proteção contra falha do driver).".into(),
+        ));
     }
     if !smaa_kept && asked.explicit.has(crate::ExplicitGraphics::SMAA) {
-        notices.push(("smaa", "SMAA indisponível neste aparelho: usando FXAA.".into()));
+        notices.push((
+            "smaa",
+            "SMAA indisponível neste aparelho: usando FXAA.".into(),
+        ));
     }
     notices
 }
@@ -1900,31 +1943,84 @@ mod tests {
     fn a_manual_choice_is_never_downgraded_by_the_tier() {
         use crate::ExplicitGraphics as E;
         let info = wgpu::AdapterInfo {
-            name: "AMD Radeon 780M Graphics".into(), vendor: 0x1002, device: 0,
-            device_type: DeviceType::IntegratedGpu, device_pci_bus_id: String::new(),
-            driver: String::new(), driver_info: String::new(), backend: Backend::Vulkan,
-            subgroup_min_size: 0, subgroup_max_size: 0, transient_saves_memory: false,
+            name: "AMD Radeon 780M Graphics".into(),
+            vendor: 0x1002,
+            device: 0,
+            device_type: DeviceType::IntegratedGpu,
+            device_pci_bus_id: String::new(),
+            driver: String::new(),
+            driver_info: String::new(),
+            backend: Backend::Vulkan,
+            subgroup_min_size: 0,
+            subgroup_max_size: 0,
+            transient_saves_memory: false,
         };
         let asked = super::RenderOptions {
-            msaa: 4, anisotropy: 16, shadow_size: 4096, ssao: true,
-            ssao_mode: AoMode::On, ssao_quality: AoQuality::Full,
-            puddle_reflections: true, ray_tracing: true,
-            explicit: E(E::MSAA | E::ANISOTROPY | E::SHADOW_SIZE | E::SSAO | E::PUDDLE_REFLECTIONS | E::RAY_TRACING),
+            msaa: 4,
+            anisotropy: 16,
+            shadow_size: 4096,
+            ssao: true,
+            ssao_mode: AoMode::On,
+            ssao_quality: AoQuality::Full,
+            puddle_reflections: true,
+            ray_tracing: true,
+            explicit: E(E::MSAA
+                | E::ANISOTROPY
+                | E::SHADOW_SIZE
+                | E::SSAO
+                | E::PUDDLE_REFLECTIONS
+                | E::RAY_TRACING),
             ..super::RenderOptions::default()
         };
         let o = lighter_picture_on(&info, Some(8192), asked, false, false);
-        assert_eq!((o.msaa, o.anisotropy, o.shadow_size), (4, 16, 4096), "as set by hand");
+        assert_eq!(
+            (o.msaa, o.anisotropy, o.shadow_size),
+            (4, 16, 4096),
+            "as set by hand"
+        );
         assert_eq!(o.ssao_quality, AoQuality::Full);
         assert!(o.puddle_reflections);
-        assert!(!o.ray_tracing, "RT on a shared chip lost the device: hard protection");
+        assert!(
+            !o.ray_tracing,
+            "RT on a shared chip lost the device: hard protection"
+        );
         // the same picture without the manual mark: the tier caps it as before
-        let o = lighter_picture_on(&info, Some(8192), super::RenderOptions { explicit: E::default(), ..asked }, false, false);
+        let o = lighter_picture_on(
+            &info,
+            Some(8192),
+            super::RenderOptions {
+                explicit: E::default(),
+                ..asked
+            },
+            false,
+            false,
+        );
         assert_eq!((o.msaa, o.anisotropy, o.shadow_size), (1, 4, 1024));
         assert_eq!(o.ssao_quality, AoQuality::Cheap);
         assert!(!o.puddle_reflections);
         // SMAA: desktop Weak keeps it, weak Android falls to FXAA
-        assert!(ceiling_for(Backend::Vulkan, DeviceType::IntegratedGpu, "AMD Radeon 780M", Some(8192), false).smaa);
-        assert!(!ceiling_on(Backend::Vulkan, DeviceType::IntegratedGpu, "Mali-G52", None, false, true, false).smaa);
+        assert!(
+            ceiling_for(
+                Backend::Vulkan,
+                DeviceType::IntegratedGpu,
+                "AMD Radeon 780M",
+                Some(8192),
+                false
+            )
+            .smaa
+        );
+        assert!(
+            !ceiling_on(
+                Backend::Vulkan,
+                DeviceType::IntegratedGpu,
+                "Mali-G52",
+                None,
+                false,
+                true,
+                false
+            )
+            .smaa
+        );
     }
 
     /// A notice only on a real fallback, with its reason, once per session:
@@ -1934,28 +2030,50 @@ mod tests {
     fn a_notice_only_on_a_real_fallback_once_per_reason() {
         use crate::ExplicitGraphics as E;
         let asked = super::RenderOptions {
-            msaa: 4, ssao: true, ssao_mode: AoMode::On,
-            ssao_quality: AoQuality::Full, explicit: E(E::SMAA),
+            msaa: 4,
+            ssao: true,
+            ssao_mode: AoMode::On,
+            ssao_quality: AoQuality::Full,
+            explicit: E(E::SMAA),
             ..super::RenderOptions::default()
         };
-        assert!(downgrade_notices(&asked, &asked, true).is_empty(), "no fallback, no notice");
+        assert!(
+            downgrade_notices(&asked, &asked, true).is_empty(),
+            "no fallback, no notice"
+        );
         let lowered = super::RenderOptions {
-            msaa: 1, ssao_quality: AoQuality::Cheap, ..asked
+            msaa: 1,
+            ssao_quality: AoQuality::Cheap,
+            ..asked
         };
         let notices = downgrade_notices(&asked, &lowered, false);
         let reasons: Vec<_> = notices.iter().map(|(r, _)| *r).collect();
         assert_eq!(reasons, ["msaa", "ssao", "smaa"]);
         assert!(notices.iter().all(|(_, text)| !text.is_empty()));
         // auto resolving cheap is the chip deciding as asked; FXAA chosen is the player's
-        let auto = super::RenderOptions { ssao_mode: AoMode::Auto, explicit: E::default(), ..asked };
-        assert!(downgrade_notices(&auto, &lowered, false).iter().all(|(r, _)| *r == "msaa"));
+        let auto = super::RenderOptions {
+            ssao_mode: AoMode::Auto,
+            explicit: E::default(),
+            ..asked
+        };
+        assert!(
+            downgrade_notices(&auto, &lowered, false)
+                .iter()
+                .all(|(r, _)| *r == "msaa")
+        );
         let mut queue = NoticeQueue::default();
         assert!(queue.push("msaa", "uma".into()));
         assert!(!queue.push("msaa", "outra".into()), "once per session");
-        assert!(queue.push("ssao", "outra".into()), "another reason is another notice");
+        assert!(
+            queue.push("ssao", "outra".into()),
+            "another reason is another notice"
+        );
         assert_eq!(queue.take(), ["uma", "outra"]);
         assert!(queue.take().is_empty());
-        assert!(!queue.push("msaa", "de novo".into()), "drained is not forgotten");
+        assert!(
+            !queue.push("msaa", "de novo".into()),
+            "drained is not forgotten"
+        );
     }
 
     /// Governor AO recovery is bounded: two restorations a session, then the
@@ -1967,10 +2085,19 @@ mod tests {
         let (q, n) = ao_recovery_step(q, AoQuality::Full, AoQuality::Full, n).unwrap();
         assert_eq!((q, n), (AoQuality::Full, AO_RECOVERY_ATTEMPTS));
         // lowered again after both attempts: no third restoration
-        assert_eq!(ao_recovery_step(AoQuality::Cheap, AoQuality::Full, AoQuality::Full, n), None);
+        assert_eq!(
+            ao_recovery_step(AoQuality::Cheap, AoQuality::Full, AoQuality::Full, n),
+            None
+        );
         // as asked, or held by the thermal cap: nothing to restore
-        assert_eq!(ao_recovery_step(AoQuality::Full, AoQuality::Full, AoQuality::Full, 0), None);
-        assert_eq!(ao_recovery_step(AoQuality::Off, AoQuality::Full, AoQuality::Off, 0), None);
+        assert_eq!(
+            ao_recovery_step(AoQuality::Full, AoQuality::Full, AoQuality::Full, 0),
+            None
+        );
+        assert_eq!(
+            ao_recovery_step(AoQuality::Off, AoQuality::Full, AoQuality::Off, 0),
+            None
+        );
     }
 
     /// `ssao=auto|on|off` against every tier: auto is full only on a card of its own,
@@ -2084,7 +2211,11 @@ mod tests {
         let reduced = rt_gate(true, 1920 * 1080, false);
         assert_eq!((reduced.refl_div, reduced.range), (3, 280.0));
         assert_eq!(rt_gate(false, 3840 * 2160, false), reduced, "4K");
-        assert_eq!(rt_gate(false, 3440 * 1440, false), reduced, "ultrawide 1440p is 4.95 Mpx");
+        assert_eq!(
+            rt_gate(false, 3440 * 1440, false),
+            reduced,
+            "ultrawide 1440p is 4.95 Mpx"
+        );
         // the full-reflections switch still wins the divisor, not the range
         let asked = rt_gate(true, 3840 * 2160, true);
         assert_eq!((asked.refl_div, asked.range), (1, 280.0));
