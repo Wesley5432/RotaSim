@@ -136,6 +136,18 @@ pub fn section_roll_deg(lateral_accel: f32, anti_roll: f32) -> f32 {
     (-lateral_accel / 9.81 * scale).clamp(-6.0, 6.0)
 }
 
+impl super::CoupledPart {
+    /// The share of the drive the anti-jackknife protection leaves this part's driven axle
+    /// (`drive_scale`; 0, a part built without it, drives as before).
+    pub(super) fn traction_scale(&self) -> f32 {
+        if self.drive_scale > 0.0 {
+            self.drive_scale.clamp(0.35, 1.0)
+        } else {
+            1.0
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

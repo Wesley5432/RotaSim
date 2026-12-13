@@ -677,5 +677,9 @@ pub(super) fn tuned_wheel_force(
 mod ffb_tests;
 
 #[cfg(test)]
+#[path = "ffb_feel_tests.rs"]
+mod ffb_feel_tests;
+
+#[cfg(test)]
 #[path = "curb_kick_tests.rs"]
 mod curb_kick_tests;

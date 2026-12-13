@@ -685,11 +685,7 @@ impl RigidBody {
                 let share = part_fwd.dot(fwd_flat).max(0.0);
                 let r_world = rot.mul_vec3(d.point - cog);
                 // (the part's driven wheels turn, and may spin, at its own speed over the road)
-                let drive_scale = if d.drive_scale > 0.0 {
-                    d.drive_scale.clamp(0.35, 1.0)
-                } else {
-                    1.0
-                };
+                let drive_scale = d.traction_scale();
                 let drive = d.drive_step(
                     drive_torque * drive_scale / d.radius.max(0.1) / driven,
                     friction,
