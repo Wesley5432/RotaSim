@@ -9,7 +9,8 @@ pub(super) fn fit_upgrade(data: &Arc<TextureData>, allowed: u64) -> Option<Arc<T
             return None;
         }
         let mut small = omsi_render::fit_texture(&upload, side / 2)?;
-        if small.format.is_compressed() && (small.width % 4 != 0 || small.height % 4 != 0) {
+        let (bw, bh) = small.format.block_size();
+        if small.format.is_compressed() && (small.width % bw != 0 || small.height % bh != 0) {
             let rgba =
                 small
                     .format

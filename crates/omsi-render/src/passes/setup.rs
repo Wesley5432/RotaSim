@@ -229,7 +229,13 @@ impl Renderer {
             && !(lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced)
             && !env.no_fxaa
         {
+            let tier = if ceiling().is_some_and(|c| !c.smaa) {
+                PostAaTier::Weak
+            } else {
+                PostAaTier::Full
+            };
             let smaa_available = classic_choice == PostAaChoice::Smaa
+                && tier == PostAaTier::Full
                 && self.format.is_srgb()
                 && !gl_backend()
                 && self.smaa_ready();
@@ -238,6 +244,7 @@ impl Renderer {
                 self.options.msaa,
                 classic_choice,
                 smaa_available,
+                tier,
             )
         } else {
             PostAaEffect::None

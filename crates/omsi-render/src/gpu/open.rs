@@ -348,16 +348,37 @@ impl Renderer {
         let bc = device
             .features()
             .contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
+        let astc = device
+            .features()
+            .contains(wgpu::Features::TEXTURE_COMPRESSION_ASTC);
+        let etc2 = device
+            .features()
+            .contains(wgpu::Features::TEXTURE_COMPRESSION_ETC2);
         let compress =
             bc && options.compress_textures && !omsi_cfg::flags::OMSI_NO_TEXCOMPRESS.is_set();
         let halve = halves_plain(adapter.features(), &options);
         if auxiliary_context().is_none() {
-            omsi_texture::set_gpu_options(omsi_texture::GpuOptions { bc, compress });
+            omsi_texture::set_gpu_options(omsi_texture::GpuOptions {
+                bc,
+                compress,
+                astc,
+                etc2,
+            });
             #[cfg(test)]
             ADAPTER_PUBLISHED.with(|n| n.set(n.get() + 1));
             omsi_texture::gpu::set_halve_plain(halve);
         }
-        log_device_options(&info, format, &options, adapter_table, bc, compress, halve);
+        log_device_options(
+            &info,
+            format,
+            &options,
+            adapter_table,
+            bc,
+            compress,
+            halve,
+            astc,
+            etc2,
+        );
         // Every pipeline is built under an error scope of every kind and the renderer built
         // again with less where one fails: without multisampling (a driver whose table
         // promises more than it takes), then without the pipelines a picture can do without
@@ -393,6 +414,8 @@ fn log_device_options(
     bc: bool,
     compress: bool,
     halve: bool,
+    astc: bool,
+    etc2: bool,
 ) {
     log::info!(
         "renderer: {} ({:?}), {:?}, {}x MSAA{}, anisotropy {}, shadow map {}, SSAO {}, render scale {}, textures {}",
@@ -414,6 +437,9 @@ fn log_device_options(
             "auto".to_string()
         },
         match (bc, compress) {
+            (false, _) if halve && (astc || etc2) => {
+                "RGBA at half size, KTX ASTC/ETC2 as blocks (no BC on this device)"
+            }
             (false, _) if halve => "RGBA at half size (no BC on this device)",
             (false, _) => "RGBA (no BC on this device)",
             (true, false) => "DXT as blocks, others RGBA",
@@ -449,6 +475,17 @@ fn device_features(
     bool,
 ) {
     let mut limits = wgpu::Limits::default().using_resolution(adapter.limits());
+    // A Mali Vulkan driver is not asked for the largest storage-buffer and
+    // buffer sizes it advertises (the Intel precedent below, as a declared
+    // precaution - mali.rs): the WebGPU defaults are ample for what the
+    // renderer binds. The sampled-textures raise still applies.
+    let mali_conservative = crate::mali::conservative_limits(info.backend, info.vendor, &info.name);
+    if mali_conservative && !intel_vulkan_safe {
+        log::info!(
+            "{}: Mali Vulkan driver - conservative storage-buffer and buffer limits (the WebGPU defaults, not the advertised maxima)",
+            info.name
+        );
+    }
     if intel_vulkan_safe {
         // Do not request every large limit the Intel driver advertises. In particular,
         // asking for its maximum storage-buffer and buffer sizes makes 31.0.101.2141
@@ -456,8 +493,11 @@ fn device_features(
         // are ample for the renderer and stay on the driver's well-tested path.
         limits = wgpu::Limits::default().using_resolution(adapter.limits());
     } else {
-        limits.max_storage_buffer_binding_size = adapter.limits().max_storage_buffer_binding_size;
-        limits.max_buffer_size = adapter.limits().max_buffer_size;
+        if !mali_conservative {
+            limits.max_storage_buffer_binding_size =
+                adapter.limits().max_storage_buffer_binding_size;
+            limits.max_buffer_size = adapter.limits().max_buffer_size;
+        }
         limits.max_sampled_textures_per_shader_stage =
             limits.max_sampled_textures_per_shader_stage.max(
                 adapter
@@ -544,7 +584,10 @@ fn device_features(
     // OMSI_NO_BC=1 uploads everything as RGBA (the old way, for comparisons), and so does
     // the settings' `gpu_texture_compression` off
     if !omsi_cfg::flags::OMSI_NO_BC.is_set() && options.gpu_texture_compression {
-        required_features |= adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC;
+        required_features |= adapter.features()
+            & (wgpu::Features::TEXTURE_COMPRESSION_BC
+                | wgpu::Features::TEXTURE_COMPRESSION_ASTC
+                | wgpu::Features::TEXTURE_COMPRESSION_ETC2);
     } else if !options.gpu_texture_compression {
         log::info!(
             "GPU texture compression off in the settings: DXT/BC textures are decoded to RGBA"

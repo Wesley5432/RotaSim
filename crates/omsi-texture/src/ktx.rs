@@ -5,6 +5,7 @@
 
 use crate::Image;
 use crate::blocks::{self, Block};
+use crate::gpu::PixelFormat;
 
 const KTX1: &[u8; 12] = b"\xABKTX 11\xBB\r\n\x1A\n";
 const KTX2: &[u8; 12] = b"\xABKTX 20\xBB\r\n\x1A\n";
@@ -232,6 +233,42 @@ mod tests {
     }
 
     #[test]
+    fn a_ktx2_astc_chain_comes_out_as_blocks() {
+        // ASTC 6x6 sRGB (vk 165), 12x12 with two levels: 4 blocks, then 1
+        let mut b = vec![0u8; 80 + 2 * 24];
+        b[..12].copy_from_slice(KTX2);
+        b[12..16].copy_from_slice(&165u32.to_le_bytes());
+        b[20..24].copy_from_slice(&12u32.to_le_bytes());
+        b[24..28].copy_from_slice(&12u32.to_le_bytes());
+        b[40..44].copy_from_slice(&2u32.to_le_bytes());
+        let (l0, l1) = (b.len(), b.len() + 64);
+        b[80..88].copy_from_slice(&(l0 as u64).to_le_bytes());
+        b[88..96].copy_from_slice(&64u64.to_le_bytes());
+        b[104..112].copy_from_slice(&(l1 as u64).to_le_bytes());
+        b[112..120].copy_from_slice(&16u64.to_le_bytes());
+        b.extend_from_slice(&[7u8; 64]);
+        b.extend_from_slice(&[9u8; 16]);
+        let (format, w, h, levels) = compressed(&b).unwrap();
+        assert_eq!(format, PixelFormat::Astc(6, 6));
+        assert_eq!((w, h), (12, 12));
+        assert_eq!(levels.len(), 2);
+        assert_eq!(levels[0].len(), 64);
+        assert_eq!(levels[1], [9u8; 16]);
+        // a truncated level is no compressed texture at all
+        assert!(compressed(&b[..b.len() - 4]).is_none());
+        // a plain RGBA KTX is not blocks
+        let mut plain = vec![0u8; 104];
+        plain[..12].copy_from_slice(KTX2);
+        plain[12..16].copy_from_slice(&37u32.to_le_bytes());
+        plain[20..24].copy_from_slice(&2u32.to_le_bytes());
+        plain[24..28].copy_from_slice(&1u32.to_le_bytes());
+        plain[80..88].copy_from_slice(&104u64.to_le_bytes());
+        plain[88..96].copy_from_slice(&8u64.to_le_bytes());
+        plain.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7, 255]);
+        assert!(compressed(&plain).is_none());
+    }
+
+    #[test]
     fn a_ktx1_bc1_picture() {
         let mut b = vec![0u8; 64];
         b[..12].copy_from_slice(KTX1);
@@ -245,4 +282,76 @@ mod tests {
         let img = decode(&b).unwrap();
         assert_eq!(&img.rgba[..4], &[255, 0, 0, 255]);
     }
+}
+
+/// The block levels of a KTX file whose format a phone GPU takes as it is
+/// (ETC2 RGB / RGBA8, ASTC): format, size and every level the file carries,
+/// each cut to its exact block size. None for anything else - a plain
+/// picture, BC (the DDS path's business), ETC2 RGBA1/EAC (decoded as
+/// before), a truncated level - which the caller decodes to RGBA as it
+/// always did. Whether the levels may go up as blocks is the caller's
+/// decision (`gpu::ktx_blocks_upload`): the device must take the format and
+/// the file must carry a mip chain worth having.
+pub fn compressed(b: &[u8]) -> Option<(PixelFormat, u32, u32, Vec<Vec<u8>>)> {
+    let (kind, w, h, raw) = if b.starts_with(KTX2) {
+        let vk = u32_at(b, 12).ok()?;
+        let (w, h) = (
+            u32_at(b, 20).ok()? as usize,
+            (u32_at(b, 24).ok()? as usize).max(1),
+        );
+        if u32_at(b, 44).ok()? != 0 {
+            return None;
+        }
+        let count = (u32_at(b, 40).ok()?).max(1) as usize;
+        let mut raw = Vec::new();
+        for l in 0..count {
+            let at = 80 + l * 24;
+            let (off, len) = (
+                u64_at(b, at).ok()? as usize,
+                u64_at(b, at + 8).ok()? as usize,
+            );
+            raw.push(b.get(off..off.saturating_add(len))?);
+        }
+        (vk_kind(vk)?, w, h, raw)
+    } else if b.starts_with(KTX1) {
+        if u32_at(b, 12).ok()? != 0x0403_0201 {
+            return None;
+        }
+        let (gl_type, gl_format, internal) = (
+            u32_at(b, 16).ok()?,
+            u32_at(b, 24).ok()?,
+            u32_at(b, 28).ok()?,
+        );
+        let (w, h) = (
+            u32_at(b, 36).ok()? as usize,
+            (u32_at(b, 40).ok()? as usize).max(1),
+        );
+        let count = (u32_at(b, 56).ok()?).max(1) as usize;
+        let mut at = 64 + u32_at(b, 60).ok()? as usize;
+        let mut raw = Vec::new();
+        for _ in 0..count {
+            let size = u32_at(b, at).ok()? as usize;
+            raw.push(b.get(at + 4..at + 4 + size)?);
+            // each level's data is padded to a multiple of four bytes
+            at += 4 + size.div_ceil(4) * 4;
+        }
+        (gl_kind(gl_type, gl_format, internal)?, w, h, raw)
+    } else {
+        return None;
+    };
+    if w == 0 || w > crate::MAX_DIMENSION || h > crate::MAX_DIMENSION {
+        return None;
+    }
+    let format = match kind {
+        Kind::Block(Block::Etc2Rgb) => PixelFormat::Etc2Rgb,
+        Kind::Block(Block::Etc2Rgba8) => PixelFormat::Etc2Rgba8,
+        Kind::Block(Block::Astc(bw, bh)) => PixelFormat::Astc(bw, bh),
+        _ => return None,
+    };
+    let mut levels = Vec::new();
+    for (l, data) in raw.iter().enumerate() {
+        let need = format.level_bytes((w >> l).max(1) as u32, (h >> l).max(1) as u32);
+        levels.push(data.get(..need)?.to_vec());
+    }
+    Some((format, w as u32, h as u32, levels))
 }
