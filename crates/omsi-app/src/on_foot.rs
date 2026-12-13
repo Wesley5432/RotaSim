@@ -1599,7 +1599,12 @@ pub(crate) fn tick(cx: &mut OnFootCx, dt: f32) {
             dir -= right;
         }
         let run = key(KeyCode::ShiftLeft) || key(KeyCode::ShiftRight);
-        let want = dir.normalize_or_zero() * f.pace(run);
+        let mut want = dir.normalize_or_zero() * f.pace(run);
+        // a VR controller's stick: as far as it is pushed (the keys win when both are used)
+        let stick = cx.input.vr_walk.as_dvec2();
+        if want == DVec2::ZERO && stick != DVec2::ZERO {
+            want = (fwd * stick.y + right * stick.x) * f.pace(run);
+        }
         f.vel = approach_velocity(f.vel, want, dt64, f.grounded());
         if f.vel.length() < 0.02 && want == DVec2::ZERO {
             f.vel = DVec2::ZERO;

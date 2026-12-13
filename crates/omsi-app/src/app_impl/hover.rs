@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// How wide a VR controller's ray picks (radians): a hand held out shakes more than a mouse
+/// rests, and a cab switch is small.
+#[cfg(windows)]
+const HAND_SPREAD: f32 = 0.012;
+
 impl App {
     pub(crate) fn hud_size(&self) -> (f32, f32) {
         hud_size(&self.settings, &self.gfx)
@@ -16,6 +21,22 @@ impl App {
         cam: &Camera,
         size: (u32, u32),
     ) -> (glam::DVec3, glam::Vec3, f32) {
+        // a VR controller in hand points instead of the mouse (not at the menus, which the
+        // mouse still works)
+        #[cfg(windows)]
+        if let Some((o, d)) = self
+            .xr
+            .vr
+            .as_ref()
+            .and_then(|vr| vr.hand_ray())
+            .filter(|_| {
+                self.menus.game_menu.is_none()
+                    && self.menus.chooser.is_none()
+                    && matches!(self.view.as_str(), "driver" | "pax" | "foot")
+            })
+        {
+            return (o, d, HAND_SPREAD);
+        }
         #[cfg(windows)]
         if let Some(ray) = self
             .xr

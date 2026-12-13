@@ -295,6 +295,75 @@ impl App {
         }
     }
 
+    /// The VR controllers (`omsi_xr::hands`): the pointing hand's trigger presses the cab's
+    /// switches as the left mouse button does, its wrist drags what it holds, and its stick
+    /// walks. Made for a wheel and pedals: the hands are free for the cab while driving.
+    #[cfg(windows)]
+    pub(crate) fn vr_hands(&mut self) {
+        let Some(vr) = self.xr.vr.as_mut() else {
+            // (the headset switched off or lost: what a controller held is let go)
+            self.input.vr_walk = glam::Vec2::ZERO;
+            self.xr.vr_hand_ray = None;
+            self.vr_hand_release();
+            return;
+        };
+        let hands = vr.take_hand_input();
+        // (a dialog that takes the keyboard stops the stick too)
+        self.input.vr_walk = if self.has_process_permission_prompt() {
+            glam::Vec2::ZERO
+        } else {
+            hands.walk
+        };
+        let cab = hands.ray.is_some()
+            && self.menus.game_menu.is_none()
+            && self.menus.chooser.is_none()
+            && self.menus.placing.is_none()
+            && self.xr.vr_nav_edit.is_none()
+            && !self.menus.navigator.as_ref().is_some_and(|n| n.map_open())
+            && !self.shell_takes_mouse()
+            && !self.has_process_permission_prompt()
+            && matches!(self.view.as_str(), "driver" | "pax" | "foot");
+        if let Some(vr) = self.xr.vr.as_mut() {
+            vr.set_hand_pointing(cab);
+        }
+        if !cab {
+            // (a switch held when a menu opened, or the controller put down, is let go)
+            self.vr_hand_release();
+            return;
+        }
+        if hands.ray != self.xr.vr_hand_ray {
+            self.xr.vr_hand_ray = hands.ray;
+            self.update_hover();
+        }
+        // The trigger goes straight to the cab (`hand_click`), not through `left_button`:
+        // the desktop cursor's panels (the developer tools, a mirror being placed, the
+        // MileZero card, the navigator) are not where the controller points.
+        for pressed in hands.clicks {
+            if pressed == self.input.vr_hand_held {
+                continue;
+            }
+            // (one hand on the cab at a time: the mouse holding something keeps it)
+            if pressed && self.input.buttons_held.0 {
+                continue;
+            }
+            self.input.vr_hand_held = pressed;
+            self.hand_click(pressed);
+        }
+        if self.input.dragging && self.input.vr_hand_held {
+            self.input.drag_delta.0 += hands.drag.0;
+            self.input.drag_delta.1 += hands.drag.1;
+        }
+    }
+
+    /// Lets go of the cab control a controller holds, in the cab itself: whatever has opened
+    /// since (a menu, the photo mode) does not get the release.
+    #[cfg(windows)]
+    fn vr_hand_release(&mut self) {
+        if std::mem::take(&mut self.input.vr_hand_held) {
+            self.hand_click(false);
+        }
+    }
+
     #[cfg(windows)]
     pub(crate) fn poll_vr_cursor_position(&mut self) {
         if self.xr.vr_nav_edit.is_some() {
@@ -699,9 +768,30 @@ impl App {
             // a click anywhere else leaves the line and goes on to the game
             self.net.remotes.chat.blur();
         }
+        self.left_in_cab(pressed, false);
+    }
+
+    /// A VR controller's trigger (see [`Self::vr_hands`]): straight to the cab where the
+    /// hand points, past everything the desktop cursor clicks (panels, cards, the map).
+    #[cfg(windows)]
+    fn hand_click(&mut self, pressed: bool) {
+        let sim = self.player_to_drawn_pose();
+        self.left_in_cab(pressed, true);
+        self.player_back_to_sim_pose(sim);
+    }
+
+    /// The left button (or a controller's trigger, `hand`) on what the cursor's ray meets in
+    /// the world: the bus's switches, scenery pages and objects.
+    fn left_in_cab(&mut self, pressed: bool, hand: bool) {
+        // the mouse neither presses nor lets go anything while a controller holds something
+        // (a switch, a scenery object): one owner at a time
+        if !hand && self.input.vr_hand_held {
+            return;
+        }
         // in another player's bus: a passenger, whose clicks work nothing of it (they
-        // went to the driver's game, which worked its switches for them)
-        if self.view == "foot" && self.net.inside_remote.is_some() {
+        // went to the driver's game, which worked its switches for them); a controller's
+        // release still lets go of what it took before boarding
+        if (pressed || !hand) && self.view == "foot" && self.net.inside_remote.is_some() {
             return;
         }
         // a page (`[htmltexture]`) on a scenery object: pressed and released like the bus's own
@@ -712,11 +802,14 @@ impl App {
             return;
         }
         // on foot: the own bus's switches, doors and flaps from inside it or standing by it
-        if self.view == "foot" && !self.foot_reaches_bus() {
+        // (a controller's release still lets go of what it took, wherever the hand is now)
+        if (pressed || !hand) && self.view == "foot" && !self.foot_reaches_bus() {
             return;
         }
+        // (mouse steering takes the mouse's clicks, not a controller's)
         #[cfg(windows)]
-        if self.xr.vr.is_some()
+        if !hand
+            && self.xr.vr.is_some()
             && self.input.mouse_drive
             && self.menus.game_menu.is_none()
             && matches!(self.view.as_str(), "driver" | "pax")
@@ -729,7 +822,10 @@ impl App {
             }
             return;
         }
-        let precise_release = self.vr_active() && matches!(self.view.as_str(), "driver" | "pax");
+        // (a controller let go after the headset went off still lets go where it is)
+        // (a controller's always: the view may have changed while it held)
+        let precise_release =
+            hand || (self.vr_active() && matches!(self.view.as_str(), "driver" | "pax"));
         let ray = self
             .camera
             .as_ref()
@@ -848,7 +944,8 @@ impl App {
                 if self.input.dragging && (dx != 0.0 || dy != 0.0) {
                     p.drag(dx, dy);
                 }
-                if self.input.dragging && self.input.buttons_held.1 {
+                // (both buttons latch a switch: the mouse's, not a controller's trigger)
+                if !hand && self.input.dragging && self.input.buttons_held.1 {
                     p.release_keeping();
                 } else if precise_release {
                     p.release_precise();

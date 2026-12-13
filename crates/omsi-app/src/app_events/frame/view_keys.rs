@@ -544,8 +544,17 @@ fn free_camera(cx: &mut ViewKeysCx, dt: f32) {
         }
         let boost = if held(KeyCode::ShiftLeft) { 5.0 } else { 1.0 };
         if cx.view.cam.ego {
-            // walking: along the ground at eye height, 1.4 m/s (running 4.5)
+            // walking: along the ground at eye height, 1.4 m/s (running 4.5); a VR
+            // controller's stick as far as it is pushed
+            let walk = cx.input.vr_walk;
             let flat = Vec3::new(v.x, v.y, 0.0).normalize_or_zero();
+            let flat = if flat == Vec3::ZERO && walk != glam::Vec2::ZERO {
+                let fl = Vec3::new(f.x, f.y, 0.0).normalize_or_zero();
+                let rl = Vec3::new(r.x, r.y, 0.0).normalize_or_zero();
+                fl * walk.y + rl * walk.x
+            } else {
+                flat
+            };
             let pace = if boost > 1.0 { 4.5 } else { 1.4 };
             cam.position += (flat * pace * dt).as_dvec3();
             if let Some(g) = cx
