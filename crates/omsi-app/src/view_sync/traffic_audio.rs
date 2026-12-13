@@ -232,7 +232,7 @@ impl Traffic {
             ss.set_muffled(true);
             ss.set_listener_vehicle(true);
             // (how open this bus is to the street, for its own outside sounds and the traffic's)
-            omsi_audio::soundset::set_outside_open(Some(v.var("Snd_OutsideVol").unwrap_or(0.0)));
+            omsi_audio::soundset::set_outside_open(Some(v.outside_volume().unwrap_or(0.0)));
             let xf = v.world_transform();
             let at_fire = |t: &str, n: &str| -> Option<f32> {
                 let vals = &fired_vars.iter().rev().find(|(k, _)| k.eq_ignore_ascii_case(t))?.1;

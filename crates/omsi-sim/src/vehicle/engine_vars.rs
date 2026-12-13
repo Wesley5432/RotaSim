@@ -35,9 +35,17 @@ pub(crate) enum Ev {
     AiAtStation,
     AiAtStationSide,
     PriorityWarning,
+    /// Read every frame by the game around the vehicle (the traffic's priority, the
+    /// high beam, the outside sound, the force feedback), not written by the engine:
+    /// the same once-per-vehicle look-up, so the frame does not hash the name again.
+    TrafficPriority,
+    LightsFern,
+    SndOutsideVol,
+    FfVibAmp,
+    FfVibPeriod,
 }
 
-const COUNT: usize = Ev::PriorityWarning as usize + 1;
+const COUNT: usize = Ev::FfVibPeriod as usize + 1;
 
 /// The variables' names, in the order of [`Ev`].
 pub(super) const NAMES: [&str; COUNT] = [
@@ -66,6 +74,11 @@ pub(super) const NAMES: [&str; COUNT] = [
     "AI_Scheduled_AtStation",
     "AI_Scheduled_AtStation_Side",
     "TrafficPriorityWarningNeeded",
+    "TrafficPriority",
+    "lights_fern",
+    "Snd_OutsideVol",
+    "FF_Vib_Amp",
+    "FF_Vib_Period",
 ];
 
 /// The ids of [`NAMES`] in a vehicle's variables (None: it has none of that name).
@@ -101,6 +114,29 @@ impl VehicleInstance {
             self.set_engine_var(NAMES[ev as usize], v);
         }
     }
+
+    /// `TrafficPriority`: the script claims priority (an emergency drive), as
+    /// `var("TrafficPriority")` without the name look-up every frame.
+    pub fn traffic_priority(&self) -> Option<f32> {
+        self.ev(Ev::TrafficPriority)
+    }
+
+    /// `lights_fern`: the high beam is on, as `var("lights_fern")`.
+    pub fn high_beam(&self) -> Option<f32> {
+        self.ev(Ev::LightsFern)
+    }
+
+    /// `Snd_OutsideVol`: how much of the outside sound the cabin lets in, as
+    /// `var("Snd_OutsideVol")`.
+    pub fn outside_volume(&self) -> Option<f32> {
+        self.ev(Ev::SndOutsideVol)
+    }
+
+    /// `FF_Vib_Amp` and `FF_Vib_Period`: the force feedback's vibration, as the two
+    /// `var(..)` reads.
+    pub fn ff_vibration(&self) -> (Option<f32>, Option<f32>) {
+        (self.ev(Ev::FfVibAmp), self.ev(Ev::FfVibPeriod))
+    }
 }
 
 #[cfg(test)]
@@ -120,6 +156,128 @@ mod tests {
         assert_eq!(
             NAMES[Ev::PriorityWarning as usize],
             "TrafficPriorityWarningNeeded"
+        );
+        assert_eq!(NAMES[Ev::TrafficPriority as usize], "TrafficPriority");
+        assert_eq!(NAMES[Ev::FfVibPeriod as usize], "FF_Vib_Period");
+    }
+
+    /// The frame's cached reads answer exactly what the name look-ups did, also for a
+    /// variable the vehicle only gains later (`set_engine_var` remakes the ids).
+    #[test]
+    fn cached_frame_reads_match_the_name_look_ups() {
+        let mut v = crate::timetable_run::tests::script_test_vehicle(
+            "",
+            "TrafficPriority\nlights_fern\nSnd_OutsideVol\nFF_Vib_Amp\nFF_Vib_Period\n",
+            "",
+        );
+        assert_eq!(v.traffic_priority(), v.var("TrafficPriority"));
+        v.set_var("TrafficPriority", 1.0);
+        v.set_var("lights_fern", 1.0);
+        v.set_var("Snd_OutsideVol", 0.25);
+        v.set_var("FF_Vib_Amp", 0.5);
+        v.set_var("FF_Vib_Period", 0.1);
+        assert_eq!(v.traffic_priority(), Some(1.0));
+        assert_eq!(v.high_beam(), v.var("lights_fern"));
+        assert_eq!(v.outside_volume(), Some(0.25));
+        assert_eq!(v.ff_vibration(), (Some(0.5), Some(0.1)));
+        // a vehicle without the variables reads none, as `var` did
+        let bare = crate::timetable_run::tests::script_test_vehicle("", "", "");
+        assert_eq!(bare.traffic_priority(), None);
+        assert_eq!(bare.ff_vibration(), (None, None));
+    }
+
+    /// The id cache is remade when the vehicle gains a variable, and a reloaded
+    /// vehicle (a fresh instance of another mod) starts with its own: no stale slot
+    /// is ever read.
+    #[test]
+    fn cached_ids_are_remade_when_the_vehicle_gains_a_variable_or_is_reloaded() {
+        let mut v = crate::timetable_run::tests::script_test_vehicle("", "", "");
+        assert_eq!(v.traffic_priority(), None);
+        // the engine adds the variable later: the cached None must not stick
+        v.set_engine_var("TrafficPriority", 1.0);
+        assert_eq!(v.traffic_priority(), Some(1.0));
+        assert_eq!(v.traffic_priority(), v.var("TrafficPriority"));
+        // a reload is a new instance: its cache is its own, not the old vehicle's
+        let reloaded = crate::timetable_run::tests::script_test_vehicle(
+            "",
+            "TrafficPriority\n",
+            "",
+        );
+        assert_eq!(reloaded.traffic_priority(), Some(0.0));
+        let other_mod = crate::timetable_run::tests::script_test_vehicle("", "", "");
+        assert_eq!(other_mod.traffic_priority(), None);
+    }
+
+    /// Deterministic equivalence: a scripted run read through the cache leaves the
+    /// very same state (hash of every script variable) as the same run read by name.
+    /// The optimisation changes how a value is looked up, never what the simulation
+    /// computes.
+    #[test]
+    fn a_scripted_run_hashes_the_same_read_cached_or_by_name() {
+        let osc = "{trigger:frame}\n(L.L.TrafficPriority) 1 + (S.L.TrafficPriority) \
+                   (L.L.lights_fern) 0.5 + (S.L.lights_fern) {end}\n";
+        let vars = "TrafficPriority\nlights_fern\nSnd_OutsideVol\nFF_Vib_Amp\nFF_Vib_Period\n";
+        let hash = |v: &VehicleInstance| {
+            let mut h = 0xcbf29ce484222325u64;
+            for name in ["TrafficPriority", "lights_fern", "Snd_OutsideVol"] {
+                for b in v.var(name).unwrap_or(0.0).to_bits().to_le_bytes() {
+                    h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+                }
+            }
+            h
+        };
+        let mut by_name = crate::timetable_run::tests::script_test_vehicle(osc, vars, "");
+        let mut cached = crate::timetable_run::tests::script_test_vehicle(osc, vars, "");
+        for _ in 0..600 {
+            by_name.trigger("frame");
+            let _ = by_name.var("TrafficPriority");
+            let _ = by_name.var("lights_fern");
+            cached.trigger("frame");
+            let _ = cached.traffic_priority();
+            let _ = cached.high_beam();
+            assert_eq!(hash(&by_name), hash(&cached));
+        }
+        assert_eq!(cached.traffic_priority(), Some(600.0));
+    }
+
+    /// What the cache saves, measured: `cargo test -p omsi-sim --lib
+    /// cached_frame_reads_bench -- --ignored --nocapture` (release for real numbers).
+    #[test]
+    #[ignore]
+    fn cached_frame_reads_bench() {
+        let v = crate::timetable_run::tests::script_test_vehicle(
+            "",
+            "TrafficPriority\nlights_fern\nSnd_OutsideVol\nFF_Vib_Amp\nFF_Vib_Period\n",
+            "",
+        );
+        // batches of reads, timed one by one: median and p95/p99 of ns per read,
+        // the frame-time shape a single mean would hide
+        let (batches, per) = (200usize, 20_000usize);
+        let mut sum = 0.0f32;
+        let mut measure = |read: &dyn Fn() -> f32| {
+            let mut ns: Vec<f64> = (0..batches)
+                .map(|_| {
+                    let t = std::time::Instant::now();
+                    for _ in 0..per {
+                        sum += read();
+                    }
+                    t.elapsed().as_nanos() as f64 / (2 * per) as f64
+                })
+                .collect();
+            ns.sort_by(f64::total_cmp);
+            let at = |q: f64| ns[((q * ns.len() as f64).ceil() as usize).saturating_sub(1)];
+            (at(0.5), at(0.95), at(0.99))
+        };
+        let by_name = measure(&|| {
+            v.var("TrafficPriority").unwrap_or(0.0) + v.var("lights_fern").unwrap_or(0.0)
+        });
+        let cached = measure(&|| {
+            v.traffic_priority().unwrap_or(0.0) + v.high_beam().unwrap_or(0.0)
+        });
+        println!(
+            "ns/read median/p95/p99 over {batches} batches of {} reads: by name {:.1}/{:.1}/{:.1}, cached {:.1}/{:.1}/{:.1}, sum {sum}",
+            2 * per,
+            by_name.0, by_name.1, by_name.2, cached.0, cached.1, cached.2,
         );
     }
 

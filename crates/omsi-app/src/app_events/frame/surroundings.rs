@@ -125,11 +125,9 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
         // the plugins' own lights (`omsi.light`)
         if let Some(hub) = cx.integrations.plugins.as_ref().map(|p| p.hub.clone()) {
             let v = hub.visuals.borrow();
-            let lights: Vec<omsi_scene::plugin_meshes::Light> =
-                v.lights.values().map(scene_light).collect();
             omsi_scene::plugin_meshes::push_lights(
                 scene,
-                lights.iter(),
+                v.lights.values().map(scene_light),
                 cx.player.player.as_ref().map(|p| &p.vehicle),
             );
         }
@@ -307,7 +305,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                         .player
                         .as_ref()
                         .filter(|_| cx.view.cam.in_cab)
-                        .and_then(|p| p.vehicle.var("Snd_OutsideVol"))
+                        .and_then(|p| p.vehicle.outside_volume())
                         .unwrap_or(0.0);
                     // the flashes the picture showed: their thunder comes at the speed of sound
                     if let Some(r) = cx.gfx.renderer.as_mut() {

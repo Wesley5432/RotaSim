@@ -135,10 +135,10 @@ impl App {
             wheel_bump_age: 0.0,
             curb_kick,
             vib_amp: driving
-                .and_then(|p| p.vehicle.var("FF_Vib_Amp"))
+                .and_then(|p| p.vehicle.ff_vibration().0)
                 .unwrap_or(0.0),
             vib_period: driving
-                .and_then(|p| p.vehicle.var("FF_Vib_Period"))
+                .and_then(|p| p.vehicle.ff_vibration().1)
                 .unwrap_or(0.0),
             // what the bus is standing on and running on: the road's own grain
             // (`StreetCond`: 0 dry, 1 wet, 2 snow) and the engine

@@ -221,6 +221,27 @@ pub(crate) fn report(
     let mut summary = summary;
     summary["stage_average_ms"] = json!(stages);
     summary["gpu_pass_ms"] = json!(gpu);
+    // (OMSI_ALLOC_PROFILE: allocations and bytes per frame, by stage, most first)
+    if omsi_cfg::alloc_profile::enabled() {
+        let n = frames.max(1) as f64;
+        let mark = perf.profile_mark.as_ref();
+        let ranking: Vec<Value> = perf
+            .profile
+            .alloc_ranking()
+            .into_iter()
+            .map(|(k, a, b)| {
+                let (a0, b0) = mark.map_or((0, 0), |m| m.app.allocs(k));
+                json!({
+                    "stage": k.name(),
+                    "allocs_per_frame": a.saturating_sub(a0) as f64 / n,
+                    "bytes_per_frame": b.saturating_sub(b0) as f64 / n,
+                })
+            })
+            .collect();
+        summary["stage_allocs_per_frame"] = json!(ranking);
+        let (_, _, live) = omsi_cfg::alloc_profile::counts();
+        summary["alloc_live_bytes"] = json!(live);
+    }
     summary["stages_by_frame_time"] = stages_by_frame_time(&perf.frame_times, &perf.frame_stages);
     if let (Some((c0, t0, f0)), Some(c1)) = (perf.cpu_mark, crate::startup::process_cpu_seconds()) {
         let frames = perf.total_frames.saturating_sub(f0).max(1) as f64;

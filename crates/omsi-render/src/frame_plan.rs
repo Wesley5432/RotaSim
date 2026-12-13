@@ -93,17 +93,23 @@ pub(crate) fn batch_items(
         let look_shift = mesh_shift + bits(mesh);
         let pipe_shift = look_shift + bits(look);
         if pipe_shift + 8 <= 64 {
-            // one number a draw sorts twice as fast as comparing the four fields
-            let mut keys: Vec<(u64, u32, u32)> = items
-                .iter()
-                .map(|d| {
-                    let key = (d.pipe as u64) << pipe_shift
-                        | (d.look as u64) << look_shift
-                        | (d.mesh as u64) << mesh_shift
-                        | d.range as u64;
-                    (key, d.entry, d.material)
-                })
-                .collect();
+            // one number a draw sorts twice as fast as comparing the four fields; the
+            // keys live in a per-thread scratch kept from frame to frame (this runs
+            // several times a frame, on the pool's threads beside the main one, and a
+            // fresh Vec of every draw was an allocation and a free each time)
+            thread_local! {
+                static KEYS: std::cell::RefCell<Vec<(u64, u32, u32)>> =
+                    const { std::cell::RefCell::new(Vec::new()) };
+            }
+            let mut keys = KEYS.with(|k| std::mem::take(&mut *k.borrow_mut()));
+            keys.clear();
+            keys.extend(items.iter().map(|d| {
+                let key = (d.pipe as u64) << pipe_shift
+                    | (d.look as u64) << look_shift
+                    | (d.mesh as u64) << mesh_shift
+                    | d.range as u64;
+                (key, d.entry, d.material)
+            }));
             keys.sort_unstable_by_key(|k| k.0);
             let field =
                 |key: u64, from: u32, to: u32| ((key >> from) & ((1 << (to - from)) - 1)) as u32;
@@ -125,6 +131,8 @@ pub(crate) fn batch_items(
                 };
                 push(&d, start, list);
             }
+            keys.clear();
+            KEYS.with(|k| *k.borrow_mut() = keys);
             return;
         }
         items.sort_unstable_by_key(|d| (d.pipe, d.look, d.mesh, d.range));

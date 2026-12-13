@@ -23,6 +23,7 @@
 
 use std::path::{Path, PathBuf};
 
+pub mod alloc_profile;
 pub mod cache_activity;
 pub mod cache_budget;
 pub mod codepage;

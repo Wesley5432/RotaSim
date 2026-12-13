@@ -117,6 +117,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | Variable | Values / default | What it does |
 | --- | --- | --- |
 | `OMSI_PROFILE` | flag | Log the time each stage of the frame takes, with a session summary at the end. |
+| `OMSI_ALLOC_PROFILE` | flag | With `OMSI_PROFILE`: also count allocations and bytes per frame stage (the summary's `stage_allocs_per_frame`, most first), to optimise RAM/CPU without changing what is drawn or simulated. |
 | `OMSI_PROFILE_GPU` | flag | Profile: wait for the GPU so its time shows as a stage of its own. |
 | `OMSI_PROFILE_JSON` | file | With `OMSI_PROFILE`: also write the session summary (after the 15 s warm-up) as JSON into this file. Compare runs with `scripts/compare-performance.py`. |
 | `OMSI_GPU_TEXTURES` | flag | Log every GPU texture the renderer makes (label, size, format, bytes): created, not net of frees. Sum them with `grep "gpu texture"`. |

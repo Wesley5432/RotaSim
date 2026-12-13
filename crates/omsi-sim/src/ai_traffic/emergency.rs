@@ -86,7 +86,7 @@ pub fn lan_siren_id(session: u32) -> u64 {
 
 /// Is car `c` an emergency vehicle on an active drive (see the module)?
 pub fn active(c: &AiCar) -> bool {
-    !c.is_bus() && c.vehicle.var("TrafficPriority").is_some_and(|v| v > 0.5)
+    !c.is_bus() && c.vehicle.traffic_priority().is_some_and(|v| v > 0.5)
 }
 
 /// How far ahead of an emergency vehicle at `speed` m/s the cars react (m from its front).
