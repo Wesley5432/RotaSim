@@ -152,7 +152,9 @@ impl App {
                 .unwrap_or(0.0),
             front_load,
             grip,
-            articulation_sway: driving.map(|p| p.vehicle.articulation_sway()).unwrap_or(0.0),
+            articulation_sway: driving
+                .map(|p| p.vehicle.articulation_sway())
+                .unwrap_or(0.0),
             wheel_bump,
             wheel_bump_age: 0.0,
             curb_kick,

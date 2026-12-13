@@ -59,8 +59,7 @@ impl RigidBody {
             };
             let tyre_k = TYRE_K.max(k * TYRE_OVER_SPRING);
             let tyre_c = TYRE_C * (tyre_k / TYRE_K).sqrt();
-            let suspension =
-                omsi_vehicle::vehicle::Suspension::for_axle(&def.suspensions, ai);
+            let suspension = omsi_vehicle::vehicle::Suspension::for_axle(&def.suspensions, ai);
             for side in [-1.0f32, 1.0] {
                 let inertia_inv = if a.inertia_inv > 0.0 {
                     a.inertia_inv
@@ -86,9 +85,7 @@ impl RigidBody {
                     spring_factor: 1.0,
                     strut: Strut::from_block(suspension),
                     anti_roll: suspension.map(|s| s.anti_roll).unwrap_or(0.0),
-                    cornering_factor: suspension
-                        .map(|s| s.cornering_factor)
-                        .unwrap_or(1.0),
+                    cornering_factor: suspension.map(|s| s.cornering_factor).unwrap_or(1.0),
                     rest_load: 0.0,
                     compression: 0.0,
                     compression_rate: 0.0,
@@ -702,7 +699,14 @@ impl RigidBody {
                 // The section tyres' lateral force, reacted at the coupling:
                 // bounded by their friction ellipse and the declared gain.
                 let part_right = Vec3::new(part_fwd.y, -part_fwd.x, 0.0);
-                let lateral = articulation::lateral_force(d.lateral_gain, d.lateral_slip, d.load, friction, drive - d.brake.max(0.0), d.cornering_factor);
+                let lateral = articulation::lateral_force(
+                    d.lateral_gain,
+                    d.lateral_slip,
+                    d.load,
+                    friction,
+                    drive - d.brake.max(0.0),
+                    d.cornering_factor,
+                );
                 contacts.push(Contact {
                     r: r_world,
                     fwd: body_fwd,
@@ -1368,8 +1372,7 @@ impl RigidBody {
             let vt = Vec3::new(vt.x, vt.y, 0.0);
             if vt.length() > 1e-3 {
                 let t = vt.normalize();
-                let jt =
-                    (vt.length() / (self.inv_mass_at(r, t) + inv_other)).min(scrape * j);
+                let jt = (vt.length() / (self.inv_mass_at(r, t) + inv_other)).min(scrape * j);
                 p -= t * jt;
             }
             self.apply_impulse(r, p);
@@ -1488,4 +1491,3 @@ fn omsi_strut(
         n,
     )
 }
-

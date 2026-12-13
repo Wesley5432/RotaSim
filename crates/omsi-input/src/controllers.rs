@@ -2246,7 +2246,14 @@ impl Controllers {
                 return;
             }
         }
-        let _ = (&self.steer, &self.ff_t, &self.ff_smooth, &self.ff_last_force, tuned_wheel_force, slew_limit);
+        let _ = (
+            &self.steer,
+            &self.ff_t,
+            &self.ff_smooth,
+            &self.ff_last_force,
+            tuned_wheel_force,
+            slew_limit,
+        );
         // A rumble motor cannot show a texture: it can only buzz harder or softer, and
         // every change of strength is another effect built on the device, which drops the
         // one it had where it stood. Its share of the trembling is therefore eased over

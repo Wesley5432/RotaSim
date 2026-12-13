@@ -142,9 +142,7 @@ impl Suspension {
                 }
                 "level_time" => s.level_time = num().unwrap_or(4.0).clamp(0.2, 120.0),
                 "anti_roll" => s.anti_roll = num().unwrap_or(0.0).clamp(0.0, 3.0),
-                "cornering_factor" => {
-                    s.cornering_factor = num().unwrap_or(1.0).clamp(0.25, 2.5)
-                }
+                "cornering_factor" => s.cornering_factor = num().unwrap_or(1.0).clamp(0.25, 2.5),
                 _ => {}
             }
         }
@@ -209,7 +207,13 @@ pub struct DirectionalAxle {
 
 impl Default for DirectionalAxle {
     fn default() -> Self {
-        Self { axle: 0, max_angle_deg: 12.0, fade_start_kmh: 15.0, fade_end_kmh: 40.0, mode: DirectionalMode::Counter }
+        Self {
+            axle: 0,
+            max_angle_deg: 12.0,
+            fade_start_kmh: 15.0,
+            fade_end_kmh: 40.0,
+            mode: DirectionalMode::Counter,
+        }
     }
 }
 
@@ -279,15 +283,22 @@ impl Default for Articulation {
     /// No `[articulacao]` section: the joint as it was (kinematic, no lateral force,
     /// no anti-jackknife).
     fn default() -> Self {
-        Self { damping: 0.0, lateral_gain: 0.0, anti_jackknife: false }
+        Self {
+            damping: 0.0,
+            lateral_gain: 0.0,
+            anti_jackknife: false,
+        }
     }
 }
 
 impl Articulation {
     /// What a declared `[articulacao]` starts from: the reference damper, a quarter of
     /// the section's lateral force, pusher protection on.
-    pub const REFERENCE: Articulation =
-        Articulation { damping: 1.0, lateral_gain: 0.25, anti_jackknife: true };
+    pub const REFERENCE: Articulation = Articulation {
+        damping: 1.0,
+        lateral_gain: 0.25,
+        anti_jackknife: true,
+    };
 
     pub fn parse(lines: &[&str]) -> Articulation {
         let mut a = Articulation::REFERENCE;
@@ -303,9 +314,7 @@ impl Articulation {
                     .and_then(|w| w.replace(',', ".").parse::<f32>().ok())
             };
             match k.as_str() {
-                "damping" | "amortecimento" => {
-                    a.damping = num().unwrap_or(1.0).clamp(0.0, 3.0)
-                }
+                "damping" | "amortecimento" => a.damping = num().unwrap_or(1.0).clamp(0.0, 3.0),
                 "lateral_gain" | "ganho_lateral" => {
                     a.lateral_gain = num().unwrap_or(0.25).clamp(0.0, 1.0)
                 }
@@ -1207,14 +1216,24 @@ mod tests {
         assert_eq!((front.anti_roll, front.cornering_factor), (0.4, 1.2));
         assert_eq!(v.directional_axles[0].mode, DirectionalMode::SameDirection);
         assert_eq!(v.fixed_axles, vec![1]);
-        assert_eq!((v.articulation.damping, v.articulation.anti_jackknife), (0.5, false));
+        assert_eq!(
+            (v.articulation.damping, v.articulation.anti_jackknife),
+            (0.5, false)
+        );
         // (declared, the keys it leaves out take the reference values)
-        assert_eq!(v.articulation.lateral_gain, Articulation::REFERENCE.lateral_gain);
+        assert_eq!(
+            v.articulation.lateral_gain,
+            Articulation::REFERENCE.lateral_gain
+        );
         // no `[articulacao]` at all: the joint of 0.1.6, nothing added
         let plain = Vehicle::parse(&CfgFile::from_str("x.bus", "[mass]\n10\n"));
         assert_eq!(
             plain.articulation,
-            Articulation { damping: 0.0, lateral_gain: 0.0, anti_jackknife: false }
+            Articulation {
+                damping: 0.0,
+                lateral_gain: 0.0,
+                anti_jackknife: false
+            }
         );
         assert!(Suspension::for_axle(&[], 0).is_none());
     }

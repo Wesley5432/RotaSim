@@ -363,7 +363,11 @@ fn pusher_front_section_is_pushed_through_the_joint() {
         joint_load: 0.0,
         spin: 0.0,
         slipping: false,
-        inertia_inv: DEFAULT_INERTIA_INV, drive_scale: 1.0, lateral_gain: 0.0, lateral_slip: 0.0, cornering_factor: 1.0,
+        inertia_inv: DEFAULT_INERTIA_INV,
+        drive_scale: 1.0,
+        lateral_gain: 0.0,
+        lateral_slip: 0.0,
+        cornering_factor: 1.0,
     };
     let g = road(1e9, 0.0);
     let start = |def: &Vehicle, parts: Vec<CoupledPart>| {
@@ -476,7 +480,11 @@ fn a_pushers_driven_rear_axle_spins_on_ice() {
         joint_load: 0.0,
         spin: 0.0,
         slipping: false,
-        inertia_inv: DEFAULT_INERTIA_INV, drive_scale: 1.0, lateral_gain: 0.0, lateral_slip: 0.0, cornering_factor: 1.0,
+        inertia_inv: DEFAULT_INERTIA_INV,
+        drive_scale: 1.0,
+        lateral_gain: 0.0,
+        lateral_slip: 0.0,
+        cornering_factor: 1.0,
     };
     let g = road(1e9, 0.0);
     let mut rb = RigidBody::from_definition(&def, &[]);
@@ -522,7 +530,11 @@ fn towed_weight_on_a_grade() {
         joint_load: 0.0,
         spin: 0.0,
         slipping: false,
-        inertia_inv: DEFAULT_INERTIA_INV, drive_scale: 1.0, lateral_gain: 0.0, lateral_slip: 0.0, cornering_factor: 1.0,
+        inertia_inv: DEFAULT_INERTIA_INV,
+        drive_scale: 1.0,
+        lateral_gain: 0.0,
+        lateral_slip: 0.0,
+        cornering_factor: 1.0,
     };
     let mut rb = RigidBody::from_definition(&def, &[]);
     rb.coupled = vec![CoupledPart {
@@ -1898,7 +1910,9 @@ fn bend(kmh: f32, steer: f32, realistic: bool) -> (f32, f32, f32, f32, f32) {
 fn a_bus_corners_on_its_tyres_not_on_rails() {
     for kmh in [20.0, 30.0, 40.0, 50.0] {
         let (yaw, t90, slip, lat, roll) = bend(kmh, 0.25, true);
-        eprintln!("bend {kmh} km/h: yaw {yaw:.2} t90 {t90:.2}s slip {slip:.2} lat {lat:.2} roll {roll:.2}");
+        eprintln!(
+            "bend {kmh} km/h: yaw {yaw:.2} t90 {t90:.2}s slip {slip:.2} lat {lat:.2} roll {roll:.2}"
+        );
         assert!(yaw > 0.9 && yaw <= 1.0, "{kmh} km/h yaw {yaw}");
         assert!(t90 > 0.08 && t90 < 0.6, "{kmh} km/h t90 {t90}");
         assert!(roll > 0.3 && roll < 4.0, "{kmh} km/h roll {roll}");
@@ -1973,7 +1987,9 @@ fn a_lane_change_settles_without_swinging() {
     };
     let (yaw, lat, roll) = lane(true);
     let (_, clat, croll) = lane(false);
-    eprintln!("lane change 50 km/h: yaw after {yaw:.3} lat {lat:.2} (classic {clat:.2}) roll {roll:.2} (classic {croll:.2})");
+    eprintln!(
+        "lane change 50 km/h: yaw after {yaw:.3} lat {lat:.2} (classic {clat:.2}) roll {roll:.2} (classic {croll:.2})"
+    );
     assert!(yaw < 0.01, "still swinging: {yaw} rad/s");
     assert!(lat < clat * 0.7, "lat {lat} against classic {clat}");
     assert!(roll < croll, "roll {roll} against classic {croll}");

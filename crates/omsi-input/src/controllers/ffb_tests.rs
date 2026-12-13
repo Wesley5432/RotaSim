@@ -1408,7 +1408,11 @@ fn aligning_torque_follows_speed_front_load_and_grip() {
     use super::{aligning_scale, parking_scale};
     // dry, rest load, town speed: the old calibration, exactly
     assert_eq!(aligning_scale(30.0, 1.0, 1.0, 0.0), 1.0);
-    assert_eq!(aligning_scale(30.0, 0.0, 0.0, 0.0), 1.0, "unsupplied = dry rest");
+    assert_eq!(
+        aligning_scale(30.0, 0.0, 0.0, 0.0),
+        1.0,
+        "unsupplied = dry rest"
+    );
     // speed firms it, a loaded front axle pulls harder, a light one less
     assert!(aligning_scale(70.0, 1.0, 1.0, 0.0) > aligning_scale(10.0, 1.0, 1.0, 0.0));
     assert!(aligning_scale(30.0, 1.4, 1.0, 0.0) > 1.15);
@@ -1437,7 +1441,12 @@ fn aligning_torque_follows_speed_front_load_and_grip() {
         };
         super::wheel_force(&f, 0.4, 0.4, &mut 0.0, 1.0, 0.0)
     };
-    assert!(force(1.0) < force(0.6) && force(0.6) < 0.0, "{} {}", force(1.0), force(0.6));
+    assert!(
+        force(1.0) < force(0.6) && force(0.6) < 0.0,
+        "{} {}",
+        force(1.0),
+        force(0.6)
+    );
 }
 
 #[test]
@@ -1455,7 +1464,10 @@ fn the_bellows_sway_reaches_the_wheel_only_while_rolling() {
     assert_eq!(force(0.0, 1.0), 0.0, "parked, the joint says nothing");
     assert!(force(40.0, 1.0) < -0.02, "section pushing right pulls left");
     assert!(force(40.0, -1.0) > 0.02);
-    assert!(force(40.0, 1.0).abs() > force(10.0, 1.0).abs(), "grows with speed");
+    assert!(
+        force(40.0, 1.0).abs() > force(10.0, 1.0).abs(),
+        "grows with speed"
+    );
 }
 
 /// External review criteria: the torque told to a wheel is bounded, its rate
@@ -1500,7 +1512,11 @@ fn wheel_torque_is_bounded_rate_limited_and_quiet_when_parked() {
         assert!(frames <= 6, "full reversal in {frames} frames at 60 Hz");
     }
     assert_eq!(slew_limit(0.5, f32::NAN, dt), 0.5 - FF_MAX_SLEW * dt);
-    assert_eq!(slew_limit(0.0, 5.0, 1.0), 1.0, "still bounded after a pause");
+    assert_eq!(
+        slew_limit(0.0, 5.0, 1.0),
+        1.0,
+        "still bounded after a pause"
+    );
     // Parked and held: no centring, no oscillation, frame after frame.
     let parked = super::FfInput {
         on: true,

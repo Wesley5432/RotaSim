@@ -1307,7 +1307,13 @@ pub(super) fn part_speed(speed: f32, alpha_deg: f32) -> f32 {
 impl TrailerPart {
     /// Lateral slip/acceleration, alpha deviation and anti-jackknife scale for
     /// this frame (the player's road sections; AI/rail keep scale 1).
-    fn update_articulation_state(&mut self, main: &VehicleInstance, ai: bool, lead_heading: f64, heading: f64) {
+    fn update_articulation_state(
+        &mut self,
+        main: &VehicleInstance,
+        ai: bool,
+        lead_heading: f64,
+        heading: f64,
+    ) {
         self.speed_kmh = main.physics.velocity_kmh();
         let speed = self.speed_kmh / 3.6;
         let alpha = ((lead_heading - heading + 540.0).rem_euclid(360.0) - 180.0) as f32;
@@ -1315,8 +1321,8 @@ impl TrailerPart {
         let expected = crate::rigid::articulation::expected_alpha_deg(self.lead_turn.0, arm);
         self.alpha_deviation_deg = alpha - expected;
         self.lateral_accel = speed * speed.abs() * self.kappa;
-        self.lateral_slip = -self.lateral_accel / (9.0 * 9.81)
-            - (alpha - expected).to_radians() * 0.15;
+        self.lateral_slip =
+            -self.lateral_accel / (9.0 * 9.81) - (alpha - expected).to_radians() * 0.15;
         self.anti_jackknife_scale = if ai || self.ty.def.is_rail() {
             1.0
         } else {

@@ -42,8 +42,8 @@ pub fn damped_alpha(
     if !current_deg.is_finite() || !target_deg.is_finite() || dt <= 0.0 {
         return target_deg;
     }
-    let next = current_deg
-        + (target_deg - current_deg) * damper_factor(strength, speed_kmh, wetness);
+    let next =
+        current_deg + (target_deg - current_deg) * damper_factor(strength, speed_kmh, wetness);
     if limit_deg > 0.0 {
         next.clamp(-limit_deg, limit_deg)
     } else {
