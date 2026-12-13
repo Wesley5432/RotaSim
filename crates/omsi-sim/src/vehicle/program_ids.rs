@@ -22,6 +22,10 @@ pub struct ScriptedCabinAir {
     pub temperature: f32,
     /// Outlet temperature (°C) while the front blower is feeding the glass.
     pub front_air: Option<f32>,
+    /// The scripts' front blower is one the engine reads, so `front_air` None means
+    /// it is off; otherwise the built-in defroster blows while the engine runs
+    /// (openOMSI 0.3.60, #3675).
+    pub blower_known: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -98,6 +102,8 @@ impl VehicleInstance {
         Some(ScriptedCabinAir {
             temperature,
             front_air,
+            blower_known: ids.fan_heater_rate.is_some()
+                && (ids.fan_jet_target.is_some() || ids.nlc_heater.is_some()),
         })
     }
 
@@ -148,6 +154,7 @@ mod tests {
             Some(ScriptedCabinAir {
                 temperature: 18.0,
                 front_air: Some(40.0),
+                blower_known: true,
             })
         );
         assert_eq!(v.var("Cabinair_absHum"), Some(20.0));
