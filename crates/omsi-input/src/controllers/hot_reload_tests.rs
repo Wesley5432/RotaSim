@@ -444,3 +444,31 @@ fn only_a_connected_force_feedback_wheel_set_up_to_steer_counts_as_the_wheel() {
         &[connected("Test wheel", false, true)]
     ));
 }
+
+/// External review criterion: with no force-feedback device at all (keyboard
+/// and mouse, or a plain pad with no rumble), feedback is a quiet no-op —
+/// no panic, no force state invented for a wheel that is not there.
+#[test]
+fn feedback_without_any_ffb_device_is_a_quiet_no_op() {
+    let mut c = Controllers::with_devices(no_hardware(), Vec::new());
+    for _ in 0..120 {
+        c.feedback(FfInput {
+            on: true,
+            kmh: 50.0,
+            lateral_accel: 4.0,
+            front_load: 1.3,
+            grip: 0.5,
+            articulation_sway: 1.0,
+            wheel_bump: 1.0,
+            curb_kick: -1.0,
+            vib_amp: 1.0,
+            vib_period: 3.0,
+            engine_rpm: 1800.0,
+            engine_load: 0.8,
+            dt: 1.0 / 60.0,
+            ..Default::default()
+        });
+    }
+    assert_eq!(c.ff_last_force, 0.0);
+    assert!(c.rumble.is_empty());
+}

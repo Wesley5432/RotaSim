@@ -33,6 +33,8 @@ Each line of the block is `key value`. Text after `//` is a comment.
 | `friction` | Dry friction of the leaves, in N (leaf only) | 1500 |
 | `progression` | Extra stiffness at 10 cm of compression, as a fraction of the spring rate | Depends on the type |
 | `level_time` | Time constant of the levelling valve, in s (air only, 0.2-120) | 4 |
+| `anti_roll` | Anti-roll bar strength, as a multiple of the axle's spring roll stiffness (0-3) | 0 |
+| `cornering_factor` | Multiplier of the realistic tyre's cornering stiffness for this axle (0.25-2.5) | 1 |
 
 - The last block that names an axle wins.
 - A block without `axle` is the default for every axle no other block names.
@@ -61,3 +63,53 @@ the bellows with the time constant `level_time`, so bumps pass by too fast for i
 is compensated. The bellows stiffen with compression.
 
 Scripts still scale the spring rate with `Axle_Springfactor_*`, for kneeling and raising.
+
+## Directional and fixed axles
+
+Without a declaration every axle keeps OMSI's geometric steering angle, so an axle behind
+the `[rot_pnt_long]` line counter-steers. A bus with a real steering tag axle can declare it
+in its `.bus` (or in the rear section's file for a bi-articulated bus's last axle):
+
+```text
+[eixo_direcional]
+axle 2
+max_angle_deg 12
+fade_start_kmh 15
+fade_end_kmh 40
+mode counter
+fixed_axle 1
+```
+
+`mode counter` counter-steers in manoeuvres and straightens with speed, as most bus systems
+do; `mode same` crosses to a smaller same-direction angle at speed. `fixed_axle` may repeat
+and declares an axle that never steers (a fixed third axle drags and cuts the bend instead
+of counter-steering). The manual tag-axle override in the options still wins over a
+declaration.
+
+## Articulation
+
+Coupled sections follow kinematically, with a joint damper, a bounded share of the
+section tyres' lateral force at the coupling, section roll from its own lateral
+acceleration, and pusher anti-jackknife traction protection
+(`articulation_<n>_anti_jackknife` reports the traction scale, 1 = no cut):
+
+```text
+[articulacao]
+damping 1
+lateral_gain 0.25
+anti_jackknife 1
+```
+
+Those are also the defaults. `damping 0`, `lateral_gain 0` and `anti_jackknife 0` restore
+the old undamped joint. Angles and gains here are estimates from real-bus behaviour, not
+manufacturer data; measure a bus with
+`cargo run -p omsi-sim --example handling -- --synthetic`.
+
+The steering wheel feels the same physics: aligning torque is scaled by front-axle
+load and front-tyre grip (weather, surface and standing water), parking scrub by
+load and grip, and the sections' sway reaches the wheel and gamepad rumble. It is
+calibrated to the old feel on dry asphalt at rest load and is scaled or switched
+off with the existing force-feedback settings (per-wheel steering force,
+self-centring, parking resistance and vibration, or `ff_enabled` off). Body roll
+and pitch, the sections' own roll and the driver's head movement already follow
+the body; there is no dedicated bellows-creak sound channel, so none is faked.

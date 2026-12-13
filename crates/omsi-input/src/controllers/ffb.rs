@@ -14,6 +14,13 @@ pub struct FfInput {
     pub kmh: f32,
     /// Sideways acceleration in the bus frame (m/s², right positive).
     pub lateral_accel: f32,
+    /// Front-axle load against its rest load (1 = as parked; 0 = not supplied).
+    pub front_load: f32,
+    /// Front tyres' grip against dry asphalt (1 = dry; 0 = not supplied): the
+    /// weather, the surface and standing water already folded in.
+    pub grip: f32,
+    /// Coupled sections swaying against the leader (-1..1, right positive).
+    pub articulation_sway: f32,
     /// Short jolt from wheel suspension travel or an impact, 0..1.
     pub wheel_bump: f32,
     /// Time since the latest wheel jolt, for a repeatable initial kick.
@@ -35,6 +42,66 @@ pub struct FfInput {
     /// (see `Micro`); the caller leaves it at 0.
     pub micro: f32,
     pub dt: f32,
+}
+
+fn ratio(v: f32) -> f32 {
+    if v.is_finite() && v > 0.0 { v.clamp(0.15, 2.0) } else { 1.0 }
+}
+
+/// Self-aligning torque scale by speed, front load and grip.  A heavier front
+/// axle pulls harder (with tyre load sensitivity, so less than in proportion),
+/// a wet or flooded road lets go sooner, and near the grip limit the pneumatic
+/// trail collapses, so the wheel lightens instead of pulling ever harder.
+/// Exactly 1 at 30 km/h on dry asphalt at rest load, so an unsupplied input
+/// keeps the old calibration bit for bit.
+pub(super) fn aligning_scale(kmh: f32, front_load: f32, grip: f32, lateral_accel: f32) -> f32 {
+    if front_load <= 0.0 && grip <= 0.0 {
+        return 1.0; // not supplied: the old calibration, bit for bit
+    }
+    let v = kmh.abs().min(160.0);
+    let speed = 0.92 + 0.16 * v / (v + 30.0);
+    let load = ratio(front_load).powf(0.8);
+    let grip = ratio(grip);
+    let used = (lateral_accel.abs() / (9.81 * 0.85 * grip)).clamp(0.0, 1.5);
+    let over = ((used - 0.55) / 0.45).clamp(0.0, 1.0);
+    let trail = 1.0 - 0.3 * over * over * (3.0 - 2.0 * over);
+    (speed * load * grip.powf(0.65) * trail).clamp(0.3, 1.35)
+}
+
+/// Parked/low-speed scrub scale: the front tyres' weight and grip are what the
+/// driver works against, eased by power steering into a narrow band.
+pub(super) fn parking_scale(front_load: f32, grip: f32) -> f32 {
+    if front_load <= 0.0 && grip <= 0.0 {
+        return 1.0;
+    }
+    (ratio(front_load).powf(0.9) * ratio(grip).powf(0.55)).clamp(0.45, 1.4)
+}
+
+/// The fastest the force told to a wheel may change, in full-force units per
+/// second: a full reversal takes a tenth of a second.  Real aligning torque
+/// cannot step — a step is a device reconnect, a script spike or a physics
+/// hitch, and handed to a strong base it is a kick through the rim and the
+/// seed of a centre oscillation.  The limit is generous enough that a kerb
+/// strike (0.65 of full force) still arrives in about 65 ms and the script
+/// vibration keeps its shape; what it removes is only the instant jump.
+pub(super) const FF_MAX_SLEW: f32 = 20.0;
+
+/// `target` brought within [`FF_MAX_SLEW`] of the force last told to the
+/// wheel, and within the wheel's ±1 range whatever was asked for.  A target
+/// that is no number at all lets the wheel go instead of poisoning it.
+pub(super) fn slew_limit(previous: f32, target: f32, dt: f32) -> f32 {
+    let target = if target.is_finite() {
+        target.clamp(-1.0, 1.0)
+    } else {
+        0.0
+    };
+    let previous = if previous.is_finite() {
+        previous.clamp(-1.0, 1.0)
+    } else {
+        0.0
+    };
+    let step = FF_MAX_SLEW * dt.clamp(0.0, 0.1);
+    (previous + (target - previous).clamp(-step, step)).clamp(-1.0, 1.0)
 }
 
 pub(super) fn surface_rumble(surface: Option<u8>) -> f32 {
@@ -525,6 +592,13 @@ pub(super) fn tuned_wheel_force(
     let spring = -(spring_strength * x / (0.5 + 1.15 * x.abs()) + centre_return) * rolling;
     let road_align =
         -(f.lateral_accel / 9.81).clamp(-0.45, 0.45) * 0.25 * (v / 5.0).clamp(0.0, 1.0) * rolling;
+    let aligning = aligning_scale(f.kmh, f.front_load, f.grip, f.lateral_accel);
+    // The bellows behind pushing the leader's tail out is felt as a small pull
+    // the other way, growing with speed; parked, the joint says nothing.
+    let articulation = -0.055
+        * f.articulation_sway.clamp(-1.0, 1.0)
+        * rolling
+        * (v / (v + 15.0));
     // Assisted steering should not demand ever more hand force near full lock.
     let lock_assist = 1.0 / (1.0 + 0.55 * x * x);
     let turning_speed = ((x - x0) / dt).clamp(-4.0, 4.0);
@@ -564,8 +638,12 @@ pub(super) fn tuned_wheel_force(
         * 0.46
         * (std::f32::consts::TAU * f.wheel_bump_age * 6.5).cos();
     let tune = tune.clamped();
-    let mut steering = ((spring + road_align) * tune.centring * lock_assist * assist
-        + drag * tune.parking)
+    let scrub = 1.0 + (parking_scale(f.front_load, f.grip) - 1.0) * (1.0 - 0.7 * rolling);
+    let mut steering = (((spring + road_align) * aligning + articulation)
+        * tune.centring
+        * lock_assist
+        * assist
+        + drag * scrub * tune.parking)
         * moving_steering_gain
         + damping * tune.damping;
     // A belt- or gear-driven wheel loses the first few per cent of its force in its own
