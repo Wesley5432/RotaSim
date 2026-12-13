@@ -1122,6 +1122,21 @@ pub(crate) fn raw_name(name: &str) -> String {
         .collect()
 }
 
+/// An `[alphascale]` of a rain film on glass: `Rain_Window_…_Wetness`, or
+/// `Rain_Roofhatch_Norm_Wetness` on a roof hatch's glass, whose drops the airstream moves
+/// and nothing else (openOMSI 0.3.60, #3490).
+pub fn is_rain_layer(alphascale: &str) -> bool {
+    let v = alphascale.trim().to_ascii_lowercase();
+    v.starts_with("rain_window") || v.starts_with("rain_roofhatch")
+}
+
+/// The roof hatch's film (`Rain_Roofhatch_Norm_Wetness`, #3490).
+pub fn is_roof_hatch_layer(alphascale: &str) -> bool {
+    alphascale
+        .trim()
+        .eq_ignore_ascii_case("rain_roofhatch_norm_wetness")
+}
+
 /// Index of the material slot a `[matl]` override refers to (texture name + nth occurrence).
 pub fn override_slot(materials: &[omsi_o3d::Material], o: &MaterialDef) -> Option<usize> {
     let mut nth = 0;
