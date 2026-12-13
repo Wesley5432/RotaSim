@@ -66,3 +66,21 @@ fn passenger_mass_preferences_survive_launcher_saves() {
         assert_eq!(again["passenger_weight_fixed"], false);
     }
 }
+
+/// RotaSim keeps passenger mass off by default (decision pending); an old file's
+/// written 0 stays off, and a saved off stays off.
+#[test]
+fn an_old_files_written_passenger_mass_off_stays_off() {
+    for phone in [false, true] {
+        let old = settings_from_text_on(Some("version=5\npassenger_mass=0\n"), phone);
+        assert_eq!(old["passenger_mass"], false);
+        let mut off = old.clone();
+        off["passenger_mass"] = serde_json::json!(false);
+        let text = settings_to_text(&off, None);
+        assert!(text.contains("version=6\n") && text.contains("passenger_mass=0\n"));
+        assert_eq!(
+            settings_from_text_on(Some(&text), phone)["passenger_mass"],
+            false
+        );
+    }
+}

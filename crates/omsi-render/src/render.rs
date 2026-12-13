@@ -3,6 +3,7 @@
 
 use crate::*;
 
+mod rebuild_options;
 mod transient;
 mod xr_eye;
 
@@ -149,6 +150,7 @@ impl ExposureLog {
         });
     }
 }
+
 
 impl Renderer {
     /// Whether the street-scale light (the wide occlusion and the bounced light) is on: the
@@ -297,7 +299,7 @@ impl Renderer {
         let build = move || {
             let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
             let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            let renderer = Self::build(device, queue, name, format, options);
+            let renderer = Self::build(device, queue, name, format, options, &|_| {});
             let validation = pollster::block_on(validation.pop());
             let memory = pollster::block_on(memory.pop());
             (renderer, memory, validation)
@@ -448,69 +450,6 @@ impl Renderer {
         self.rebuild_in_place(scene, options);
     }
 
-    pub fn rebuild_with(&mut self, scene: &mut Scene, options: RenderOptions) -> bool {
-        let options = match ceiling() {
-            Some(c) => {
-                // the AO a rebuild draws: what was asked, capped at the chip's most
-                // (a quality of off with the switch on is the old full one)
-                let asked = if !options.ssao {
-                    AoQuality::Off
-                } else if options.ssao_quality == AoQuality::Off {
-                    AoQuality::Full
-                } else {
-                    options.ssao_quality
-                };
-                let ao = asked.min(c.ao_max);
-                RenderOptions {
-                    msaa: c.msaa_for(options.msaa),
-                    ssao: ao != AoQuality::Off,
-                    ssao_quality: ao,
-                    anisotropy: options.anisotropy.min(c.anisotropy),
-                    ray_tracing: options.ray_tracing && c.ray_tracing,
-                    rt_gi: options.rt_gi && c.ray_tracing,
-                    rt_reduced: c.rt_reduced,
-                    shadow_size: options.shadow_size.clamp(256, c.shadow_size),
-                    puddle_reflections: options.puddle_reflections && c.puddle_reflections,
-                    ..options
-                }
-            }
-            None => options,
-        };
-        // (an upscaler takes the place of the MSAA, whatever the settings say; the player's stays
-        // for when it gives up)
-        let options = match options.temporal {
-            Some(_) => RenderOptions {
-                msaa: 1,
-                msaa_fallback: if options.msaa > 1 {
-                    options.msaa
-                } else {
-                    options.msaa_fallback
-                },
-                ..options
-            },
-            None => options,
-        };
-        let options = if options.ray_tracing
-            && options.msaa > 4
-            && !omsi_cfg::flags::OMSI_FULL_GPU.is_set()
-        {
-            RenderOptions { msaa: 4, ..options }
-        } else {
-            options
-        };
-        if options == self.options {
-            return false;
-        }
-        log::info!(
-            "graphics rebuilt: {}x MSAA, shadow map {}, SSAO {}",
-            options.msaa,
-            options.shadow_size,
-            options.ssao
-        );
-        self.rebuild_in_place(scene, options);
-        true
-    }
-
     pub(crate) fn rebuild_in_place(&mut self, scene: &mut Scene, options: RenderOptions) {
         // (the same device: the upscaler goes on, and Streamline on Vulkan could not start again;
         // without one in the new options it is dropped here, with its context and textures -
@@ -621,13 +560,19 @@ impl Renderer {
         built: Renderer,
         upscaler: Option<temporal::Runtime>,
     ) {
+        let adapter = self.adapter.clone();
         let (nightmap_glow, enhance_3d, smaa_on) =
             (self.nightmap_glow, self.enhance_3d, self.smaa_on);
         let (mesh_pages, frame_generation) = (self.mesh_pages, self.frame_generation.take());
         let (upscaler_retry, upscaler_retried) = (self.upscaler_retry, self.upscaler_retried);
         let ao_thermal_cap = self.ao_thermal_cap;
         let rejected = self.errors.rejected.get();
+        let pending_oom = self
+            .errors
+            .out_of_memory
+            .load(std::sync::atomic::Ordering::Relaxed);
         *self = Renderer {
+            adapter,
             mesh_pages,
             temporal_kept: upscaler,
             frame_generation,
@@ -644,6 +589,11 @@ impl Renderer {
             self.set_ao_quality(ao_thermal_cap);
         }
         self.errors.rejected.set(rejected);
+        if pending_oom {
+            self.errors
+                .out_of_memory
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         scene.dirty = true;
         scene.model_buf = None;
         scene.params_buf = None;
@@ -1133,7 +1083,15 @@ impl Renderer {
             view: timer_view,
             set: self.gpu_timers[timer_view]
                 .as_ref()
-                .filter(|t| !t.waiting && !t.unresolved)
+                .filter(|t| {
+                    !t.waiting
+                        && !t.unresolved
+                        && (omsi_cfg::flags::OMSI_GPU_TIMERS.is_set()
+                            || (lighting.enhanced
+                                && lighting.lamp_shadows
+                                && !omsi_cfg::flags::OMSI_NO_ADAPTIVE_GPU_TIMERS.is_set()
+                                && pictures[timer_view] % 8 == 0))
+                })
                 .map(|t| t.set.clone()),
             timed: Vec::new(),
         };
@@ -1191,6 +1149,8 @@ impl Renderer {
         plan.split_rain(scene, f.glass_on);
         self.upload_draw_list(scene, &plan.list);
         clock.stage(self, "upload", "mirror.upload");
+        let mirror_queries =
+            self.plan_mirror_queries(scene, &f, &plan, camera, projection.is_none());
         let main_bundles = self.record_main_bundles(scene, &f, &plan);
         clock.stage(self, "bundles", "mirror.bundles");
         // three command buffers, finished side by side (see below): the shadow maps, the
@@ -1226,7 +1186,7 @@ impl Renderer {
         if plan.ground.active() {
             self.encode_ground(&mut enc.prepass, scene, &plan.ground, &mut timers);
         }
-        self.encode_glare_sight(&mut enc.prepass, scene, &f, vp_mat);
+        self.encode_glare_sight(&mut enc.prepass, scene, &f, vp_mat, &mut timers);
         if f.enhanced && f.lead_view && f.prepass_on && self.device_lost().is_none() {
             if let (Some(s), Some(ao)) = (self.tone.lamp_sight.as_mut(), self.targets.ao.as_ref()) {
                 s.encode(
@@ -1259,6 +1219,7 @@ impl Renderer {
             &main_bundles,
             &mut timers,
         );
+        self.encode_mirror_queries(&mut enc.picture, scene, &f, &plan, &mirror_queries);
         // Turning the recorded passes into Metal commands is the costliest CPU step of a
         // frame (wgpu checks every draw): the shadow maps, the prepass, the main pass and
         // the passes after it are finished side by side on helper threads and this one.
@@ -1266,7 +1227,9 @@ impl Renderer {
             shadow_batches.iter().map(|b| b.len()).sum::<usize>() + plan.prepass_batches.len() > 64
                 || !main_parts.is_empty()
                 || (!cfg!(any(target_os = "macos", target_os = "ios")) && main_bundles.len() >= 2);
-        if big && !f.env.no_post_split {
+        // Keep post work in the existing command buffer on GL, where the
+        // backend replays the buffers serially through its context.
+        if big && !gl_backend() && !f.env.no_post_split {
             let rest = self
                 .device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1288,6 +1251,7 @@ impl Renderer {
         self.encode_upscale(&mut enc.picture, scene, &f, &mut timers);
         clock.stage(self, "encode", "mirror.encode");
         self.finish_and_submit(enc, main_parts, big, with_overlays, &mut clock, timers);
+        self.resolve_mirror_queries(scene, &f, camera, mirror_queries);
         // the picture is on the queue now: the upscaler brings it up into the window, the HUD after
         if let Some(frame) = self.temporal_pending.take().filter(|_| f.temporal_frame) {
             self.temporal_present(scene, &f, frame);
@@ -1490,7 +1454,7 @@ impl Renderer {
 
 /// The enhanced picture's post pass and exposure: pipelines, metering, the eye's adaptation, the lighting uniform and probe.
 pub(crate) struct ToneMapping {
-    pub(crate) post: PostPipelines,
+    pub(crate) post: Option<PostPipelines>,
     pub(crate) post_layout: wgpu::BindGroupLayout,
     pub(crate) post_buf: wgpu::Buffer,
     pub(crate) post_sampler: wgpu::Sampler,
