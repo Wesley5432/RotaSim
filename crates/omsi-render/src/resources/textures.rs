@@ -1,6 +1,7 @@
 //! Textures on the GPU: uploads (prepared off the main thread, or with their mips made on
 //! the GPU), render targets, replacing, shrinking and rebinding them.
 
+use super::texture_format::{blocks_taken, wgpu_format};
 use crate::pipelines::mip::MipAverage;
 use crate::*;
 
@@ -203,7 +204,8 @@ fn smaller_upload(data: &omsi_texture::TextureData) -> Option<omsi_texture::Text
         return None;
     }
     let mut small = fit_texture(data, side / 2)?;
-    if small.format.is_compressed() && (small.width % 4 != 0 || small.height % 4 != 0) {
+    let (bw, bh) = small.format.block_size();
+    if small.format.is_compressed() && (small.width % bw != 0 || small.height % bh != 0) {
         let rgba =
             small
                 .format
@@ -297,13 +299,7 @@ pub fn prepare_texture(
     }
     let _turn = gl_worker_turn();
     use omsi_texture::PixelFormat;
-    let format = match data.format {
-        PixelFormat::Rgba8 => wgpu::TextureFormat::Rgba8UnormSrgb,
-        PixelFormat::Bc1 => wgpu::TextureFormat::Bc1RgbaUnormSrgb,
-        PixelFormat::Bc2 => wgpu::TextureFormat::Bc2RgbaUnormSrgb,
-        PixelFormat::Bc3 => wgpu::TextureFormat::Bc3RgbaUnormSrgb,
-        PixelFormat::Bc7 => wgpu::TextureFormat::Bc7RgbaUnormSrgb,
-    };
+    let format = wgpu_format(data.format);
     let (w, h) = (data.width.max(1), data.height.max(1));
     if data.levels.is_empty()
         || (data.format == PixelFormat::Rgba8
@@ -314,13 +310,7 @@ pub fn prepare_texture(
     {
         return None;
     }
-    if data.format.is_compressed()
-        && (!device
-            .features()
-            .contains(wgpu::Features::TEXTURE_COMPRESSION_BC)
-            || w % 4 != 0
-            || h % 4 != 0)
-    {
+    if data.format.is_compressed() && !blocks_taken(device, data.format, w, h) {
         return None;
     }
     if let Some((level, have, need)) = first_short_mip(data) {
@@ -849,8 +839,7 @@ impl Renderer {
             return t.0;
         }
         let (w, h) = (data.width.max(1), data.height.max(1));
-        let blocks_ok =
-            !data.format.is_compressed() || (self.supports_bc() && w % 4 == 0 && h % 4 == 0);
+        let blocks_ok = blocks_taken(&self.device, data.format, w, h);
         if !blocks_ok || data.levels.is_empty() {
             // a device without block formats (the loader was told otherwise): decode
             let rgba = match data.levels.first() {
@@ -1391,13 +1380,7 @@ impl Renderer {
             return false;
         };
         use omsi_texture::PixelFormat;
-        let format = match data.format {
-            PixelFormat::Rgba8 => wgpu::TextureFormat::Rgba8UnormSrgb,
-            PixelFormat::Bc1 => wgpu::TextureFormat::Bc1RgbaUnormSrgb,
-            PixelFormat::Bc2 => wgpu::TextureFormat::Bc2RgbaUnormSrgb,
-            PixelFormat::Bc3 => wgpu::TextureFormat::Bc3RgbaUnormSrgb,
-            PixelFormat::Bc7 => wgpu::TextureFormat::Bc7RgbaUnormSrgb,
-        };
+        let format = wgpu_format(data.format);
         let generate = data.format == PixelFormat::Rgba8
             && data.levels.len() == 1
             && data.gpu_mips

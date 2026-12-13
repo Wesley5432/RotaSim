@@ -108,7 +108,15 @@ impl Renderer {
         // made or readied, as where FXAA itself was asked for.
         let choice = PostAaChoice::of(self.options.fxaa, self.smaa_on);
         let wanted = with_overlays && !f.temporal_frame && !f.env.no_fxaa;
+        // a weak chip gets FXAA in SMAA's place (post_aa.rs): its passes are
+        // not even prepared there
+        let tier = if ceiling().is_some_and(|c| !c.smaa) {
+            PostAaTier::Weak
+        } else {
+            PostAaTier::Full
+        };
         let smaa_available = wanted
+            && tier == PostAaTier::Full
             && choice == PostAaChoice::Smaa
             && self.smaa_ready()
             && self.prepare_smaa((width, height));
@@ -118,6 +126,7 @@ impl Renderer {
                 self.options.msaa,
                 choice,
                 smaa_available,
+                tier,
             )
         } else {
             PostAaEffect::None
@@ -307,9 +316,8 @@ impl Renderer {
         }
         let off =
             omsi_cfg::flags::OMSI_NO_FSR_MIP_BIAS.is_set() || self.scale.fsr_mip_bias_off.get();
-        let scaled_up = (f.with_overlays || f.xr_view)
-            && f.scene_target.is_some()
-            && f.width < f.full_w;
+        let scaled_up =
+            (f.with_overlays || f.xr_view) && f.scene_target.is_some() && f.width < f.full_w;
         if !off && scaled_up {
             crate::temporal::standard_mip_bias(f.width, f.full_w)
         } else {

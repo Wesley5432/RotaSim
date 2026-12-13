@@ -147,9 +147,17 @@ fn shared_chip_by_name(name: &str) -> Option<bool> {
         digits.chars().all(|c| c.is_ascii_digit())
             && matches!((digits.len(), suffix), (3, "m") | (4, "s") | (4, "g"))
     };
-    if ["mali", "adreno", "powervr", "tegra", "apple", "videocore"]
-        .iter()
-        .any(|w| chip.contains(w))
+    if [
+        "mali",
+        "immortalis",
+        "adreno",
+        "powervr",
+        "tegra",
+        "apple",
+        "videocore",
+    ]
+    .iter()
+    .any(|w| chip.contains(w))
     {
         Some(true)
     } else if has("intel") || has("iris") || has("uhd") {
@@ -334,11 +342,16 @@ enum Picture {
     /// an iPhone's or an iPad's chip: like a modest card, but the ambient occlusion stays
     /// cheap even when asked for (the thermal budget of a phone)
     Ios,
-    /// a flagship Snapdragon (Adreno 730 or newer) on Android: what the preset asked for,
+    /// a flagship phone chip on Android (a Snapdragon's Adreno 730 or newer, a Mali
+    /// G710 or newer, an Immortalis): what the preset asked for,
     /// capped at 2x MSAA, 2048 shadow maps, 8x anisotropy and cheap SSAO; never ray
     /// tracing or the street light in `auto` (a phone's thermal budget, however fast the
     /// chip benchmarks)
     FlagshipAndroid,
+    /// a middle Mali on Android (G57-G78, G610/G615): 2048 shadow maps, 4x anisotropy,
+    /// cheap ambient occlusion only when asked for, puddle reflections; no MSAA and no
+    /// ray tracing (the name does not tell the core count, so the step up is small)
+    MidAndroid,
     AsAsked,
 }
 
@@ -370,8 +383,8 @@ fn flagship_adreno(name: &str) -> bool {
 /// A small or shared graphics chip (the processor's graphics outside a Mac, a phone, a
 /// card of up to 2.5 GB, on OpenGL one whose name tells it shared or whose memory nothing
 /// tells) is a weak one; a card of up to 4 GB a modest one; an iPhone's or an iPad's its
-/// own; a flagship Snapdragon on Android its own (it used to draw as the weakest Adreno
-/// there is). `android` and `ios` are parameters, not `cfg!`, so a desktop test can ask
+/// own; a flagship phone chip on Android its own (it used to draw as the weakest chip
+/// there is), a middle Mali a small step above weak. `android` and `ios` are parameters, not `cfg!`, so a desktop test can ask
 /// what a phone would get. (The settings' "High" on such a machine ran out of memory or
 /// at a dozen frames a second.)
 fn picture(
@@ -386,8 +399,15 @@ fn picture(
     if android {
         // (on OpenGL the SSAO pipelines are not built at all and the driver is the old
         // one: a flagship stays weak there rather than half-unlocked)
-        return if !gl && flagship_adreno(name) {
+        if gl {
+            return Picture::Weak;
+        }
+        return if flagship_adreno(name)
+            || crate::mali::mali_class(name) == crate::mali::MaliClass::Flagship
+        {
             Picture::FlagshipAndroid
+        } else if crate::mali::mali_class(name) == crate::mali::MaliClass::Mid {
+            Picture::MidAndroid
         } else {
             Picture::Weak
         };
@@ -477,8 +497,8 @@ impl AoMode {
 }
 
 /// The ambient occlusion a chip draws for a setting, pure: `auto` is full on a card of
-/// its own, cheap on a modest card, a flagship Snapdragon and an iPhone, and off on a
-/// weak chip; `on` is respected where it is safe - cheap on a weak desktop chip, a
+/// its own, cheap on a modest card, a flagship phone chip and an iPhone, and off on a
+/// weak chip and a middle Mali; `on` is respected where it is safe - cheap on a weak desktop chip, a
 /// flagship and an iPhone, full on a modest card - and stays off where it is not
 /// (OpenGL, the Intel-safe profile, an Android chip that is not a flagship: those
 /// arrive here as `ao_max` off, see [`ceiling_for`]). `ao_max` caps the result.
@@ -489,6 +509,9 @@ fn ao_for(picture: Picture, mode: AoMode, ao_max: AoQuality) -> AoQuality {
         (Picture::Modest, AoMode::Auto) => AoQuality::Cheap,
         (Picture::Modest, AoMode::On) => AoQuality::Full,
         (Picture::Ios | Picture::FlagshipAndroid, _) => AoQuality::Cheap,
+        // a middle Mali: cheap only when asked for, off in `auto`
+        (Picture::MidAndroid, AoMode::Auto) => AoQuality::Off,
+        (Picture::MidAndroid, AoMode::On) => AoQuality::Cheap,
         (Picture::Weak, AoMode::Auto) => AoQuality::Off,
         (Picture::Weak, AoMode::On) => AoQuality::Cheap,
     };
@@ -540,6 +563,9 @@ pub struct Ceiling {
     pub ray_tracing: bool,
     /// Whether ray tracing is reduced whatever the output size (a modest card).
     pub rt_reduced: bool,
+    /// Whether SMAA may run (its three full-screen passes are a weak chip's
+    /// bandwidth spent on edges: FXAA's one pass stands in there, post_aa.rs).
+    pub smaa: bool,
 }
 
 impl Ceiling {
@@ -600,21 +626,26 @@ fn ceiling_for(
             anisotropy: 16,
             ray_tracing: !android,
             rt_reduced: false,
+            smaa: true,
         };
     }
     let msaa = if amd_gl { 1 } else { 8 };
     let pic = picture(backend, device_type, name, vram, android, ios);
     // (the most AO the chip may hold: none on OpenGL - its pipelines are not built -
-    // none on an Android chip that is not a flagship, cheap on a weak desktop chip that
-    // was asked for it, on a flagship and on an iPhone, the full one elsewhere)
-    let ao_max = if gl || (android && pic != Picture::FlagshipAndroid) {
-        AoQuality::Off
-    } else {
-        match pic {
-            Picture::Weak | Picture::Ios | Picture::FlagshipAndroid => AoQuality::Cheap,
-            Picture::Modest | Picture::AsAsked => AoQuality::Full,
-        }
-    };
+    // none on an Android chip that is not a flagship or a middle Mali, cheap on a weak
+    // desktop chip that was asked for it, on a flagship, a middle Mali and an iPhone,
+    // the full one elsewhere)
+    let ao_max =
+        if gl || (android && !matches!(pic, Picture::FlagshipAndroid | Picture::MidAndroid)) {
+            AoQuality::Off
+        } else {
+            match pic {
+                Picture::Weak | Picture::Ios | Picture::FlagshipAndroid | Picture::MidAndroid => {
+                    AoQuality::Cheap
+                }
+                Picture::Modest | Picture::AsAsked => AoQuality::Full,
+            }
+        };
     let ao_auto = ao_for(pic, AoMode::Auto, ao_max);
     let base = Ceiling {
         msaa,
@@ -627,13 +658,18 @@ fn ceiling_for(
         anisotropy: 16,
         ray_tracing: !android,
         rt_reduced: false,
+        smaa: true,
     };
     match pic {
         Picture::Weak => Ceiling {
             msaa: 1,
             shadow_size: 1024,
             puddle_reflections: false,
+            // (anisotropy was uncapped here: a High preset put 16x on a weak
+            // Mali; the phone default of 4 is the ceiling now)
+            anisotropy: 4,
             ray_tracing: false,
+            smaa: false,
             ..base
         },
         Picture::Modest => Ceiling {
@@ -652,6 +688,13 @@ fn ceiling_for(
             msaa: msaa.min(2),
             shadow_size: 2048,
             anisotropy: 8,
+            ray_tracing: false,
+            ..base
+        },
+        Picture::MidAndroid => Ceiling {
+            msaa: 1,
+            shadow_size: 2048,
+            anisotropy: 4,
             ray_tracing: false,
             ..base
         },
@@ -782,15 +825,26 @@ fn lighter_picture_on(
         }
         Picture::FlagshipAndroid => {
             log::info!(
-                "{}: a flagship Snapdragon (Adreno {:?}) - at most 2x MSAA, 2048 shadow maps and 8x anisotropy, cheap ambient occlusion, puddle reflections as asked, no ray tracing (OMSI_FULL_GPU=1 keeps the settings)",
-                info.name,
-                parse_adreno_model(&info.name)
+                "{}: a flagship phone chip - at most 2x MSAA, 2048 shadow maps and 8x anisotropy, cheap ambient occlusion, puddle reflections as asked, no ray tracing (OMSI_FULL_GPU=1 keeps the settings)",
+                info.name
             );
             RenderOptions {
                 msaa: options.msaa.min(2),
                 shadow_size: options.shadow_size.min(2048),
                 // (the street light's bounce is a phone's thermal budget spent on a
                 // second full picture a frame: `auto` stays off even here)
+                street_light: options.street_light.or(Some(false)),
+                ..options
+            }
+        }
+        Picture::MidAndroid => {
+            log::info!(
+                "{}: a middle Mali - no MSAA, 2048 shadow maps and 4x anisotropy, cheap ambient occlusion only when asked for, puddle reflections as asked, no ray tracing (OMSI_FULL_GPU=1 keeps the settings)",
+                info.name
+            );
+            RenderOptions {
+                msaa: 1,
+                shadow_size: options.shadow_size.min(2048),
                 street_light: options.street_light.or(Some(false)),
                 ..options
             }
@@ -1238,7 +1292,8 @@ mod tests {
                 puddle_reflections: true,
                 anisotropy: 16,
                 ray_tracing: true,
-                rt_reduced: false
+                rt_reduced: false,
+                smaa: true
             }
         );
         assert_eq!(
@@ -1253,7 +1308,8 @@ mod tests {
                 puddle_reflections: true,
                 anisotropy: 16,
                 ray_tracing: true,
-                rt_reduced: true
+                rt_reduced: true,
+                smaa: true
             }
         );
         assert_eq!(
@@ -1266,9 +1322,10 @@ mod tests {
                 shadow_size: 1024,
                 sample_counts: all,
                 puddle_reflections: false,
-                anisotropy: 16,
+                anisotropy: 4,
                 ray_tracing: false,
-                rt_reduced: false
+                rt_reduced: false,
+                smaa: false
             }
         );
         assert_eq!(
@@ -1283,7 +1340,8 @@ mod tests {
                 puddle_reflections: true,
                 anisotropy: 16,
                 ray_tracing: true,
-                rt_reduced: false
+                rt_reduced: false,
+                smaa: true
             }
         );
     }
@@ -1301,6 +1359,7 @@ mod tests {
             anisotropy: 16,
             ray_tracing: true,
             rt_reduced: true,
+            smaa: true,
         };
         assert_eq!(
             apple.msaa_for(2),
@@ -1320,6 +1379,7 @@ mod tests {
             anisotropy: 16,
             ray_tracing: true,
             rt_reduced: true,
+            smaa: true,
         };
         assert_eq!(modest.msaa_for(4), 2);
         assert_eq!(modest.msaa_for(2), 2);
@@ -1563,20 +1623,22 @@ mod tests {
         assert_eq!(on_android("Adreno (TM) 730"), Picture::FlagshipAndroid);
         assert_eq!(on_android("Adreno (TM) 740"), Picture::FlagshipAndroid);
         assert_eq!(on_android("Adreno (TM) 830"), Picture::FlagshipAndroid);
-        assert_eq!(on_android("Mali-G715"), Picture::Weak);
+        // a flagship Mali is its own tier too (this asserted Weak before the
+        // Mali classification existed - the change is the delivery)
+        assert_eq!(on_android("Mali-G715"), Picture::FlagshipAndroid);
+        assert_eq!(on_android("Immortalis-G925"), Picture::FlagshipAndroid);
+        assert_eq!(on_android("Mali-G78"), Picture::MidAndroid);
+        assert_eq!(on_android("Mali-G52"), Picture::Weak);
+        assert_eq!(on_android("Mali"), Picture::Weak);
         assert_eq!(on_android(""), Picture::Weak);
         // on OpenGL a flagship stays weak: the SSAO pipelines are not built there
-        assert_eq!(
-            picture_on(
-                Backend::Gl,
-                DeviceType::Other,
-                "Adreno (TM) 830",
-                None,
-                true,
-                false
-            ),
-            Picture::Weak
-        );
+        for name in ["Adreno (TM) 830", "Mali-G715", "Mali-G78"] {
+            assert_eq!(
+                picture_on(Backend::Gl, DeviceType::Other, name, None, true, false),
+                Picture::Weak,
+                "{name} on OpenGL"
+            );
+        }
         // the ceiling: what the preset asked for, capped, and never ray tracing
         let c = ceiling_on(
             Backend::Vulkan,
@@ -1607,6 +1669,41 @@ mod tests {
         assert_eq!(c.ao_max, AoQuality::Off);
         assert_eq!(c.ao_for(AoMode::On), AoQuality::Off);
         assert!(!c.ray_tracing && !c.puddle_reflections);
+        assert_eq!(c.anisotropy, 4, "a weak chip's anisotropy is capped");
+        assert!(!c.smaa, "no SMAA on a weak chip: FXAA stands in");
+        // a flagship Mali: the flagship Snapdragon's ceiling
+        let c = ceiling_on(
+            Backend::Vulkan,
+            DeviceType::IntegratedGpu,
+            "Mali-G715",
+            None,
+            false,
+            true,
+            false,
+        );
+        assert_eq!(c.msaa, 2);
+        assert_eq!(c.shadow_size, 2048);
+        assert_eq!(c.anisotropy, 8);
+        assert!(c.puddle_reflections && c.smaa);
+        assert!(!c.ray_tracing);
+        assert_eq!(c.ao_auto, AoQuality::Cheap);
+        // a middle Mali: the conservative step up
+        let c = ceiling_on(
+            Backend::Vulkan,
+            DeviceType::IntegratedGpu,
+            "Mali-G78",
+            None,
+            false,
+            true,
+            false,
+        );
+        assert_eq!(c.msaa, 1);
+        assert_eq!(c.shadow_size, 2048);
+        assert_eq!(c.anisotropy, 4);
+        assert!(c.puddle_reflections && c.smaa);
+        assert!(!c.ray_tracing);
+        assert_eq!(c.ao_auto, AoQuality::Off, "cheap only when asked for");
+        assert_eq!(c.ao_for(AoMode::On), AoQuality::Cheap);
     }
 
     /// The flagship's lighter picture: the preset's own choices stand (puddle
@@ -1710,6 +1807,14 @@ mod tests {
         let android_weak = ceiling(
             Backend::Vulkan,
             DeviceType::IntegratedGpu,
+            "Mali-G52",
+            None,
+            true,
+            false,
+        );
+        let android_mid = ceiling(
+            Backend::Vulkan,
+            DeviceType::IntegratedGpu,
             "Mali-G78",
             None,
             true,
@@ -1732,6 +1837,7 @@ mod tests {
             (gl, AoQuality::Off, AoQuality::Off),
             (flagship, Cheap, Cheap),
             (android_weak, AoQuality::Off, AoQuality::Off),
+            (android_mid, AoQuality::Off, Cheap),
             (iphone, Cheap, Cheap),
         ] {
             assert_eq!(c.ao_for(Auto), auto, "{c:?}");

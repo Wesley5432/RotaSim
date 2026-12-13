@@ -20,6 +20,12 @@ pub enum PixelFormat {
     /// DXT5: 16 bytes per block, interpolated alpha.
     Bc3,
     Bc7,
+    /// ETC2 RGB: 8 bytes per 4x4 block (a phone format; KTX files carry it).
+    Etc2Rgb,
+    /// ETC2 RGBA8: 16 bytes per 4x4 block.
+    Etc2Rgba8,
+    /// ASTC with this block size: 16 bytes a block, whatever its size.
+    Astc(u8, u8),
 }
 
 impl PixelFormat {
@@ -32,9 +38,12 @@ impl PixelFormat {
         let (w, h) = (w.max(1) as usize, h.max(1) as usize);
         match self {
             PixelFormat::Rgba8 => w * h * 4,
-            PixelFormat::Bc1 => w.div_ceil(4) * h.div_ceil(4) * 8,
-            PixelFormat::Bc2 | PixelFormat::Bc3 | PixelFormat::Bc7 => {
+            PixelFormat::Bc1 | PixelFormat::Etc2Rgb => w.div_ceil(4) * h.div_ceil(4) * 8,
+            PixelFormat::Bc2 | PixelFormat::Bc3 | PixelFormat::Bc7 | PixelFormat::Etc2Rgba8 => {
                 w.div_ceil(4) * h.div_ceil(4) * 16
+            }
+            PixelFormat::Astc(bw, bh) => {
+                w.div_ceil(bw.max(1) as usize) * h.div_ceil(bh.max(1) as usize) * 16
             }
         }
     }
@@ -42,15 +51,35 @@ impl PixelFormat {
     pub fn decode_level(self, data: &[u8], w: u32, h: u32, punch: bool) -> Vec<u8> {
         match self {
             PixelFormat::Rgba8 => data.to_vec(),
-            PixelFormat::Bc7 => crate::blocks::decode(
-                crate::blocks::Block::Bc7,
-                data,
-                w.max(1) as usize,
-                h.max(1) as usize,
-            )
-            .map(|i| i.rgba)
-            .unwrap_or_else(|_| vec![255; w.max(1) as usize * h.max(1) as usize * 4]),
+            PixelFormat::Bc7
+            | PixelFormat::Etc2Rgb
+            | PixelFormat::Etc2Rgba8
+            | PixelFormat::Astc(..) => {
+                crate::blocks::decode(self.block(), data, w.max(1) as usize, h.max(1) as usize)
+                    .map(|i| i.rgba)
+                    .unwrap_or_else(|_| vec![255; w.max(1) as usize * h.max(1) as usize * 4])
+            }
             f => bc::decode(data, w, h, f.bc(punch)),
+        }
+    }
+
+    fn block(self) -> crate::blocks::Block {
+        use crate::blocks::Block;
+        match self {
+            PixelFormat::Bc7 => Block::Bc7,
+            PixelFormat::Etc2Rgb => Block::Etc2Rgb,
+            PixelFormat::Etc2Rgba8 => Block::Etc2Rgba8,
+            PixelFormat::Astc(w, h) => Block::Astc(w, h),
+            _ => Block::Bc3,
+        }
+    }
+
+    /// The block size in texels (1x1 for RGBA).
+    pub fn block_size(self) -> (u32, u32) {
+        match self {
+            PixelFormat::Rgba8 => (1, 1),
+            PixelFormat::Astc(w, h) => (w as u32, h as u32),
+            _ => (4, 4),
         }
     }
 
@@ -138,12 +167,31 @@ pub struct GpuOptions {
     pub bc: bool,
     /// Uncompressed pictures are compressed as well (where the result is close enough).
     pub compress: bool,
+    /// The device takes ASTC textures: a KTX file's ASTC levels go up as they are.
+    pub astc: bool,
+    /// The device takes ETC2 textures: a KTX file's ETC2 levels go up as they are.
+    pub etc2: bool,
+}
+
+impl GpuOptions {
+    /// Whether a texture already in `format` may go up as blocks on this device.
+    pub fn takes(self, format: PixelFormat) -> bool {
+        match format {
+            PixelFormat::Rgba8 => true,
+            PixelFormat::Bc1 | PixelFormat::Bc2 | PixelFormat::Bc3 | PixelFormat::Bc7 => self.bc,
+            PixelFormat::Etc2Rgb | PixelFormat::Etc2Rgba8 => self.etc2,
+            PixelFormat::Astc(..) => self.astc,
+        }
+    }
 }
 
 static OPTIONS: AtomicU8 = AtomicU8::new(0);
 
 pub fn set_gpu_options(o: GpuOptions) {
-    OPTIONS.store(o.bc as u8 | ((o.compress as u8) << 1), Ordering::Relaxed);
+    OPTIONS.store(
+        o.bc as u8 | ((o.compress as u8) << 1) | ((o.astc as u8) << 2) | ((o.etc2 as u8) << 3),
+        Ordering::Relaxed,
+    );
 }
 
 pub fn gpu_options() -> GpuOptions {
@@ -151,6 +199,8 @@ pub fn gpu_options() -> GpuOptions {
     GpuOptions {
         bc: v & 1 != 0,
         compress: v & 2 != 0,
+        astc: v & 4 != 0,
+        etc2: v & 8 != 0,
     }
 }
 
@@ -409,6 +459,8 @@ pub fn prepare_bump(img: &Image, compress: bool) -> TextureData {
             GpuOptions {
                 bc: false,
                 compress: false,
+                astc: false,
+                etc2: false,
             }
         },
     )
@@ -618,6 +670,9 @@ pub fn load_gpu_fast(path: &Path) -> Result<(TextureData, bool), TextureError> {
             }
         }
     }
+    if let Some(t) = ktx_texture(&bytes, o) {
+        return Ok((t, false));
+    }
     let img = crate::decode_bytes(&bytes, path)?;
     let texels = img.width as u64 * img.height as u64;
     let dxt = bytes.starts_with(b"DDS ") && dds_blocks(&bytes).is_some();
@@ -641,6 +696,39 @@ pub fn halved_for_now(t: TextureData) -> TextureData {
         levels: vec![rgba],
         ..t
     }
+}
+
+/// Whether a KTX file's block levels may go up as they are: the device takes
+/// the format, and the file carries a mip chain (a single level of a big
+/// picture would shimmer where the decoded RGBA gets its chain made on the
+/// GPU - that path stays for it). Pure, so the decision is testable without
+/// a phone GPU.
+pub fn ktx_blocks_upload(
+    format: PixelFormat,
+    width: u32,
+    height: u32,
+    levels: usize,
+    o: GpuOptions,
+) -> bool {
+    o.takes(format) && format.is_compressed() && (levels > 1 || mip_count(width, height) == 1)
+}
+
+/// A KTX file's ASTC/ETC2 levels as a texture, where [`ktx_blocks_upload`]
+/// allows it; None decodes to RGBA as before.
+fn ktx_texture(bytes: &[u8], o: GpuOptions) -> Option<TextureData> {
+    let (format, width, height, levels) = crate::ktx::compressed(bytes)?;
+    if !ktx_blocks_upload(format, width, height, levels.len(), o) {
+        return None;
+    }
+    Some(TextureData {
+        width,
+        height,
+        format,
+        levels,
+        // ETC2 RGB has no alpha; the others may, and saying so is the safe side
+        has_alpha: format != PixelFormat::Etc2Rgb,
+        gpu_mips: false,
+    })
 }
 
 pub fn load_gpu_bytes(
@@ -686,6 +774,9 @@ pub fn load_gpu_bytes(
             }
         }
     }
+    if let Some(t) = ktx_texture(bytes, o) {
+        return Ok((t, Prepared::default()));
+    }
     let img = crate::decode_bytes(bytes, path)?;
     Ok(prepare_image_with(img, o))
 }
@@ -707,6 +798,43 @@ mod tests {
         b[84..88].copy_from_slice(fourcc);
         b.extend_from_slice(blocks);
         b
+    }
+
+    /// A KTX file's ASTC/ETC2 levels go up as blocks only where the device
+    /// takes the format and the file carries a mip chain; otherwise the
+    /// picture decodes to RGBA as it always did.
+    #[test]
+    fn ktx_blocks_go_up_only_where_the_device_takes_them() {
+        let mali = GpuOptions {
+            bc: false,
+            compress: true,
+            astc: true,
+            etc2: true,
+        };
+        let pc = GpuOptions {
+            bc: true,
+            compress: true,
+            astc: false,
+            etc2: false,
+        };
+        for format in [
+            PixelFormat::Astc(6, 6),
+            PixelFormat::Etc2Rgb,
+            PixelFormat::Etc2Rgba8,
+        ] {
+            assert!(ktx_blocks_upload(format, 256, 256, 9, mali), "{format:?}");
+            assert!(!ktx_blocks_upload(format, 256, 256, 9, pc), "{format:?}");
+            // a single level of a big picture keeps the decoded path (its
+            // mip chain is made on the GPU there)
+            assert!(!ktx_blocks_upload(format, 256, 256, 1, mali), "{format:?}");
+            assert!(ktx_blocks_upload(format, 1, 1, 1, mali), "{format:?}");
+        }
+        assert!(!ktx_blocks_upload(PixelFormat::Rgba8, 256, 256, 9, mali));
+        // level sizes: ASTC is 16 bytes a block whatever its size
+        assert_eq!(PixelFormat::Astc(6, 6).level_bytes(12, 12), 64);
+        assert_eq!(PixelFormat::Astc(6, 6).level_bytes(6, 6), 16);
+        assert_eq!(PixelFormat::Etc2Rgb.level_bytes(8, 8), 32);
+        assert_eq!(PixelFormat::Etc2Rgba8.level_bytes(8, 8), 64);
     }
 
     #[test]
@@ -733,6 +861,8 @@ mod tests {
             GpuOptions {
                 bc: false,
                 compress: true,
+                astc: false,
+                etc2: false,
             },
         );
         set_halve_plain(false);
@@ -754,6 +884,8 @@ mod tests {
         let on = GpuOptions {
             bc: true,
             compress: true,
+            astc: false,
+            etc2: false,
         };
         // 8x8 DXT5 with its full chain (8x8, 4x4, 2x2, 1x1 = 4 + 1 + 1 + 1 blocks)
         let blocks: Vec<u8> = (0..7 * 16).map(|i| i as u8).collect();
@@ -784,6 +916,8 @@ mod tests {
             GpuOptions {
                 bc: false,
                 compress: false,
+                astc: false,
+                etc2: false,
             },
         )
         .unwrap();
@@ -802,10 +936,14 @@ mod tests {
         let on = GpuOptions {
             bc: true,
             compress: true,
+            astc: false,
+            etc2: false,
         };
         let off = GpuOptions {
             bc: true,
             compress: false,
+            astc: false,
+            etc2: false,
         };
         // a smooth slope compresses within the bound
         let (w, h) = (128u32, 128u32);
@@ -865,6 +1003,8 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: false,
+                astc: false,
+                etc2: false,
             },
         )
         .unwrap();
@@ -891,6 +1031,8 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: true,
+                astc: false,
+                etc2: false,
             },
         );
         assert_eq!(t.format, PixelFormat::Bc1);
@@ -902,6 +1044,8 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: false,
+                astc: false,
+                etc2: false,
             },
         );
         assert_eq!(t.format, PixelFormat::Rgba8);
@@ -919,6 +1063,8 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: true,
+                astc: false,
+                etc2: false,
             },
         );
         assert_eq!(t.format, PixelFormat::Bc3);
@@ -934,7 +1080,9 @@ mod tests {
                 img,
                 GpuOptions {
                     bc: true,
-                    compress: true
+                    compress: true,
+                    astc: false,
+                    etc2: false
                 }
             )
             .0
@@ -952,6 +1100,8 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: true,
+                astc: false,
+                etc2: false,
             },
         );
         assert_eq!((t.format, t.width, t.height), (PixelFormat::Bc1, 132, 132));
@@ -977,6 +1127,8 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: true,
+                astc: false,
+                etc2: false,
             },
         );
         assert_eq!(t.format, PixelFormat::Rgba8);
@@ -1002,6 +1154,8 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: true,
+                astc: false,
+                etc2: false,
             },
         );
         assert_eq!(t.format, PixelFormat::Bc7, "{info:?}");
@@ -1030,6 +1184,8 @@ mod tests {
         let on = GpuOptions {
             bc: true,
             compress: true,
+            astc: false,
+            etc2: false,
         };
         let (t, info) = prepare_image_with(
             Image {
@@ -1078,6 +1234,8 @@ mod tests {
         set_gpu_options(GpuOptions {
             bc: true,
             compress: true,
+            astc: false,
+            etc2: false,
         });
         let (w, h) = (128u32, 128u32);
         // a cut mask: white, alpha 0 or 255 → 1-bit BC1, exact
@@ -1122,6 +1280,8 @@ mod tests {
         set_gpu_options(GpuOptions {
             bc: false,
             compress: false,
+            astc: false,
+            etc2: false,
         });
         let (t, _) = prepare_single_level(
             Image {

@@ -5,7 +5,11 @@
 //! The decision is one pure table, so it can be tested without a graphics card:
 //! the choice always produces the effect asked for, or FXAA where SMAA cannot be
 //! made on this device - at any MSAA, in the plain graphics as in Enhanced. The
-//! frame's other gates stay where they were and are not this table's: only the
+//! A weak chip (the `Weak` picture of `gpu_memory`, a small Mali among them)
+//! never gets SMAA: its three full-screen passes are bandwidth a tile-based
+//! chip spends dearly, so FXAA's one pass stands in even when SMAA was asked
+//! for and could be made. The frame's other gates stay where they were and
+//! are not this table's: only the
 //! window's own picture gets post anti-aliasing (not a mirror, a photo or a
 //! headset eye), a temporal upscaler smooths the edges itself, and
 //! `OMSI_NO_FXAA` switches the whole thing off.
@@ -39,6 +43,13 @@ pub(crate) enum PostAaPath {
     Enhanced,
 }
 
+/// The chip tier, for this table: a weak chip gets FXAA in SMAA's place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PostAaTier {
+    Weak,
+    Full,
+}
+
 /// The post anti-aliasing a frame actually gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PostAaEffect {
@@ -57,6 +68,7 @@ pub(crate) fn post_aa_effect(
     msaa: u32,
     choice: PostAaChoice,
     smaa_available: bool,
+    tier: PostAaTier,
 ) -> PostAaEffect {
     // (the path and the multisampling do not change the answer today - both
     // paths present through a pass that can smooth, and multisampling is no
@@ -66,7 +78,7 @@ pub(crate) fn post_aa_effect(
     match choice {
         PostAaChoice::Off => PostAaEffect::None,
         PostAaChoice::Fxaa => PostAaEffect::Fxaa,
-        PostAaChoice::Smaa if smaa_available => PostAaEffect::Smaa,
+        PostAaChoice::Smaa if smaa_available && tier == PostAaTier::Full => PostAaEffect::Smaa,
         PostAaChoice::Smaa => PostAaEffect::Fxaa,
     }
 }
@@ -86,7 +98,9 @@ mod tests {
         for path in [Classic, Enhanced] {
             for msaa in [1, 2, 4, 8] {
                 for smaa_available in [false, true] {
-                    let at = |choice| post_aa_effect(path, msaa, choice, smaa_available);
+                    let at = |choice| {
+                        post_aa_effect(path, msaa, choice, smaa_available, PostAaTier::Full)
+                    };
                     assert_eq!(at(Choice::Off), Effect::None, "{path:?} msaa {msaa} off");
                     assert_eq!(at(Choice::Fxaa), Effect::Fxaa, "{path:?} msaa {msaa} fxaa");
                     assert_eq!(
@@ -108,10 +122,31 @@ mod tests {
     #[test]
     fn medium_gets_the_smaa_it_asks_for() {
         assert_eq!(
-            post_aa_effect(Classic, 2, PostAaChoice::of(true, true), true),
+            post_aa_effect(
+                Classic,
+                2,
+                PostAaChoice::of(true, true),
+                true,
+                PostAaTier::Full
+            ),
             Effect::Smaa
         );
         assert_eq!(PostAaChoice::of(false, true), Choice::Off);
         assert_eq!(PostAaChoice::of(true, false), Choice::Fxaa);
+    }
+
+    /// A weak chip (a small Mali among them): SMAA asked for and available
+    /// still resolves to FXAA's one pass, in both paths at any MSAA; an
+    /// explicit FXAA or off choice is untouched.
+    #[test]
+    fn a_weak_chip_gets_fxaa_in_smaas_place() {
+        for path in [Classic, Enhanced] {
+            for msaa in [1, 2, 4, 8] {
+                let at = |choice| post_aa_effect(path, msaa, choice, true, PostAaTier::Weak);
+                assert_eq!(at(Choice::Smaa), Effect::Fxaa, "{path:?} msaa {msaa}");
+                assert_eq!(at(Choice::Fxaa), Effect::Fxaa, "{path:?} msaa {msaa}");
+                assert_eq!(at(Choice::Off), Effect::None, "{path:?} msaa {msaa}");
+            }
+        }
     }
 }

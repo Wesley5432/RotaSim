@@ -287,7 +287,8 @@ impl Key {
         header.extend_from_slice(MAGIC);
         header.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
         put_bytes(&mut header, BUILD.as_bytes());
-        header.push(o.bc as u8 | (o.compress as u8) << 1);
+        header
+            .push(o.bc as u8 | (o.compress as u8) << 1 | (o.astc as u8) << 2 | (o.etc2 as u8) << 3);
         put_bytes(&mut header, ext.as_bytes());
         put_bytes(&mut header, source.as_os_str().as_encoded_bytes());
         let name = format!("{:016x}.{ENTRY_EXT}", xxh64(&header, 0));
@@ -326,6 +327,23 @@ fn put_bytes(out: &mut Vec<u8>, b: &[u8]) {
     out.extend_from_slice(b);
 }
 
+const ASTC_SIZES: [(u8, u8); 14] = [
+    (4, 4),
+    (5, 4),
+    (5, 5),
+    (6, 5),
+    (6, 6),
+    (8, 5),
+    (8, 6),
+    (8, 8),
+    (10, 5),
+    (10, 6),
+    (10, 8),
+    (10, 10),
+    (12, 10),
+    (12, 12),
+];
+
 fn format_code(f: PixelFormat) -> u8 {
     match f {
         PixelFormat::Rgba8 => 0,
@@ -333,19 +351,26 @@ fn format_code(f: PixelFormat) -> u8 {
         PixelFormat::Bc2 => 2,
         PixelFormat::Bc3 => 3,
         PixelFormat::Bc7 => 7,
+        PixelFormat::Etc2Rgb => 8,
+        PixelFormat::Etc2Rgba8 => 9,
+        PixelFormat::Astc(w, h) => {
+            16 + ASTC_SIZES.iter().position(|&s| s == (w, h)).unwrap_or(0) as u8
+        }
     }
 }
 
 fn format_of(code: u8) -> Option<PixelFormat> {
-    [
+    let mut formats = vec![
         PixelFormat::Rgba8,
         PixelFormat::Bc1,
         PixelFormat::Bc2,
         PixelFormat::Bc3,
         PixelFormat::Bc7,
-    ]
-    .into_iter()
-    .find(|&f| format_code(f) == code)
+        PixelFormat::Etc2Rgb,
+        PixelFormat::Etc2Rgba8,
+    ];
+    formats.extend(ASTC_SIZES.iter().map(|&(w, h)| PixelFormat::Astc(w, h)));
+    formats.into_iter().find(|&f| format_code(f) == code)
 }
 
 fn level_size(f: PixelFormat, w: u32, h: u32, l: usize) -> usize {
@@ -566,6 +591,8 @@ mod tests {
     const ON: GpuOptions = GpuOptions {
         bc: true,
         compress: true,
+        astc: false,
+        etc2: false,
     };
 
     struct Scratch(PathBuf);
@@ -779,14 +806,20 @@ mod tests {
             GpuOptions {
                 bc: false,
                 compress: false,
+                astc: false,
+                etc2: false,
             },
             GpuOptions {
                 bc: false,
                 compress: true,
+                astc: false,
+                etc2: false,
             },
             GpuOptions {
                 bc: true,
                 compress: false,
+                astc: false,
+                etc2: false,
             },
         ] {
             let fresh = load_gpu_bytes(&bytes, &path, o).unwrap();
@@ -929,6 +962,8 @@ mod tests {
         let other = GpuOptions {
             bc: true,
             compress: false,
+            astc: false,
+            etc2: false,
         };
         let dds = &all[6].1;
         let dpath = write(&s.0, "y.dds", dds);
