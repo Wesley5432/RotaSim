@@ -198,11 +198,8 @@ mod tests {
         assert_eq!(v.traffic_priority(), Some(1.0));
         assert_eq!(v.traffic_priority(), v.var("TrafficPriority"));
         // a reload is a new instance: its cache is its own, not the old vehicle's
-        let reloaded = crate::timetable_run::tests::script_test_vehicle(
-            "",
-            "TrafficPriority\n",
-            "",
-        );
+        let reloaded =
+            crate::timetable_run::tests::script_test_vehicle("", "TrafficPriority\n", "");
         assert_eq!(reloaded.traffic_priority(), Some(0.0));
         let other_mod = crate::timetable_run::tests::script_test_vehicle("", "", "");
         assert_eq!(other_mod.traffic_priority(), None);
@@ -271,13 +268,17 @@ mod tests {
         let by_name = measure(&|| {
             v.var("TrafficPriority").unwrap_or(0.0) + v.var("lights_fern").unwrap_or(0.0)
         });
-        let cached = measure(&|| {
-            v.traffic_priority().unwrap_or(0.0) + v.high_beam().unwrap_or(0.0)
-        });
+        let cached =
+            measure(&|| v.traffic_priority().unwrap_or(0.0) + v.high_beam().unwrap_or(0.0));
         println!(
             "ns/read median/p95/p99 over {batches} batches of {} reads: by name {:.1}/{:.1}/{:.1}, cached {:.1}/{:.1}/{:.1}, sum {sum}",
             2 * per,
-            by_name.0, by_name.1, by_name.2, cached.0, cached.1, cached.2,
+            by_name.0,
+            by_name.1,
+            by_name.2,
+            cached.0,
+            cached.1,
+            cached.2,
         );
     }
 
