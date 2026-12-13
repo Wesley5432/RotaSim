@@ -1,0 +1,10 @@
+[package]
+name = "omsi-company"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "RotaSim's career mode: the player's company (loan, fleet, staff, line concessions, reputation and levels), as pure data and rules - no renderer, no window, no network"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
