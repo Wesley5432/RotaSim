@@ -603,6 +603,16 @@ pub struct Ceiling {
 }
 
 impl Ceiling {
+    /// The most samples up to `wanted` the device's targets take, whatever the chip's
+    /// ceiling (the player's explicit choice: see `Renderer::rebuild_with`).
+    pub fn supported_msaa(&self, wanted: u32) -> u32 {
+        [8, 4, 2, 1]
+            .into_iter()
+            .filter(|&n| n <= wanted.max(1))
+            .find(|&n| self.sample_counts & n != 0)
+            .unwrap_or(1)
+    }
+
     pub fn msaa_for(&self, wanted: u32) -> u32 {
         let usable = |n: u32| n <= self.msaa && self.sample_counts & n != 0;
         [1, 2, 4, 8]
@@ -653,8 +663,16 @@ fn ceiling_for(
     // the player's explicit choice is never lightened by a chip ceiling
     // (the ceiling is the first-start default and protection); the crash
     // protections - MSAA on AMD's OpenGL driver for Windows, AO's pipelines
-    // not built on OpenGL, no ray tracing on Android - still hold
+    // not built on OpenGL, no ray tracing on Android nor on the processor's
+    // graphics - still hold
     if omsi_cfg::flags::OMSI_FULL_GPU.is_set() || explicit {
+        // (ray tracing on a processor's chip, however strong, builds the scene's
+        // acceleration structures in the system's memory: with Enhanced+ it ran out
+        // and lost the device at a few frames a second (680M, 780M, Arc - see
+        // `lighter_picture_on`). A crash protection, not a quality ceiling: only
+        // OMSI_FULL_GPU lifts it)
+        let integrated = device_type == wgpu::DeviceType::IntegratedGpu
+            && !omsi_cfg::flags::OMSI_FULL_GPU.is_set();
         return Ceiling {
             msaa: if amd_gl { 1 } else { 8 },
             ssao: !gl,
@@ -664,7 +682,7 @@ fn ceiling_for(
             sample_counts,
             puddle_reflections: true,
             anisotropy: 16,
-            ray_tracing: !android,
+            ray_tracing: !android && !integrated,
             rt_reduced: false,
             smaa: true,
         };
@@ -1992,13 +2010,18 @@ mod tests {
             ..RenderOptions::default()
         };
         let o = lighter_picture_on(&info, None, asked, false, false);
+        // (everything the player asked for stands, but ray tracing: on the processor's
+        // graphics it lost the device - a crash protection, not a ceiling)
         assert_eq!(
             (o.msaa, o.anisotropy, o.shadow_size, o.ray_tracing, o.puddle_reflections),
-            (4, 16, 4096, true, true)
+            (4, 16, 4096, false, true)
         );
         assert_eq!(o.ssao_quality, AoQuality::Full);
         let c = ceiling_on(Backend::Vulkan, DeviceType::IntegratedGpu, &info.name, None, false, false, false, true);
-        assert!(c.smaa && c.ray_tracing && c.msaa == 8 && c.anisotropy == 16);
+        assert!(c.smaa && !c.ray_tracing && c.msaa == 8 && c.anisotropy == 16);
+        // a card of its own keeps the explicit ray tracing
+        let c = ceiling_on(Backend::Vulkan, DeviceType::DiscreteGpu, "", Some(2048), false, false, false, true);
+        assert!(c.ray_tracing && c.msaa == 8);
         // without the mark the same ask is lightened exactly as before
         let o = lighter_picture_on(
             &info,
@@ -2008,6 +2031,20 @@ mod tests {
             false,
         );
         assert_eq!((o.msaa, o.shadow_size, o.ray_tracing, o.puddle_reflections), (1, 1024, false, false));
+    }
+
+    /// The player's explicit MSAA is kept, but only at a sample count the device takes:
+    /// 8x asked on targets that take 1, 2 and 4 is 4x, never a count wgpu rejects.
+    #[test]
+    fn an_explicit_msaa_keeps_to_what_the_device_takes() {
+        let mut c = ceiling_on(Backend::Vulkan, DeviceType::DiscreteGpu, "", Some(8192), false, false, false, true);
+        c.sample_counts = 1 | 2 | 4;
+        assert_eq!(c.supported_msaa(8), 4);
+        assert_eq!(c.supported_msaa(4), 4);
+        assert_eq!(c.supported_msaa(2), 2);
+        assert_eq!(c.supported_msaa(0), 1);
+        c.sample_counts = 1;
+        assert_eq!(c.supported_msaa(8), 1);
     }
 
     #[test]

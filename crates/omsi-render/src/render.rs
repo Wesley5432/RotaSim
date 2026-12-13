@@ -451,7 +451,18 @@ impl Renderer {
     pub fn rebuild_with(&mut self, scene: &mut Scene, options: RenderOptions) -> bool {
         // the player's explicit choice is not capped by the chip ceiling
         // (see `RenderOptions::explicit_graphics`)
-        let options = match ceiling().filter(|_| !options.explicit_graphics) {
+        let options = match ceiling() {
+            // the player's explicit choice: no quality ceiling, but what the device itself
+            // cannot draw still goes - a sample count its targets do not take fails wgpu's
+            // validation (the device opened with the supported one, this menu change would
+            // not), and ray tracing where the ceiling has it off (the processor's graphics,
+            // Android) lost the device
+            Some(c) if options.explicit_graphics => RenderOptions {
+                msaa: c.supported_msaa(options.msaa),
+                ray_tracing: options.ray_tracing && c.ray_tracing,
+                rt_gi: options.rt_gi && c.ray_tracing,
+                ..options
+            },
             Some(c) => {
                 // the AO a rebuild draws: what was asked, capped at the chip's most
                 // (a quality of off with the switch on is the old full one)
