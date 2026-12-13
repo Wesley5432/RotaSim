@@ -15,6 +15,7 @@ impl Renderer {
     ) {
         // (the 3D enhancement first: the glow and the exposure see the picture it leaves)
         self.encode_enhance_3d(encoder, f, puddles_on, timers);
+        let post_pipelines = self.tone.post.clone().expect("Enhanced post");
         let (width, height, lighting, dt) = (f.width, f.height, f.lighting, f.dt);
         let (with_overlays, lead_view, rt_frame) = (f.with_overlays, f.lead_view, f.rt_frame);
         let scene_view = f.scene_view();
@@ -90,7 +91,7 @@ impl Renderer {
             e: [
                 shortfall_gain,
                 if f.main_view { self.nightmap_glow } else { 0.0 },
-                0.0,
+                lighting.brightness.clamp(0.0, 2.0),
                 0.0,
             ],
             f: grade[0],
@@ -145,7 +146,7 @@ impl Renderer {
                         encoder,
                         &ao.hist_view,
                         None,
-                        &self.tone.post.history,
+                        &post_pipelines.history,
                         puddles.map(|p| &p.down_bg).unwrap_or(&h.down_bg[0]),
                     );
                 }
@@ -156,9 +157,9 @@ impl Renderer {
                     &h.down[i],
                     None,
                     if i == 0 {
-                        &self.tone.post.down_first
+                        &post_pipelines.down_first
                     } else {
-                        &self.tone.post.down
+                        &post_pipelines.down
                     },
                     if i == 0 {
                         puddles.map(|p| &p.down_bg).unwrap_or(&h.down_bg[i])
@@ -175,7 +176,7 @@ impl Renderer {
                     encoder,
                     &self.tone.meter_view,
                     None,
-                    &self.tone.post.meter,
+                    &post_pipelines.meter,
                     &h.meter_bg,
                 );
                 let front = self.tone.adapt_front;
@@ -183,7 +184,7 @@ impl Renderer {
                     encoder,
                     &self.tone.adapt_views[1 - front],
                     None,
-                    &self.tone.post.adapt,
+                    &post_pipelines.adapt,
                     &self.tone.adapt_bg[front],
                 );
                 self.tone.adapt_front = 1 - front;
@@ -211,7 +212,7 @@ impl Renderer {
                 } else {
                     None
                 };
-                post_pass(encoder, &h.up[i], timer, &self.tone.post.up, &h.up_bg[i]);
+                post_pass(encoder, &h.up[i], timer, &post_pipelines.up, &h.up_bg[i]);
             }
             let final_view = if aa_pass { &h.ldr } else { scene_view };
             let tonemap_bg =
@@ -220,7 +221,7 @@ impl Renderer {
                 encoder,
                 &self.tone.lut_view,
                 None,
-                &self.tone.post.tone_lut,
+                &post_pipelines.tone_lut,
                 tonemap_bg,
             );
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -240,9 +241,9 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_pipeline(if aa_pass {
-                &self.tone.post.tonemap_encoded
+                &post_pipelines.tonemap_encoded
             } else {
-                &self.tone.post.tonemap
+                &post_pipelines.tonemap
             });
             pass.set_bind_group(0, tonemap_bg, &[]);
             pass.set_bind_group(1, &self.tone.lut_bg, &[]);
@@ -271,9 +272,9 @@ impl Renderer {
                     multiview_mask: None,
                 });
                 pass.set_pipeline(if smaa_bg.is_some() {
-                    &self.tone.post.smaa_blend
+                    &post_pipelines.smaa_blend
                 } else {
-                    &self.tone.post.fxaa
+                    &post_pipelines.fxaa
                 });
                 pass.set_bind_group(0, smaa_bg.unwrap_or(&h.fxaa_bg), &[]);
                 pass.draw(0..3, 0..1);
@@ -403,7 +404,7 @@ impl Renderer {
                             occlusion_query_set: None,
                             multiview_mask: None,
                         });
-                        pass.set_pipeline(&self.tone.post.smaa_blend);
+                        pass.set_pipeline(&self.tone.post.as_ref().expect("post AA pipelines").smaa_blend);
                         pass.set_bind_group(0, &blend_bg, &[]);
                         pass.draw(0..3, 0..1);
                         if !overlays.is_empty() {
@@ -439,7 +440,7 @@ impl Renderer {
                             occlusion_query_set: None,
                             multiview_mask: None,
                         });
-                        pass.set_pipeline(&self.tone.post.smaa_blend);
+                        pass.set_pipeline(&self.tone.post.as_ref().expect("post AA pipelines").smaa_blend);
                         pass.set_bind_group(0, &blend_bg, &[]);
                         pass.draw(0..3, 0..1);
                         present_bg = mid_bg;
