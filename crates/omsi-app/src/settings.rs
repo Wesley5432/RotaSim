@@ -27,10 +27,10 @@ pub struct Settings {
     /// the graphics page saved them): the player's explicit choice, which
     /// no chip ceiling lightens (see `RenderOptions::explicit_graphics`).
     /// A first start has none and the preset `first_graphics` picks for the
-    /// chip is what gets saved. The game saves the mark itself
-    /// (`graphics_explicit=`), so a save and a reload keep it as it was; a file
-    /// without that line (an old one) is read as the player's choice, and the
-    /// launcher's graphics page writes it as the player's.
+    /// chip is what gets saved. The mark is saved too (`graphics_explicit=`): the
+    /// launcher's writer (the in-game menus save through it) writes it as the
+    /// player's, `to_text` writes it back as it is; a file without that line (an
+    /// old one) is read as the player's choice.
     pub graphics_explicit: bool,
     /// Draw the models' `[isshadow]` shadow meshes: OMSI's flat blob under a vehicle,
     /// standing in for the sky light the body keeps off the road. Off, only the sun shadow

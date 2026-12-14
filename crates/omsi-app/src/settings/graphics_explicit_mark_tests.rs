@@ -2,8 +2,8 @@
 
 use super::Settings;
 
-/// The mark goes into the file and comes back as saved: a chip's first preset stays the
-/// chip's after a save and reload, a choice made on the graphics page stays the player's.
+/// The mark goes into the file and comes back as saved: unmarked stays unmarked through
+/// `to_text` and a reload, marked stays marked.
 /// A file without the line (an old one) keeps the old rule: graphics lines are the
 /// player's word. The launcher's save marks its graphics as the player's.
 #[test]
