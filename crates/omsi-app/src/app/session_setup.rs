@@ -645,7 +645,10 @@ impl App {
     }
 }
 
-fn show_session_step(loading: &mut crate::loading_controller::LoadingScreenController, done: usize) {
+fn show_session_step(
+    loading: &mut crate::loading_controller::LoadingScreenController,
+    done: usize,
+) {
     if done == OPENING_FIXED_MAP {
         loading.update(
             Phase::Map,

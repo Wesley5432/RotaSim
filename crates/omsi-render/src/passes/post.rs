@@ -326,6 +326,18 @@ impl Renderer {
         }
     }
 
+    /// The SMAA blend pass's pipeline (the Enhanced post pipelines are built with the
+    /// renderer, so they are there whenever SMAA runs). Apart from `encode_upscale`, which is
+    /// at its size budget.
+    fn smaa_blend_pipeline(&self) -> &wgpu::RenderPipeline {
+        &self
+            .tone
+            .post
+            .as_ref()
+            .expect("post AA pipelines")
+            .smaa_blend
+    }
+
     // --- the smaller picture scaled up to the window, the HUD on top at full size;
     // the smaller the picture, the more it is sharpened
     pub(crate) fn encode_upscale(
@@ -404,7 +416,7 @@ impl Renderer {
                             occlusion_query_set: None,
                             multiview_mask: None,
                         });
-                        pass.set_pipeline(&self.tone.post.as_ref().expect("post AA pipelines").smaa_blend);
+                        pass.set_pipeline(self.smaa_blend_pipeline());
                         pass.set_bind_group(0, &blend_bg, &[]);
                         pass.draw(0..3, 0..1);
                         if !overlays.is_empty() {
@@ -440,7 +452,7 @@ impl Renderer {
                             occlusion_query_set: None,
                             multiview_mask: None,
                         });
-                        pass.set_pipeline(&self.tone.post.as_ref().expect("post AA pipelines").smaa_blend);
+                        pass.set_pipeline(self.smaa_blend_pipeline());
                         pass.set_bind_group(0, &blend_bg, &[]);
                         pass.draw(0..3, 0..1);
                         present_bg = mid_bg;

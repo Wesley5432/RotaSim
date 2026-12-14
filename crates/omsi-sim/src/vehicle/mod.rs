@@ -142,6 +142,7 @@ pub struct VehicleInstance {
     /// The cab wheel's rotation lock to lock the steering wheel's animations are scaled to
     /// (degrees; 0 = the model's own, see `set_cab_wheel_rotation`).
     cab_wheel_rotation: u32,
+    cab_wheel: crate::anim::CabWheel,
     /// Current mesh-space transforms, parallel to `ty.meshes`.
     pub mesh_transforms: Vec<Mat4>,
     /// RotaSim: the bus's own lift meshes its model does not animate (their indices in

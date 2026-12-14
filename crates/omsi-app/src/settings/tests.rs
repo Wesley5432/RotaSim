@@ -545,12 +545,8 @@ fn old_files_board_automatically() {
     // the slip-angle tyres are the default: an old file's 0 was the launcher's old
     // default, a current file's 0 is a choice and stays
     assert!(Settings::default().realistic_road_physics);
-    assert!(
-        Settings::from_text("version=5\nrealistic_road_physics=0\n").realistic_road_physics
-    );
-    assert!(
-        !Settings::from_text("version=6\nrealistic_road_physics=0\n").realistic_road_physics
-    );
+    assert!(Settings::from_text("version=5\nrealistic_road_physics=0\n").realistic_road_physics);
+    assert!(!Settings::from_text("version=6\nrealistic_road_physics=0\n").realistic_road_physics);
     // what we write reads back the same
     let s = Settings {
         boarding: "pay".into(),
@@ -585,10 +581,22 @@ fn rear_door_boarding_reads_and_writes_back() {
 /// RotaSim: the share of wheelchair passengers, 3 % when the file says nothing, 0..100.
 #[test]
 fn wheelchair_percent_reads_and_writes_back() {
-    assert_eq!(Settings::from_text("version=4\n").pax_wheelchair_percent, 3.0);
-    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=0\n").pax_wheelchair_percent, 0.0);
-    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=250\n").pax_wheelchair_percent, 100.0);
-    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=x\n").pax_wheelchair_percent, 3.0);
+    assert_eq!(
+        Settings::from_text("version=4\n").pax_wheelchair_percent,
+        3.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_wheelchair_percent=0\n").pax_wheelchair_percent,
+        0.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_wheelchair_percent=250\n").pax_wheelchair_percent,
+        100.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_wheelchair_percent=x\n").pax_wheelchair_percent,
+        3.0
+    );
     let s = Settings {
         pax_wheelchair_percent: 7.0,
         ..Default::default()
@@ -600,10 +608,25 @@ fn wheelchair_percent_reads_and_writes_back() {
 /// nothing, 0..100.
 #[test]
 fn reduced_mobility_percent_reads_and_writes_back() {
-    assert_eq!(Settings::from_text("version=4\n").pax_reduced_mobility_percent, 8.0);
-    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=0\n").pax_reduced_mobility_percent, 0.0);
-    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=250\n").pax_reduced_mobility_percent, 100.0);
-    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=x\n").pax_reduced_mobility_percent, 8.0);
+    assert_eq!(
+        Settings::from_text("version=4\n").pax_reduced_mobility_percent,
+        8.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_reduced_mobility_percent=0\n")
+            .pax_reduced_mobility_percent,
+        0.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_reduced_mobility_percent=250\n")
+            .pax_reduced_mobility_percent,
+        100.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_reduced_mobility_percent=x\n")
+            .pax_reduced_mobility_percent,
+        8.0
+    );
     let s = Settings {
         pax_reduced_mobility_percent: 12.0,
         ..Default::default()
@@ -706,14 +729,21 @@ fn graphics_modes() {
     );
     let v = Settings::from_text("version=5\ngraphics=vanilla\nshadows=1\nssao=1\n");
     assert!(
-        v.classic() && v.shadows && !v.ssao_on() && !v.detail_textures && !v.ground_bump && !v.enhanced
+        v.classic()
+            && v.shadows
+            && !v.ssao_on()
+            && !v.detail_textures
+            && !v.ground_bump
+            && !v.enhanced
     );
     assert!(Settings::from_text("graphics=enhanced\nenhanced=0\n").enhanced);
     assert_eq!(graphics_mode("Vanilla+"), "vanilla_plus");
     assert_eq!(graphics_mode("OMSI 2"), "vanilla");
     assert_eq!(graphics_mode("Enhanced+"), "enhanced_plus");
     let rt = Settings::from_text("graphics=enhanced_plus\nshadows=0\nssao=0\nreflections=0\n");
-    assert!(rt.enhanced && rt.ray_tracing() && !rt.shadows && rt.ssao_on() && rt.reflections == 1.0);
+    assert!(
+        rt.enhanced && rt.ray_tracing() && !rt.shadows && rt.ssao_on() && rt.reflections == 1.0
+    );
     assert_eq!(
         ["1", "0", "true", "off", "0.35", "7", "x"]
             .map(|v| Settings::from_text(&format!("reflections={v}\n")).reflections),
@@ -1455,32 +1485,5 @@ fn mouse_hold_is_read_and_written_back() {
     assert!(!Settings::from_text("mouse_hold=off\n").mouse_hold);
 }
 
-/// The arrows' view staying where it was turned (#3007) is off at first and kept through the
-/// game's and the launcher's files.
-#[test]
-fn the_arrows_view_staying_is_off_at_first_and_kept() {
-    assert!(!super::Settings::default().arrow_look_stays);
-    let s = super::Settings::from_text("arrow_look_stays=1\n");
-    assert!(s.arrow_look_stays);
-    assert!(super::Settings::from_text(&s.to_text()).arrow_look_stays);
-    let mut launcher = omsi_launcher_lib::settings_from_text(None);
-    assert_eq!(launcher["arrow_look_stays"], false);
-    launcher["arrow_look_stays"] = serde_json::json!(true);
-    let text = omsi_launcher_lib::settings_to_text(&launcher, None);
-    assert!(super::Settings::from_text(&text).arrow_look_stays);
-}
-
-/// The mirror panels following the indicators (#3292) are off at first and kept through the
-/// game's and the launcher's files.
-#[test]
-fn the_mirror_panels_following_the_indicators_is_off_at_first_and_kept() {
-    assert!(!super::Settings::default().mirror_hud_blinkers);
-    let s = super::Settings::from_text("mirror_hud_blinkers=1\n");
-    assert!(s.mirror_hud_blinkers);
-    assert!(super::Settings::from_text(&s.to_text()).mirror_hud_blinkers);
-    let mut launcher = omsi_launcher_lib::settings_from_text(None);
-    assert_eq!(launcher["mirror_hud_blinkers"], false);
-    launcher["mirror_hud_blinkers"] = serde_json::json!(true);
-    let text = omsi_launcher_lib::settings_to_text(&launcher, None);
-    assert!(super::Settings::from_text(&text).mirror_hud_blinkers);
-}
+#[path = "graphics_extras_tests.rs"]
+mod graphics_extras_tests;

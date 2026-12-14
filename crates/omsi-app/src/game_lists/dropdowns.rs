@@ -504,10 +504,10 @@ mod tests {
         );
     }
 
-    /// The "Realistic road physics" setting is withdrawn: a settings file an older build
-    /// saved with it on is still read, in every graphics mode, and writes it no more.
+    /// RotaSim keeps the "Realistic road physics" switch openOMSI 0.3.60 withdrew: the
+    /// player's choice, on or off, is read and written back in every graphics mode.
     #[test]
-    fn a_saved_realistic_road_physics_is_no_longer_read_or_written() {
+    fn the_players_realistic_road_physics_is_read_and_written_back() {
         for mode in [
             "vanilla",
             "vanilla_plus",
@@ -515,9 +515,22 @@ mod tests {
             "enhanced_plus",
             "auto",
         ] {
-            let s = text_in_mode("realistic_road_physics=1\nmax_fps=144\n", mode);
-            assert_eq!(s.max_fps, 144, "{mode}: the rest of the file still reads");
-            assert!(!s.to_text().contains("realistic_road_physics"), "{mode}");
+            for on in [false, true] {
+                let s = text_in_mode(
+                    &format!(
+                        "version=6\nrealistic_road_physics={}\nmax_fps=144\n",
+                        on as u8
+                    ),
+                    mode,
+                );
+                assert_eq!(s.max_fps, 144, "{mode}: the rest of the file still reads");
+                assert_eq!(s.realistic_road_physics, on, "{mode}: read");
+                assert!(
+                    s.to_text()
+                        .contains(&format!("realistic_road_physics={}\n", on as u8)),
+                    "{mode}: written back"
+                );
+            }
         }
     }
 

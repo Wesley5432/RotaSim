@@ -17,7 +17,10 @@ fn adaptive_modes_defer_enhanced_resources_and_keep_plain_ao() {
                 // (RotaSim: the post pipelines hold the SMAA blend the plain
                 // graphics use, so they are built while post anti-aliasing is on)
                 fxaa: false,
+                // (RotaSim: the player's AO choice is `ssao_mode`, and the renderer
+                // resolves `ssao` from it for the chip; asked for or turned off here)
                 ssao,
+                ssao_mode: if ssao { AoMode::On } else { AoMode::Off },
                 reflections,
                 ..Default::default()
             },

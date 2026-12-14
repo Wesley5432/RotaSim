@@ -204,6 +204,9 @@ pub struct Settings {
     pub collision_objects: bool,
     /// `[no_collision_pedastrians]` off: people are knocked down.
     pub collision_pedestrians: bool,
+    /// Realistic road physics (on by default; RotaSim keeps the switch 0.3.60 withdrew): slip-angle
+    /// tyres, grip and roughness by surface, wind (`omsi_sim::rigid::realism`). Off: OMSI 2's.
+    pub realistic_road_physics: bool,
     /// Realistic damage (on by default): dents, scratches, broken glass, an engine that runs
     /// worse and smokes once hit (see `omsi_sim::vehicle::damage`). Off, vehicles take no
     /// damage, as in OMSI 2.
@@ -879,25 +882,6 @@ impl Settings {
         }
     }
 
-    /// The lit LEDs' glow and mipmaps, the nightmap glow, the world's and the night's
-    /// brightness and the graphics interface (`from_text`): an unreadable number keeps the
-    /// default.
-    fn read_graphics(&mut self, k: &str, v: &str) {
-        let v = v.trim();
-        match k {
-            "led_glow" => self.led_glow = v.parse::<i32>().map(|x| x.clamp(0, 15) as u8).unwrap_or(self.led_glow),
-            "nightmap_glow" => self.nightmap_glow = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 4.0)).unwrap_or(self.nightmap_glow),
-            "night_brightness" => self.night_brightness = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 3.0)).unwrap_or(self.night_brightness),
-            "brightness" => self.brightness = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 2.0)).unwrap_or(self.brightness),
-            "driving_motion_blur" => self.driving_motion_blur = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"),
-            "driving_motion_blur_intensity" => self.driving_motion_blur_intensity = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 1.0)).unwrap_or(self.driving_motion_blur_intensity),
-            "led_mips" => self.led_mips = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 4.0)).unwrap_or(self.led_mips),
-            "enhance_3d" => self.enhance_3d = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 2.0)).unwrap_or(self.enhance_3d),
-            "graphics_api" => self.graphics_api = v.to_ascii_lowercase(),
-            _ => {}
-        }
-    }
-
     pub fn from_text(text: &str) -> Settings {
         Self::from_text_for_platform(text, cfg!(any(target_os = "android", target_os = "ios")))
     }
@@ -1061,6 +1045,7 @@ impl Settings {
                 "collision_vehicles" => s.collision_vehicles = b(v),
                 "collision_objects" => s.collision_objects = b(v),
                 "collision_pedestrians" => s.collision_pedestrians = b(v),
+                "realistic_road_physics" => s.realistic_road_physics = b(v),
                 "realistic_damage" => s.realistic_damage = b(v),
                 "head_movement" | "driverview_moving" => s.head_movement = b(v),
                 "driverview_smooth" => s.driverview_smooth = b(v),

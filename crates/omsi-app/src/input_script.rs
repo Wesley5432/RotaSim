@@ -42,14 +42,12 @@ impl App {
     /// Is this key keyboard.cfg's `view_set_schedule` (with these modifiers)? It did the
     /// timetable already then (`game_action`).
     fn schedule_key(&self, code: KeyCode, shift: bool, ctrl: bool, alt: bool) -> bool {
-        let Some(scan) = keys::dik_code(code) else {
-            return false;
-        };
         let chord = omsi_content::input::chord(shift, ctrl, alt);
-        self.input.game_keys.iter().any(|b| {
-            b.action.eq_ignore_ascii_case("view_set_schedule")
-                && b.scan_code == scan
-                && b.chord() == chord
+        keys::dik_code(code).is_some_and(|scan| {
+            self.input.game_keys.iter().any(|b| {
+                b.action.eq_ignore_ascii_case("view_set_schedule")
+                    && (b.scan_code, b.chord()) == (scan, chord)
+            })
         })
     }
 
