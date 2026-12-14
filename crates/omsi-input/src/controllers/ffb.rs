@@ -45,7 +45,11 @@ pub struct FfInput {
 }
 
 fn ratio(v: f32) -> f32 {
-    if v.is_finite() && v > 0.0 { v.clamp(0.15, 2.0) } else { 1.0 }
+    if v.is_finite() && v > 0.0 {
+        v.clamp(0.15, 2.0)
+    } else {
+        1.0
+    }
 }
 
 /// Self-aligning torque scale by speed, front load and grip.  A heavier front
@@ -595,10 +599,7 @@ pub(super) fn tuned_wheel_force(
     let aligning = aligning_scale(f.kmh, f.front_load, f.grip, f.lateral_accel);
     // The bellows behind pushing the leader's tail out is felt as a small pull
     // the other way, growing with speed; parked, the joint says nothing.
-    let articulation = -0.055
-        * f.articulation_sway.clamp(-1.0, 1.0)
-        * rolling
-        * (v / (v + 15.0));
+    let articulation = -0.055 * f.articulation_sway.clamp(-1.0, 1.0) * rolling * (v / (v + 15.0));
     // Assisted steering should not demand ever more hand force near full lock.
     let lock_assist = 1.0 / (1.0 + 0.55 * x * x);
     let turning_speed = ((x - x0) / dt).clamp(-4.0, 4.0);
@@ -639,13 +640,22 @@ pub(super) fn tuned_wheel_force(
         * (std::f32::consts::TAU * f.wheel_bump_age * 6.5).cos();
     let tune = tune.clamped();
     let scrub = 1.0 + (parking_scale(f.front_load, f.grip) - 1.0) * (1.0 - 0.7 * rolling);
-    let mut steering = (((spring + road_align) * aligning + articulation)
-        * tune.centring
-        * lock_assist
-        * assist
-        + drag * scrub * tune.parking)
-        * moving_steering_gain
-        + damping * tune.damping;
+    // Rolling, the booster helps the hands against all the wheel resists with as they turn
+    // it out - the box's damping and the tyres' drag as well as the aligning torque - so a
+    // wheel turned out never takes more hand force than holding it there. Parked, drag and
+    // damping stay whole: turning a standing wheel is meant to be felt. Like
+    // `aligning_scale`, only with the tyre model supplied; without it the old calibration
+    // stays bit for bit.
+    let motion_assist = if f.front_load <= 0.0 && f.grip <= 0.0 {
+        1.0
+    } else {
+        1.0 - (1.0 - assist) * rolling
+    };
+    let mut steering =
+        (((spring + road_align) * aligning + articulation) * tune.centring * lock_assist * assist
+            + drag * scrub * tune.parking * motion_assist)
+            * moving_steering_gain
+            + damping * tune.damping * motion_assist;
     // A belt- or gear-driven wheel loses the first few per cent of its force in its own
     // friction, so the last degrees of a return and the light pull of a gentle curve never
     // reach the hands. Lift every force past that by `min_force`, eased in over the first
@@ -676,6 +686,10 @@ pub(super) fn tuned_wheel_force(
 #[cfg(test)]
 #[path = "ffb_tests.rs"]
 mod ffb_tests;
+
+#[cfg(test)]
+#[path = "ffb_feel_tests.rs"]
+mod ffb_feel_tests;
 
 #[cfg(test)]
 #[path = "curb_kick_tests.rs"]

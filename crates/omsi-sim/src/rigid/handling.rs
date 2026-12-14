@@ -235,16 +235,14 @@ fn run(def: &Vehicle, sections: usize, damping: f32, setup: &dyn Fn(&mut RigidBo
                 lead_coupling = part.point(lead_coupling, -6.2);
                 lead_heading = part.heading;
             }
-            let tail_x = tail_point
-                .map(|p| p.x)
-                .unwrap_or_else(|| {
-                    let rear = def.bounding_box.map(|b| b[4] - b[1] * 0.5).unwrap_or(-6.0);
-                    (rb.origin()
-                        + rb.orientation
-                            .mul_vec3(Vec3::new(0.0, rear, 0.0))
-                            .as_dvec3())
-                    .x
-                });
+            let tail_x = tail_point.map(|p| p.x).unwrap_or_else(|| {
+                let rear = def.bounding_box.map(|b| b[4] - b[1] * 0.5).unwrap_or(-6.0);
+                (rb.origin()
+                    + rb.orientation
+                        .mul_vec3(Vec3::new(0.0, rear, 0.0))
+                        .as_dvec3())
+                .x
+            });
             // Steering right first throws the tail left, opposite the turn.
             tail_swing = tail_swing.max((start_tail_x - tail_x) as f32);
             if step + 120 >= steps {
@@ -276,8 +274,8 @@ fn run(def: &Vehicle, sections: usize, damping: f32, setup: &dyn Fn(&mut RigidBo
             }
         }
         let radius = radius_sum / samples;
-        let wheelbase = def.axles.iter().map(|a| a.long).fold(f32::MIN, f32::max)
-            - def.rot_pnt_long;
+        let wheelbase =
+            def.axles.iter().map(|a| a.long).fold(f32::MIN, f32::max) - def.rot_pnt_long;
         let ackermann = (wheelbase / radius.max(1.0)).atan().to_degrees();
         let lateral_g = (target * target / radius.max(1.0) / 9.81).max(0.01);
         (
@@ -391,12 +389,28 @@ mod tests {
             );
         }
         assert!(m[6].alpha_steady_deg > 5.0, "{:?}", m[6]);
-        assert!(m[8].alpha_steady_deg > m[6].alpha_steady_deg + 10.0, "{m:?}");
-        assert!(m[0].tail_swing_m > 0.05 && m[6].tail_swing_m > 0.05, "{m:?}");
+        assert!(
+            m[8].alpha_steady_deg > m[6].alpha_steady_deg + 10.0,
+            "{m:?}"
+        );
+        assert!(
+            m[0].tail_swing_m > 0.05 && m[6].tail_swing_m > 0.05,
+            "{m:?}"
+        );
         // The damper slows the joint, it does not change where it settles.
-        assert!((m[7].alpha_steady_deg - m[6].alpha_steady_deg).abs() < 2.0, "{m:?}");
-        assert!((m[9].alpha_steady_deg - m[8].alpha_steady_deg).abs() < 3.0, "{m:?}");
-        assert!(m[2].rear_axle_deg < -1.0, "current counter-steer: {:?}", m[2]);
+        assert!(
+            (m[7].alpha_steady_deg - m[6].alpha_steady_deg).abs() < 2.0,
+            "{m:?}"
+        );
+        assert!(
+            (m[9].alpha_steady_deg - m[8].alpha_steady_deg).abs() < 3.0,
+            "{m:?}"
+        );
+        assert!(
+            m[2].rear_axle_deg < -1.0,
+            "current counter-steer: {:?}",
+            m[2]
+        );
         assert_eq!(m[3].rear_axle_deg, 0.0, "fixed axle: {:?}", m[3]);
         assert!(m[4].rear_axle_deg.abs() <= 12.01, "{:?}", m[4]);
     }
@@ -427,7 +441,9 @@ mod tests {
             // The stored centre angle is the old geometric one, bit for bit.
             let kappa = 0.72 * rb.inv_min_turn_radius;
             for (axle, a) in def.axles.iter().enumerate() {
-                let geometric = ((a.long - def.rot_pnt_long) * kappa).atan().clamp(-1.05, 1.05);
+                let geometric = ((a.long - def.rot_pnt_long) * kappa)
+                    .atan()
+                    .clamp(-1.05, 1.05);
                 assert_eq!(rb.axle_steer_angles[axle].to_bits(), geometric.to_bits());
             }
         }
@@ -480,7 +496,8 @@ mod tests {
             }
             let wrap = |a: f64| (a + 540.0).rem_euclid(360.0) - 180.0;
             let (mut max_alpha, mut max_speed, mut max_yaw) = (0.0f64, 0.0f32, 0.0f32);
-            let (mut settle_lo, mut settle_hi) = (f64::MAX, f64::MIN);
+            // (each joint settles at its own angle in a steady bend: the spread is per joint)
+            let mut settle = [(f64::MAX, f64::MIN); 2];
             let steps = 40 * 15;
             for step in 0..steps {
                 let torque = ((target - rb.forward_speed()) * rb.mass * 2.0
@@ -493,7 +510,7 @@ mod tests {
                 assert!(rb.origin().is_finite() && rb.velocity.is_finite());
                 let mut lead_coupling = coupling(&rb);
                 let mut lead_heading = rb.heading_pitch_bank().0;
-                for part in &mut parts {
+                for (j, part) in parts.iter_mut().enumerate() {
                     part.follow_damped(
                         lead_coupling,
                         lead_heading,
@@ -504,8 +521,9 @@ mod tests {
                     let alpha = wrap(lead_heading - part.heading).abs();
                     max_alpha = max_alpha.max(alpha);
                     if step + 30 >= steps {
-                        settle_lo = settle_lo.min(alpha);
-                        settle_hi = settle_hi.max(alpha);
+                        let (lo, hi) = &mut settle[j];
+                        *lo = lo.min(alpha);
+                        *hi = hi.max(alpha);
                     }
                     lead_coupling = part.point(lead_coupling, -6.2);
                     lead_heading = part.heading;
@@ -516,12 +534,14 @@ mod tests {
                  max speed {:.2} km/h (target 15), max yaw {max_yaw:.3} rad/s, \
                  settled alpha spread {:.3} deg",
                 max_speed * 3.6,
-                settle_hi - settle_lo
+                settle.iter().map(|(lo, hi)| hi - lo).fold(0.0, f64::max)
             );
             assert!(max_alpha <= 52.0, "joint stop: {max_alpha}");
             assert!(max_speed < target * 1.6, "energy bounded: {max_speed}");
             assert!(max_yaw < 0.8, "yaw bounded: {max_yaw}");
-            assert!(settle_hi - settle_lo < 1.0, "settles: {settle_lo}..{settle_hi}");
+            for (j, (lo, hi)) in settle.iter().enumerate() {
+                assert!(hi - lo < 1.0, "joint {j} settles: {lo}..{hi}");
+            }
         }
     }
 }

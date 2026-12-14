@@ -30,13 +30,13 @@ pub mod directional;
 pub mod handling;
 pub mod load;
 pub(crate) mod material;
+pub mod realism;
 mod suspension;
 mod sweep;
-pub mod realism;
-#[cfg(test)]
-mod tests;
 #[cfg(test)]
 mod tag_tests;
+#[cfg(test)]
+mod tests;
 mod tyre;
 
 use tyre::{track_walls, tread_step, tyre_line};
@@ -681,7 +681,11 @@ impl RigidBody {
     /// is worked out from. A tagged axle on that line (the rear axle of a two-axle bus) turned
     /// by nothing, whatever the strength: it countersteers as a third of the front's geometry.
     pub(crate) fn steer_offsets(&self) -> Vec<f32> {
-        let front = self.wheels.iter().map(|w| w.attach.y).fold(f32::MIN, f32::max);
+        let front = self
+            .wheels
+            .iter()
+            .map(|w| w.attach.y)
+            .fold(f32::MIN, f32::max);
         let tag = self.tag_axle_steering.map(|p| p.axle);
         self.wheels
             .iter()
