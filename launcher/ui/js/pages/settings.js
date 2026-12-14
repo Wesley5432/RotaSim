@@ -183,8 +183,7 @@ function NvidiaDlssInstall() {
   }, []);
   const open = (url) => call('open_url', { url }).catch((e) => toast(e.message, 'error'));
   const installed = !!status?.installed;
-  // (nothing to offer without an RTX card or beside no game)
-  if (status && !installed && (!status.rtx || !status.supported)) return null;
+  if (status && !status.supported) return null;
   const install = async () => {
     if (!accepted || busy || installed) return;
     setBusy(true);
@@ -203,7 +202,7 @@ function NvidiaDlssInstall() {
     <div class="setting-row full">
       <div class="stack" style="gap:10px">
         <${Name} label="NVIDIA DLSS runtime (optional)"
-          help="Not included with RotaSim. Installs NVIDIA's own DLLs only after your approval. Windows, NVIDIA RTX and a game restart required." />
+          help="Not included with RotaSim. Installs NVIDIA's own DLLs only after your approval. Windows and a game restart required." />
         <p class="muted small" style="margin:0">${t(status == null ? 'Checking NVIDIA DLSS files…'
           : installed ? 'NVIDIA DLSS runtime is installed.'
           : status.upscaling ? 'DLSS is installed without frame generation. Install again to add it.'
@@ -221,7 +220,7 @@ function NvidiaDlssInstall() {
           </label>
           <${Button} kind="primary" icon="download"
             label=${busy ? 'Downloading and verifying NVIDIA DLSS…' : 'Install NVIDIA DLSS'}
-            disabled=${busy || !accepted || !status?.supported || !status?.rtx}
+            disabled=${busy || !accepted || !status?.supported}
             onClick=${install} />
         `}
         ${problem && html`<p class="warn-fg small" role="alert">${problem}</p>`}

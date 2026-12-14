@@ -236,7 +236,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         steps::humans_by_hour(
             h,
             w,
-            cx.clock.clock.time,
+            &*cx.clock.clock,
             cx.common.settings.pax_density,
             cx.duty.duty.as_ref(),
         );
@@ -380,8 +380,8 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 "RotaSim_Lift_Goal",
                 "RotaSim_Lift_Interlock",
             ]
-                .into_iter()
-                .zip(lift)
+            .into_iter()
+            .zip(lift)
             {
                 p.vehicle.set_var(name, v);
             }
@@ -435,13 +435,16 @@ fn wheelchair_note(n: omsi_sim::people::wheelchair::WheelchairNote, key: &str) -
             "Wheelchair passenger at door {door}: keep it open while the ramp goes out",
             &[("{door}", &(door + 1))],
         ),
-        Note::NoRoom => tr("No room for the wheelchair passenger: they wait for the next bus").into_owned(),
+        Note::NoRoom => {
+            tr("No room for the wheelchair passenger: they wait for the next bus").into_owned()
+        }
         Note::WantsOff { door: Some(door) } => tr_fill(
             "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp",
             &[("{door}", &(door + 1))],
         ),
         Note::WantsOff { door: None } => {
-            tr("Wheelchair passenger gets off at the next stop: keep the door open for the ramp").into_owned()
+            tr("Wheelchair passenger gets off at the next stop: keep the door open for the ramp")
+                .into_owned()
         }
         Note::Lift { door } => tr_fill(
             "Wheelchair passenger waits at the lift by door {door}: stop, open it and lower the lift ({key})",

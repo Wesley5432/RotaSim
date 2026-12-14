@@ -1,6 +1,14 @@
 use super::Settings;
 
 #[test]
+fn selected_frame_limit_round_trips_into_game_settings() {
+    let mut ui = omsi_launcher_lib::settings_from_text(None);
+    ui["max_fps"] = serde_json::json!(30);
+    let saved = omsi_launcher_lib::settings_to_text(&ui, None);
+    assert_eq!(Settings::from_text_for_platform(&saved, true).max_fps, 30);
+}
+
+#[test]
 fn fsr1_menu_settings_round_trip_into_renderer() {
     let mut ui = omsi_launcher_lib::settings_from_text(None);
     assert_eq!(ui["upscaler"], "default");
@@ -130,6 +138,27 @@ fn mobile_door_mode_defaults_and_round_trips() {
     assert_eq!(
         omsi_launcher_lib::settings_from_text(Some(&saved))["touch_door_mode"],
         "direct"
+    );
+}
+
+#[test]
+fn on_foot_touch_hud_defaults_off_and_round_trips() {
+    assert!(!Settings::default().touch_on_foot_hud);
+    assert!(Settings::from_text("touch_on_foot_hud=1\n").touch_on_foot_hud);
+    assert!(!Settings::from_text("touch_on_foot_hud=nonsense\n").touch_on_foot_hud);
+    let on = Settings {
+        touch_on_foot_hud: true,
+        ..Default::default()
+    };
+    assert!(Settings::from_text(&on.to_text()).touch_on_foot_hud);
+    let mut launcher = omsi_launcher_lib::settings_from_text(None);
+    assert_eq!(launcher["touch_on_foot_hud"], false);
+    launcher["touch_on_foot_hud"] = serde_json::json!(true);
+    let saved = omsi_launcher_lib::settings_to_text(&launcher, None);
+    assert!(Settings::from_text(&saved).touch_on_foot_hud);
+    assert_eq!(
+        omsi_launcher_lib::settings_from_text(Some(&saved))["touch_on_foot_hud"],
+        true
     );
 }
 
@@ -364,6 +393,44 @@ fn the_radio_effects_are_off_at_first_and_kept() {
     assert_eq!(again.radio_fx, s.radio_fx);
 }
 
+/// The announcement volume (#4402) is full at first, kept through a save and held to 0..1.
+#[test]
+fn the_announcement_volume_is_full_at_first_and_kept() {
+    assert_eq!(super::Settings::default().vol_announce, 1.0);
+    let s = super::Settings::from_text("vol_announce=0.35\n");
+    assert_eq!(s.vol_announce, 0.35);
+    assert_eq!(super::Settings::from_text(&s.to_text()).vol_announce, 0.35);
+    assert_eq!(
+        super::Settings::from_text("vol_announce=3\n").vol_announce,
+        1.0
+    );
+    let mut launcher = omsi_launcher_lib::settings_from_text(Some("vol_announce=0.4\n"));
+    assert_eq!(launcher["vol_announce"], 0.4);
+    launcher["vol_announce"] = serde_json::json!(0.25);
+    let text = omsi_launcher_lib::settings_to_text(&launcher, None);
+    assert_eq!(super::Settings::from_text(&text).vol_announce, 0.25);
+}
+
+/// The own bus and radio volumes (#4039) are full at first, kept through a save, by the
+/// launcher too, and held to 0..1.
+#[test]
+fn the_own_bus_and_radio_volumes_are_full_at_first_and_kept() {
+    let d = super::Settings::default();
+    assert_eq!((d.vol_own_bus, d.vol_radio), (1.0, 1.0));
+    let s = super::Settings::from_text("vol_own_bus=0.4\nvol_radio=0.9\n");
+    assert_eq!((s.vol_own_bus, s.vol_radio), (0.4, 0.9));
+    let again = super::Settings::from_text(&s.to_text());
+    assert_eq!((again.vol_own_bus, again.vol_radio), (0.4, 0.9));
+    let loud = super::Settings::from_text("vol_own_bus=2\nvol_radio=-1\n");
+    assert_eq!((loud.vol_own_bus, loud.vol_radio), (1.0, 0.0));
+    let mut launcher = omsi_launcher_lib::settings_from_text(Some("vol_radio=0.3\n"));
+    assert_eq!(launcher["vol_radio"], 0.3);
+    launcher["vol_own_bus"] = serde_json::json!(0.25);
+    let text = omsi_launcher_lib::settings_to_text(&launcher, None);
+    let saved = super::Settings::from_text(&text);
+    assert_eq!((saved.vol_own_bus, saved.vol_radio), (0.25, 0.3));
+}
+
 #[test]
 fn mouse_pedal_strength_is_saved_and_clamped() {
     let settings = super::Settings::from_text("mouse_pedal_strength=1.5\n");
@@ -478,12 +545,8 @@ fn old_files_board_automatically() {
     // the slip-angle tyres are the default: an old file's 0 was the launcher's old
     // default, a current file's 0 is a choice and stays
     assert!(Settings::default().realistic_road_physics);
-    assert!(
-        Settings::from_text("version=5\nrealistic_road_physics=0\n").realistic_road_physics
-    );
-    assert!(
-        !Settings::from_text("version=6\nrealistic_road_physics=0\n").realistic_road_physics
-    );
+    assert!(Settings::from_text("version=5\nrealistic_road_physics=0\n").realistic_road_physics);
+    assert!(!Settings::from_text("version=6\nrealistic_road_physics=0\n").realistic_road_physics);
     // what we write reads back the same
     let s = Settings {
         boarding: "pay".into(),
@@ -518,10 +581,22 @@ fn rear_door_boarding_reads_and_writes_back() {
 /// RotaSim: the share of wheelchair passengers, 3 % when the file says nothing, 0..100.
 #[test]
 fn wheelchair_percent_reads_and_writes_back() {
-    assert_eq!(Settings::from_text("version=4\n").pax_wheelchair_percent, 3.0);
-    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=0\n").pax_wheelchair_percent, 0.0);
-    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=250\n").pax_wheelchair_percent, 100.0);
-    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=x\n").pax_wheelchair_percent, 3.0);
+    assert_eq!(
+        Settings::from_text("version=4\n").pax_wheelchair_percent,
+        3.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_wheelchair_percent=0\n").pax_wheelchair_percent,
+        0.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_wheelchair_percent=250\n").pax_wheelchair_percent,
+        100.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_wheelchair_percent=x\n").pax_wheelchair_percent,
+        3.0
+    );
     let s = Settings {
         pax_wheelchair_percent: 7.0,
         ..Default::default()
@@ -533,10 +608,25 @@ fn wheelchair_percent_reads_and_writes_back() {
 /// nothing, 0..100.
 #[test]
 fn reduced_mobility_percent_reads_and_writes_back() {
-    assert_eq!(Settings::from_text("version=4\n").pax_reduced_mobility_percent, 8.0);
-    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=0\n").pax_reduced_mobility_percent, 0.0);
-    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=250\n").pax_reduced_mobility_percent, 100.0);
-    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=x\n").pax_reduced_mobility_percent, 8.0);
+    assert_eq!(
+        Settings::from_text("version=4\n").pax_reduced_mobility_percent,
+        8.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_reduced_mobility_percent=0\n")
+            .pax_reduced_mobility_percent,
+        0.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_reduced_mobility_percent=250\n")
+            .pax_reduced_mobility_percent,
+        100.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_reduced_mobility_percent=x\n")
+            .pax_reduced_mobility_percent,
+        8.0
+    );
     let s = Settings {
         pax_reduced_mobility_percent: 12.0,
         ..Default::default()
@@ -639,14 +729,21 @@ fn graphics_modes() {
     );
     let v = Settings::from_text("version=5\ngraphics=vanilla\nshadows=1\nssao=1\n");
     assert!(
-        v.classic() && v.shadows && !v.ssao_on() && !v.detail_textures && !v.ground_bump && !v.enhanced
+        v.classic()
+            && v.shadows
+            && !v.ssao_on()
+            && !v.detail_textures
+            && !v.ground_bump
+            && !v.enhanced
     );
     assert!(Settings::from_text("graphics=enhanced\nenhanced=0\n").enhanced);
     assert_eq!(graphics_mode("Vanilla+"), "vanilla_plus");
     assert_eq!(graphics_mode("OMSI 2"), "vanilla");
     assert_eq!(graphics_mode("Enhanced+"), "enhanced_plus");
     let rt = Settings::from_text("graphics=enhanced_plus\nshadows=0\nssao=0\nreflections=0\n");
-    assert!(rt.enhanced && rt.ray_tracing() && !rt.shadows && rt.ssao_on() && rt.reflections == 1.0);
+    assert!(
+        rt.enhanced && rt.ray_tracing() && !rt.shadows && rt.ssao_on() && rt.reflections == 1.0
+    );
     assert_eq!(
         ["1", "0", "true", "off", "0.35", "7", "x"]
             .map(|v| Settings::from_text(&format!("reflections={v}\n")).reflections),
@@ -1260,7 +1357,7 @@ fn graphics_brightness_defaults_clamp_and_roundtrip() {
     );
     assert_eq!((clamped.road_glare, clamped.traffic_headlights), (0.0, 2.0));
     assert_eq!(clamped.nightmap_glow, 4.0);
-    assert_eq!(clamped.brightness, 1.5);
+    assert_eq!(clamped.brightness, 2.0);
     let invalid = Settings::from_text(
         "road_glare=NaN\ntraffic_headlights=inf\nnightmap_glow=NaN\nbrightness=NaN\n",
     );
@@ -1271,12 +1368,12 @@ fn graphics_brightness_defaults_clamp_and_roundtrip() {
     ui["road_glare"] = serde_json::json!(0.3);
     ui["traffic_headlights"] = serde_json::json!(1.6);
     ui["nightmap_glow"] = serde_json::json!(1.25);
-    ui["brightness"] = serde_json::json!(0.75);
+    ui["brightness"] = serde_json::json!(1.75);
     let game = Settings::from_text(&omsi_launcher_lib::settings_to_text(&ui, None));
     assert!((game.road_glare - 0.3).abs() < 0.0001);
     assert!((game.traffic_headlights - 1.6).abs() < 0.0001);
     assert!((game.nightmap_glow - 1.25).abs() < 0.0001);
-    assert!((game.brightness - 0.75).abs() < 0.0001);
+    assert!((game.brightness - 1.75).abs() < 0.0001);
 }
 
 #[test]
@@ -1387,3 +1484,6 @@ fn mouse_hold_is_read_and_written_back() {
     }
     assert!(!Settings::from_text("mouse_hold=off\n").mouse_hold);
 }
+
+#[path = "graphics_extras_tests.rs"]
+mod graphics_extras_tests;

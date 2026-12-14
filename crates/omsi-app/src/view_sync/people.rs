@@ -395,7 +395,7 @@ impl Humans {
                             .contains_key(&(Arc::as_ptr(a) as usize, 0, 0))
                     });
                     if let (Some(a), None) = (&picked, &avatar) {
-                        view.warm.ready(a, &world.root);
+                        view.warm.ready(a, &world.root, renderer.pbr_maps_enabled());
                     }
                     let t_make = std::time::Instant::now();
                     let meshes = match &avatar {
@@ -539,9 +539,8 @@ impl PeopleView {
                         _ => AlphaMode::Opaque,
                     };
                     // an avatar's normal maps lie beside its colour textures (`<texture>_normal`)
-                    if let (Some(t), Some(path), true) =
-                        (tex, found_path.as_ref(), ty.face.is_some())
-                    {
+                    let pbr_on = ty.face.is_some() && renderer.pbr_maps_enabled();
+                    if let (Some(t), Some(path), true) = (tex, found_path.as_ref(), pbr_on) {
                         if self.pbr_done.insert(path.clone()) {
                             let set = match pre {
                                 Some((_, set)) => set,
@@ -890,7 +889,9 @@ impl PeopleView {
                     .gpu_materials
                     .contains_key(&(Arc::as_ptr(a) as usize, 0, 0))
                 {
-                    if !self.warm.ready(a, &world.root) || first_uploads > 0 {
+                    if !self.warm.ready(a, &world.root, renderer.pbr_maps_enabled())
+                        || first_uploads > 0
+                    {
                         continue;
                     }
                     first_uploads += 1;
@@ -1154,7 +1155,8 @@ impl PeopleView {
                 self.chairs.place(renderer, scene, floor, xf, st.lit * 0.5);
                 // (RotaSim: parked in the wheelchair space, belted in)
                 if p.belted {
-                    self.chairs.place_belt(renderer, scene, floor, xf, st.lit * 0.5);
+                    self.chairs
+                        .place_belt(renderer, scene, floor, xf, st.lit * 0.5);
                 }
             }
             if p.hidden.is_some()

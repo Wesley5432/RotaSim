@@ -312,6 +312,9 @@ pub(crate) fn spawn_player_prepared(
     let mut host = vehicle_host(args, world, &vt);
     // (before the scripts' {init}, which asks for its fonts: one not found then stays not found)
     host.font_lib = Some(fonts.clone());
+    if args.lan_host.is_none() && args.lan_join.is_none() && args.server.is_none() {
+        host.font_fallback = crate::game_lists::saved_font(&vt.def.path);
+    }
     let mut vehicle = omsi_sim::VehicleInstance::new(vt.clone(), host);
     // place at the entry point
     place_at_entry_point(args, world, &mut vehicle);
@@ -398,6 +401,9 @@ pub(crate) fn spawn_player_prepared(
                 .map(|i| (i.width, i.height, i.rgba))
         });
     }
+    if let Some(font) = vehicle.host.font_fallback.clone() {
+        vehicle.set_font_fallback(Some(font));
+    }
     // number / ident were installed before {init}; do not rewrite them here.
     // ground following through the loaded tiles (road surfaces first, then terrain)
     let data = world.data.clone();
@@ -420,7 +426,8 @@ pub(crate) fn spawn_player_prepared(
     // the loaded tiles, and the bus is one of its centres)
     vehicle.contact = Some(std::sync::Arc::new(scene::LiveGround(world.data.clone())));
     let loaded = crate::settings::Settings::load();
-    // (the road model of new bodies: the setting, or `OMSI_REALISTIC_ROAD=1`)
+    // (the road model of new bodies: the setting, or `OMSI_REALISTIC_ROAD=1`. RotaSim keeps
+    // the "Realistic road physics" switch that openOMSI 0.3.60 withdrew: it is the player's)
     omsi_sim::rigid::set_realistic_default(loaded.realistic_road_physics);
     omsi_sim::vehicle::set_realistic_damage(loaded.realistic_damage);
     // (the cab's steering wheel turned as far as the player's own, if asked: this bus only)
@@ -715,6 +722,11 @@ fn place_at_entry_point(args: &Args, world: &World, vehicle: &mut omsi_sim::Vehi
 fn log_rigid_body(vehicle: &omsi_sim::VehicleInstance) {
     let rb = vehicle.rigid.as_ref().unwrap();
     log::info!(
+        "physics: {}; new bodies take {}",
+        rb.road_model(),
+        omsi_sim::rigid::road_model_choice()
+    );
+    log::info!(
         "rigid body: mass {:.0} kg, inertia {:?}, cog {:.2} m, {} wheels, loads {:?}",
         rb.mass,
         rb.inertia,
@@ -784,6 +796,7 @@ fn new_player(
         cam_before_special: None,
         held_keys: Default::default(),
         held_repeat: Default::default(),
+        engine_repeat: Default::default(),
         hand_coupled: 0,
         rail_bound,
         rail: None,
@@ -814,6 +827,7 @@ fn new_player(
         blind_pick: None,
         ibis_typist: None,
         duty_typed: false,
+        ibis_hint: None,
         duty_trip_pending: false,
         ibis_shown: None,
         ibis_auto_stop: crate::settings::Settings::load().ibis_auto_stop,

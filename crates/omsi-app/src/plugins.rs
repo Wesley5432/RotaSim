@@ -397,7 +397,14 @@ pub(crate) fn plugin_impacts(
         return;
     }
     use omsi_plugin::api::Value;
-    for i in veh.dynamic_impacts.iter().filter(|i| i.obstacle_id <= -2) {
+    // (crashes only: a push with no energy - the bus leaning on a car, handed on every frame
+    // since openOMSI 0.3.60's fix - is no collision, and the game modes' plugin would rate the
+    // ride down or break a fragile load for each frame of it)
+    for i in veh
+        .dynamic_impacts
+        .iter()
+        .filter(|i| i.obstacle_id <= -2 && i.energy > 0.0)
+    {
         let args = vec![
             Value::Int(-i.obstacle_id - 2),
             Value::from(i.energy / 1000.0),
