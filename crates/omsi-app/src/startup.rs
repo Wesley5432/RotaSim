@@ -352,8 +352,10 @@ fn vulkan_first(wanted: &str) -> bool {
             let dx12 = GraphicsApi::Native(wgpu::Backends::DX12);
             let adapters: Vec<_> = pollster::block_on(backend_instance(dx12).enumerate_adapters(dx12.backends()))
                 .iter()
-                .map(|a| a.get_info())
-                .map(|i| (i.device_type, i.vendor, i.device))
+                .map(|a| {
+                    let i = a.get_info();
+                    (i.device_type, i.vendor, i.device, i.name, omsi_render::card_vram_mb(a))
+                })
                 .collect();
             let mark = vulkan_lost_path().and_then(|p| std::fs::read_to_string(p).ok());
             let chosen = vulkan_adapter(wanted, mark.as_deref(), &adapters);
@@ -371,8 +373,15 @@ fn auto_api(wanted: &str) -> bool {
 }
 
 #[rustfmt::skip]
-fn vulkan_adapter(wanted: &str, lost_mark: Option<&str>, adapters: &[(wgpu::DeviceType, u32, u32)]) -> Option<(u32, u32)> {
-    let (_, vendor, device) = *adapters.iter().find(|a| a.0 == wgpu::DeviceType::DiscreteGpu)?;
+fn vulkan_adapter(wanted: &str, lost_mark: Option<&str>, adapters: &[(wgpu::DeviceType, u32, u32, String, Option<u64>)]) -> Option<(u32, u32)> {
+    // the discrete card a hybrid machine would draw on (the adapter score:
+    // more of its own memory first), not merely the first one listed: the
+    // Vulkan pin is only for when that chosen card is the AMD one
+    let chosen = adapters
+        .iter()
+        .filter(|a| a.0 == wgpu::DeviceType::DiscreteGpu)
+        .max_by_key(|a| omsi_render::pc_gpu::adapter_score(a.0, a.1, &a.3, a.4))?;
+    let (_, vendor, device, ..) = *chosen;
     let lost = lost_mark.is_some_and(|m| m.trim() == vulkan_lost_mark(vendor, device));
     (auto_api(wanted) && vendor == 0x1002 && !lost).then_some((vendor, device))
 }
@@ -1023,20 +1032,23 @@ mod window_tests {
     #[test]
     fn auto_opens_vulkan_only_on_a_discrete_amd_radeon() {
         use wgpu::DeviceType::{DiscreteGpu, IntegratedGpu};
-        let amd = (DiscreteGpu, 0x1002, 0x744c);
-        let apu = (IntegratedGpu, 0x1002, 0x164e);
-        let nvidia = (DiscreteGpu, 0x10de, 0x2684);
+        let amd = (DiscreteGpu, 0x1002, 0x744c, "AMD Radeon RX 7900 XT".to_string(), Some(20480));
+        let apu = (IntegratedGpu, 0x1002, 0x164e, "AMD Radeon 780M Graphics".to_string(), None);
+        let nvidia = (DiscreteGpu, 0x10de, 0x2684, "NVIDIA GeForce RTX 4070".to_string(), Some(12288));
         let pick = |wanted, mark: Option<&str>, a: &[_]| super::vulkan_adapter(wanted, mark, a);
-        assert_eq!(pick("auto", None, &[apu, amd]), Some((0x1002, 0x744c)));
-        assert_eq!(pick("", None, &[amd]), Some((0x1002, 0x744c)));
-        assert_eq!(pick("auto", None, &[apu]), None);
-        assert_eq!(pick("auto", None, &[apu, nvidia]), None);
-        assert_eq!(pick("auto", None, &[nvidia, amd]), None);
-        assert_eq!(pick("vulkan", None, &[amd]), None);
-        assert_eq!(pick("dx12", None, &[amd]), None);
+        assert_eq!(pick("auto", None, &[apu.clone(), amd.clone()]), Some((0x1002, 0x744c)));
+        assert_eq!(pick("", None, &[amd.clone()]), Some((0x1002, 0x744c)));
+        assert_eq!(pick("auto", None, &[apu.clone()]), None);
+        assert_eq!(pick("auto", None, &[apu.clone(), nvidia.clone()]), None);
+        // the bigger card is the one a hybrid draws on, listed second or not
+        assert_eq!(pick("auto", None, &[nvidia.clone(), amd.clone()]), Some((0x1002, 0x744c)));
+        let small_amd = (DiscreteGpu, 0x1002, 0x73bf, "AMD Radeon RX 6600".to_string(), Some(8192));
+        assert_eq!(pick("auto", None, &[small_amd, nvidia]), None);
+        assert_eq!(pick("vulkan", None, &[amd.clone()]), None);
+        assert_eq!(pick("dx12", None, &[amd.clone()]), None);
         let mark = super::vulkan_lost_mark(0x1002, 0x744c);
-        assert_eq!(pick("auto", Some(&mark), &[amd]), None);
-        assert_eq!(pick("auto", Some("0.0.1|1002-744c"), &[amd]), Some((0x1002, 0x744c)));
+        assert_eq!(pick("auto", Some(&mark), &[amd.clone()]), None);
+        assert_eq!(pick("auto", Some("0.0.1|1002-744c"), &[amd.clone()]), Some((0x1002, 0x744c)));
         assert_eq!(pick("auto", Some(&super::vulkan_lost_mark(0x1002, 0x73bf)), &[amd]), Some((0x1002, 0x744c)));
     }
 

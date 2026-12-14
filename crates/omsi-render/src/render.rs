@@ -449,7 +449,20 @@ impl Renderer {
     }
 
     pub fn rebuild_with(&mut self, scene: &mut Scene, options: RenderOptions) -> bool {
+        // the player's explicit choice is not capped by the chip ceiling
+        // (see `RenderOptions::explicit_graphics`)
         let options = match ceiling() {
+            // the player's explicit choice: no quality ceiling, but what the device itself
+            // cannot draw still goes - a sample count its targets do not take fails wgpu's
+            // validation (the device opened with the supported one, this menu change would
+            // not), and ray tracing where the ceiling has it off (the processor's graphics,
+            // Android) lost the device
+            Some(c) if options.explicit_graphics => RenderOptions {
+                msaa: c.supported_msaa(options.msaa),
+                ray_tracing: options.ray_tracing && c.ray_tracing,
+                rt_gi: options.rt_gi && c.ray_tracing,
+                ..options
+            },
             Some(c) => {
                 // the AO a rebuild draws: what was asked, capped at the chip's most
                 // (a quality of off with the switch on is the old full one)
@@ -492,6 +505,7 @@ impl Renderer {
         };
         let options = if options.ray_tracing
             && options.msaa > 4
+            && !options.explicit_graphics
             && !omsi_cfg::flags::OMSI_FULL_GPU.is_set()
         {
             RenderOptions { msaa: 4, ..options }
@@ -1542,40 +1556,4 @@ thread_local! {
 }
 
 #[cfg(test)]
-mod upscaler_fallback_tests {
-    use super::*;
-
-    fn upscaled() -> RenderOptions {
-        RenderOptions {
-            msaa: 1,
-            msaa_fallback: 8,
-            fxaa: false,
-            temporal: Some(Temporal {
-                upscaler: TemporalUpscaler::Dlss,
-                quality: TemporalQuality::Balanced,
-            }),
-            ..Default::default()
-        }
-    }
-
-    /// The upscaler gone with memory to spare: the player's multisampling, as set.
-    #[test]
-    fn without_the_upscaler_the_player_s_msaa_comes_back() {
-        let o = Renderer::without_upscaler(upscaled(), false);
-        assert_eq!(
-            (o.temporal, o.msaa, o.msaa_fallback, o.fxaa),
-            (None, 8, 0, false)
-        );
-    }
-
-    /// The upscaler gone with the card out of memory: no multisampling (8x took more of the
-    /// memory that was short), FXAA instead, and the player's MSAA kept for later.
-    #[test]
-    fn without_the_upscaler_and_memory_fxaa_and_no_msaa() {
-        let o = Renderer::without_upscaler(upscaled(), true);
-        assert_eq!(
-            (o.temporal, o.msaa, o.msaa_fallback, o.fxaa),
-            (None, 1, 8, true)
-        );
-    }
-}
+mod upscaler_fallback_tests;
