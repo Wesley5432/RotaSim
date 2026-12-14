@@ -27,7 +27,10 @@ pub struct Settings {
     /// the graphics page saved them): the player's explicit choice, which
     /// no chip ceiling lightens (see `RenderOptions::explicit_graphics`).
     /// A first start has none and the preset `first_graphics` picks for the
-    /// chip is what gets saved.
+    /// chip is what gets saved. The game saves the mark itself
+    /// (`graphics_explicit=`), so a save and a reload keep it as it was; a file
+    /// without that line (an old one) is read as the player's choice, and the
+    /// launcher's graphics page writes it as the player's.
     pub graphics_explicit: bool,
     /// Draw the models' `[isshadow]` shadow meshes: OMSI's flat blob under a vehicle,
     /// standing in for the sky light the body keeps off the road. Off, only the sun shadow
@@ -886,12 +889,15 @@ impl Settings {
         let mut version = 0u32;
         let mut graphics: Option<String> = None;
         let mut theme = (false, None);
+        // the saved mark, when the file has one, outranks the guess from its graphics lines
+        let mut explicit_mark: Option<bool> = None;
         for line in text.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with(';')) {
             let Some((k, v)) = line.split_once('=') else { continue };
             let (k, v) = (k.trim().to_ascii_lowercase(), v.trim());
             let b = |v: &str| matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
             match k.as_str() {
                 "version" => version = v.parse().unwrap_or(0),
+                "graphics_explicit" => explicit_mark = Some(b(v)),
                 "msaa" => { s.graphics_explicit = true; s.msaa = v.parse().unwrap_or(s.msaa) }
                 "anisotropy" | "af" => { s.graphics_explicit = true; s.anisotropy = v.parse().unwrap_or(s.anisotropy) }
                 "ssao" | "ambient_occlusion" => s.ssao = ssao_mode(v).into(),
@@ -1160,6 +1166,7 @@ impl Settings {
             }
         }
         if !theme.0 && theme.1 == Some(true) { s.ui_theme = "light".into(); }
+        if let Some(mark) = explicit_mark { s.graphics_explicit = mark; }
         (s.nav_dynamic_arrows, s.nav_map_arrows) = omsi_launcher_lib::route_arrows_from_text(text);
         s.settle_after_reading(graphics, version);
         s
@@ -1279,6 +1286,7 @@ impl Settings {
         text.push_str(&format!("ui_theme={}\n", self.ui_theme));
         text.push_str(&format!("shortcuts={}\n", self.shortcuts.text()));
         text.push_str(&format!("sound_maxcount={}\n", self.sound_maxcount));
+        text.push_str(&format!("graphics_explicit={}\n", self.graphics_explicit as u8));
         text.push_str(&format!("notes_driving={}\nnotes_script={}\nnotes_trip={}\nnotes_tickets={}\nnotes_tickets_right={}\neconomy={}\n", self.notes_driving as u8, self.notes_script as u8, self.notes_trip as u8, self.notes_tickets as u8, self.notes_tickets_right as u8, self.economy as u8));
         text.push_str(&format!(
             "vr_head_smoothing_ms={}\nvr_mirror_rate={}\nvr_desktop_mirror={}\nled_glow={}\nled_mips={}\nnightmap_glow={}\nenhance_3d={}\nnight_brightness={}\nbrightness={}\ndriving_motion_blur={}\ndriving_motion_blur_intensity={}\nui_scale={}\nui_scale_window={}\nchat_size={}\nnotes={}\nff_road_vib={}\nff_impact_vib={}\nff_engine_vib={}\nff_fade={}\nrealistic_road_physics={}\n",
@@ -1662,6 +1670,9 @@ mod road_snow_tests;
 #[rustfmt::skip]
 pub mod bus_seats;
 
+#[cfg(test)]
+#[path = "settings/graphics_explicit_mark_tests.rs"]
+mod graphics_explicit_mark_tests;
 #[cfg(test)]
 #[path = "settings/others_detail_tests.rs"]
 mod others_detail_tests;
