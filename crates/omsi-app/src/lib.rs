@@ -885,6 +885,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             hud_resize: None,
             notices: Vec::new(),
             note_watch: Default::default(),
+            loading: Default::default(),
             menu_edit: None, load_request: None,
             menu_edit_icao: false,
             menu_edit_ws_host: None,
