@@ -2157,7 +2157,6 @@ mod rebuild;
 mod shader_variants;
 mod smaa;
 mod snow_track_field;
-mod spv_gl_probe;
 mod taa;
 mod transparency;
 mod vanilla_lighting;
