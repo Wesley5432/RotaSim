@@ -25,6 +25,9 @@ use std::path::Path;
 /// workflow's secret `OPENOMSI_UPDATE_SIGNING_KEY`; see docs/VERSIONING.md, Signed updates.
 pub const UPDATE_KEY: &str = "37061b681cbc9df91da8c9cca50073ed91cdd8cd3b128d9af62b8afac19fa847";
 
+/// Where a release can be downloaded by hand.
+pub const RELEASES_PAGE: &str = "https://github.com/Wesley5432/RotaSim/releases";
+
 /// The manifest's file name in a release.
 pub fn manifest_name(version: &str) -> String {
     format!("RotaSim-{version}-manifest.json")
@@ -86,7 +89,14 @@ pub fn verify(
             .is_ok()
     });
     if !good {
-        anyhow::bail!("the manifest's signature does not match RotaSim's key");
+        // (a build older than the key it is checked with - before 0.1.1 of 2026-12-12 the
+        // project signed with another key - can never take the update by itself: say how
+        // to get past it once, by hand)
+        anyhow::bail!(
+            "the manifest's signature does not match RotaSim's key. This RotaSim was signed \
+             with an older key: download RotaSim {version} from {RELEASES_PAGE} and install \
+             it over this one once; updates work again from then on"
+        );
     }
     let m: Manifest = serde_json::from_slice(json)
         .map_err(|e| anyhow::anyhow!("the signed manifest cannot be read ({e})"))?;
@@ -308,7 +318,13 @@ mod tests {
         assert!(verify(tampered.as_bytes(), OPENSSL_SIG, &key(), "0.9.2").is_err());
         assert!(verify(OPENSSL_JSON.as_bytes(), OPENSSL_SIG, &key(), "0.9.3").is_err());
         let other = vec![hex_bytes(UPDATE_KEY).unwrap()];
-        assert!(verify(OPENSSL_JSON.as_bytes(), OPENSSL_SIG, &other, "0.9.2").is_err());
+        let wrong_key = verify(OPENSSL_JSON.as_bytes(), OPENSSL_SIG, &other, "0.9.2")
+            .unwrap_err()
+            .to_string();
+        // (another key says how to update by hand: the version and where to get it)
+        assert!(wrong_key.contains("does not match RotaSim's key"), "{wrong_key}");
+        assert!(wrong_key.contains("RotaSim 0.9.2 from"), "{wrong_key}");
+        assert!(wrong_key.contains(RELEASES_PAGE), "{wrong_key}");
         assert!(
             verify(
                 OPENSSL_JSON.as_bytes(),
