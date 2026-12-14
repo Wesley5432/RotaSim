@@ -126,6 +126,15 @@ impl LoadingScreenController {
         self.backend = Some(backend);
     }
 
+    /// When the loading screen wants its next picture: at once for a screen just shown,
+    /// then one [`FRAME_INTERVAL`] after the last; `None` when no load is on screen.
+    pub(crate) fn next_frame(&self) -> Option<Instant> {
+        self.active.as_ref().map(|active| {
+            self.last_present
+                .map_or(active.since, |last| last + FRAME_INTERVAL)
+        })
+    }
+
     pub(crate) fn finish(&mut self) {
         self.active = None;
         self.last_present = None;

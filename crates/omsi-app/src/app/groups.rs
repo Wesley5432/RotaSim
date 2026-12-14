@@ -594,6 +594,8 @@ pub(crate) struct MenuState {
     pub(crate) notices: Vec<crate::ui::Notice>,
     /// What the game tells the driver to do, turned into notifications when it starts.
     pub(crate) note_watch: crate::ui::NoteWatch,
+    /// The loading screen at the session's start, and its fade over the first pictures.
+    pub(crate) loading: crate::ui::Loading,
 }
 
 /// The simulated session besides the map, the player's bus and the clock: the other
