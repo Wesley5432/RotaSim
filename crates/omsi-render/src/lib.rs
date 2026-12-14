@@ -24,7 +24,10 @@ pub use cookies::{COOKIE_LAYERS, Cookie};
 mod glass_mips;
 mod gpu_memory;
 pub mod mali;
-pub use gpu_memory::{AoMode, AoQuality, Ceiling, GpuMemory, card_vram_mb, downgrade_notice, set_system_memory_mb, take_downgrade_notices};
+pub use gpu_memory::{
+    AoMode, AoQuality, Ceiling, GpuMemory, card_vram_mb, downgrade_notice, set_system_memory_mb,
+    take_downgrade_notices,
+};
 mod device_selection;
 mod passes;
 use gpu_memory::adapter_vram_mb;
@@ -367,8 +370,13 @@ impl ExplicitGraphics {
     /// to FXAA on a weak Android chip is a real fallback worth a notice; a
     /// player who chose FXAA is not warned about their own choice.
     pub const SMAA: u16 = 64;
-    pub fn has(self, bit: u16) -> bool { self.0 & bit != 0 }
-    pub fn with(mut self, bit: u16) -> Self { self.0 |= bit; self }
+    pub fn has(self, bit: u16) -> bool {
+        self.0 & bit != 0
+    }
+    pub fn with(mut self, bit: u16) -> Self {
+        self.0 |= bit;
+        self
+    }
 }
 
 /// What the renderer is built with: the user's graphics settings.

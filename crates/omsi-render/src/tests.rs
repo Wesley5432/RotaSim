@@ -2154,6 +2154,7 @@ mod pbr_maps;
 mod pipe_codes;
 mod prepass_reach;
 mod rebuild;
+mod shader_variants;
 mod smaa;
 mod snow_track_field;
 mod taa;

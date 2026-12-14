@@ -787,15 +787,7 @@ impl Renderer {
                 omsi_cfg::flags::OMSI_RT_REFL_FULL.is_set(),
             );
             if gate != rt.gate {
-                log::info!(
-                    "ray tracing reduced for a {}x{} picture: reflections one ray per {}x{} pixels, scene traced to {:.0} m",
-                    w,
-                    h,
-                    gate.refl_div,
-                    gate.refl_div,
-                    gate.range
-                );
-                crate::gpu_memory::downgrade_notice("rt_reduced", format!("Ray tracing reduzido para esta resolução (reflexos 1 raio a cada {}x{} pixels, alcance {:.0} m).", gate.refl_div, gate.refl_div, gate.range));
+                announce_rt_gate(w, h, &gate);
                 rt.gate = gate;
                 let (reflect, composite, denoise_layout, temporal_refl, atrous) =
                     RayTracer::make_refl(&self.device, &rt.refl_layout, gate.refl_div);
@@ -1462,4 +1454,25 @@ mod spv_dump {
             }
         }
     }
+}
+
+/// The ray tracing reduced for this picture's size: logged, and said on the screen once
+/// (frente 5: a downgrade is never silent). Apart from `prepare_ray_tracing`, which is at
+/// its size budget.
+fn announce_rt_gate(w: u32, h: u32, gate: &crate::gpu_memory::RtGate) {
+    log::info!(
+        "ray tracing reduced for a {}x{} picture: reflections one ray per {}x{} pixels, scene traced to {:.0} m",
+        w,
+        h,
+        gate.refl_div,
+        gate.refl_div,
+        gate.range
+    );
+    crate::gpu_memory::downgrade_notice(
+        "rt_reduced",
+        format!(
+            "Ray tracing reduzido para esta resolução (reflexos 1 raio a cada {}x{} pixels, alcance {:.0} m).",
+            gate.refl_div, gate.refl_div, gate.range
+        ),
+    );
 }

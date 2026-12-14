@@ -725,7 +725,13 @@ pub(crate) fn sync_draw_distances(app: &mut App) {
                 radius,
             ) as f32;
             if app.settings.max_obj_dist > r.options.max_obj_dist {
-                omsi_render::downgrade_notice("object_distance", format!("Distância dos objetos limitada a {:.0} m pelos tiles carregados (aumente a distância de visão para ir além).", r.options.max_obj_dist));
+                omsi_render::downgrade_notice(
+                    "object_distance",
+                    format!(
+                        "Distância dos objetos limitada a {:.0} m pelos tiles carregados (aumente a distância de visão para ir além).",
+                        r.options.max_obj_dist
+                    ),
+                );
             }
         }
         // (and the small-object culling, read every frame like the distance)
