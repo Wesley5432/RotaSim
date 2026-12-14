@@ -1094,13 +1094,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             case 1: {
                 let tr = surface_rt;
                 let sm = sun_shadow_soft(in.world, n, thin);
-                // (an if, not a select: with rt_at a constant - OpenGL - naga's SPIR-V
-                // writer lost the select's folded arm, "Expression is not cached")
-                if (tr.w > 0.5 && tr.z >= 0.0) {
-                    dc = vec3<f32>(tr.z * sm, tr.z * sm, tr.z * 0.6 + 0.4);
-                } else {
-                    dc = vec3<f32>(sm);
-                }
+                dc = select(vec3<f32>(sm), vec3<f32>(tr.z * sm, tr.z * sm, tr.z * 0.6 + 0.4), tr.w > 0.5 && tr.z >= 0.0);
             }
             case 2: { dc = vec3<f32>(ao); }
             case 3: { dc = n * 0.5 + vec3<f32>(0.5); }

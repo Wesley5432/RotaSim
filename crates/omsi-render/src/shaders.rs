@@ -244,7 +244,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (160620, 7321312562078487449)
+            (160362, 18113320747498877412)
         );
     }
 
@@ -426,7 +426,6 @@ mod tests {
     /// And no rain on the traffic's panes under a snow cover, `glass_water` left out there.
     /// And the AO at a quarter resolution where the chip asks for it cheap (`ao_divisor`),
     /// and the Vanilla+ hemisphere: ambient light by how much a face looks at the sky.
-    /// And the traced-shadow debug view as an if, which naga's SPIR-V writer takes on OpenGL.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -438,7 +437,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (183956, 14155918114244008318));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (160620, 7321312562078487449)
+            (160362, 18113320747498877412)
         );
     }
 }
