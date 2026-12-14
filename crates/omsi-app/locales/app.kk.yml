@@ -3569,3 +3569,5 @@
 "Automatic plate": "Нөмір автоматты түрде"
 "Type a number plate": "Нөмірді енгізу"
 "IBIS: line {line}, route {route}": "IBIS: желі {line}, бағыт {route}"
+"Mirror panels with the indicators": "Бұрылыс көрсеткіштерімен айна панельдері"
+"The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "Кабинадағы айна панельдері (Ctrl+M) тек бұрылыс көрсеткіші жыпылықтағанда шығады: сол жағы сол айнаны, оң жағы оң айнаны, апаттық сигнал бәрін көрсетеді"
