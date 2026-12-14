@@ -322,7 +322,10 @@ mod tests {
             .unwrap_err()
             .to_string();
         // (another key says how to update by hand: the version and where to get it)
-        assert!(wrong_key.contains("does not match RotaSim's key"), "{wrong_key}");
+        assert!(
+            wrong_key.contains("does not match RotaSim's key"),
+            "{wrong_key}"
+        );
         assert!(wrong_key.contains("RotaSim 0.9.2 from"), "{wrong_key}");
         assert!(wrong_key.contains(RELEASES_PAGE), "{wrong_key}");
         assert!(
