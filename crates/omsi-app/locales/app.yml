@@ -9519,3 +9519,5 @@ _version: 2
   en: "Automatic plate"
 "Type a number plate":
   en: "Type a number plate"
+"IBIS: line {line}, route {route}":
+  en: "IBIS: line {line}, route {route}"

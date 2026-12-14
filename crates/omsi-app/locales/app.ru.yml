@@ -4760,3 +4760,4 @@
 "Missing font replacement": "Замена отсутствующих шрифтов"
 "Automatic plate": "Номер автоматически"
 "Type a number plate": "Ввести номер"
+"IBIS: line {line}, route {route}": "IBIS: линия {line}, маршрут {route}"

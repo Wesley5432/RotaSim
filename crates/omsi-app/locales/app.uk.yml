@@ -3676,3 +3676,4 @@
 "Missing font replacement": "Заміна відсутніх шрифтів"
 "Automatic plate": "Номер автоматично"
 "Type a number plate": "Ввести номер"
+"IBIS: line {line}, route {route}": "IBIS: лінія {line}, маршрут {route}"

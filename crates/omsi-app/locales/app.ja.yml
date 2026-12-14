@@ -3623,3 +3623,4 @@
 "Missing font replacement": "不足フォントの代替"
 "Automatic plate": "ナンバープレートを自動で決める"
 "Type a number plate": "ナンバープレートを入力"
+"IBIS: line {line}, route {route}": "IBIS: 系統 {line}、ルート {route}"
