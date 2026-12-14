@@ -1199,13 +1199,9 @@ impl Renderer {
             flat_normal_texture: defaults.flat_normal_texture,
             format,
             shadow_blobs: options.shadow_blobs,
-            ao_wanted: if !options.ssao {
-                AoQuality::Off
-            } else if options.ssao_quality == AoQuality::Off {
-                AoQuality::Full
-            } else {
-                options.ssao_quality
-            },
+            ao_wanted: crate::gpu_memory::ao_asked(&options),
+            ao_asked: crate::gpu_memory::ao_asked(&options),
+            ao_recoveries: 0,
             ao_thermal_cap: AoQuality::Full,
             options,
             env_heading: Default::default(),

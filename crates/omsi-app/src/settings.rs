@@ -19,7 +19,7 @@ pub struct Settings {
     /// Ambient occlusion: `auto` (the chip decides: full on a card of its own, cheap
     /// on a modest card, a flagship Snapdragon and an iPhone, off on a weak chip),
     /// `on` (asked for, capped where a chip cannot hold the full one) or `off`. The
-    /// old boolean file migrates 1 to `auto` and 0 to `off`.
+    /// old boolean file migrates 1 to `on` and 0 to `off`.
     pub ssao: String,
     pub shadows: bool,
     pub shadow_size: u32,
@@ -165,6 +165,13 @@ pub struct Settings {
     pub touch_pedal_deadzone: f32,
     /// Anti-aliasing of the enhanced picture after tone mapping: `fxaa` (default) or `off`.
     pub post_aa: String,
+    /// Graphics values the player's file actually says (a manual choice, or a preset
+    /// they applied): a chip tier's ceiling never downgrades these - only hard crash
+    /// protections cut them (see `omsi_render::ExplicitGraphics`). Saved as
+    /// `explicit_graphics=`: the launcher's writer (the in-game menus save through it)
+    /// marks all, `to_text` writes the marks back as they are; a file without the line
+    /// (an old one) is marked from its graphics lines.
+    pub explicit_graphics: omsi_render::ExplicitGraphics,
     /// OMSI's maintenance condition (`[wear_lifespan]`): 0 infinite (no wear), 1 very bad,
     /// 2 bad, 3 normal, 4 good - the player's bus's `wearlifespan` 1.5e6, 0.01, 0.1, 1, 10
     ///; AI vehicles never wear.
@@ -763,7 +770,7 @@ impl Settings {
     }
     /// The defaults of a computer.
     fn desktop() -> Self {
-        Self { msaa: 2, anisotropy: 8, ssao: "auto".into(), shadows: true, shadow_size: 2048, shadow_blobs: true, lamp_shadows: true, navigator: true, ui_opacity: 0.85, ui_theme: "dark".into(), notes: true, notes_driving: true, notes_script: true, notes_trip: true, notes_tickets: true, economy: true, ui_scale: 1.0, pause_quick_actions: "default".into(), ui_theme_pack: String::new(), ui_scale_window: true, navigator_corner: "bottom-left".into(), boarding: "auto".into(), rear_door_boarding: false, passenger_animation: "original".into(), passenger_hailing: false, passenger_mass: false, passenger_weight_kg: passenger_mass::DEFAULT_WEIGHT_KG, passenger_weight_fixed: false, passenger_weight_spread: 0.0, passenger_full_bus_reaction: false, pax_short_rides_stand: false, passenger_connections: false, passenger_transfer_percent: 20.0, pax_wheelchair_percent: 3.0, pax_reduced_mobility_percent: 8.0, pax_wheelchair_lift: true, units: "metric".into(), time_format: "24h".into(), photo_mode: "simple".into(), character_models: "original".into(), standing_chance: 0.05, ambient: true, vol_ambient: 0.8, radio_fx: Default::default(), detail_textures: true, exact_fare: true, pax_bad_driving: true, pax_entry_doors: "as_bus".into(), ibis_auto_stop: false, pax_no_ticket: false, pax_late_tolerance_min: 5.0, pax_free_drive: "auto".into(), pax_board_when_stopped: false, pax_stop_numbers_exact: false, auto_announce: false, announce_arrival: true, announce_departure: true, announce_approach: false, announce_approach_m: 120.0, enhanced: false, graphics: "vanilla_plus".into(), triple: Default::default(), triple_span: true, triple_hud_center: true, vr: false, vr_scale: 0.65, vr_head_smoothing_ms: 0.0, vr_mirror_rate: 16.0, vr_desktop_mirror: true, fullscreen: false, vsync: true, volume: 0.6, drive_keys: "simple".into(), touch_door_mode: "standard".into(), touch_pedal_length: 1.0, touch_pedal_deadzone: 0.15, post_aa: "smaa".into(), render_scale: 0.0, upscaler: "default".into(), upscale_quality: "quality".into(), frame_generation: "off".into(), fsr_quality: "quality".into(), fsr_sharpness: 0.8, dlss_sharpness: omsi_render::DLSS_SHARPEN, language: "ENG".into(), pax_voices: "all".into(), nav_dynamic_arrows: false, nav_map_arrows: false, nav_ai: true, nav_ai_cars: true, nav_surface: true, nav_light: false, nav_3d: true, nav_classic_2d: false, nav_widget: true, milezero: false, nav_size: 1.0, get_up: false, trip_summary: true, full_tank: true, sim_thread: false, texture_compression: true, gpu_texture_compression: true, video_memory: 0, auto_clutch: true, momentary_gears: false, auto_shift: false, min_obj_size: 0.013, max_obj_dist: -1.0, max_fps: 0, chat: true, chat_size: 1.0, tooltips: true, name_tags: true, show_fps: false, perf_overlay: "off".into(), clouds: true, cloud_quality: "high".into(), street_light: "auto".into(), ray_tracing_on: false, rt_gi: false, light_shadows: "off".into(), cloud_shadows: false, light_glow: false, rain_quality: "high".into(), vehicle_smoke: "all".into(), puddles: "high".into(), rain_lights: true, volumetric_fog: true, windy_trees: true, detailed_trees: true, road_snow: false, procedural_dirt: true, pax_density: 1.0, vol_ai: 1.0, vol_scenery: 1.0, vol_traction: 1.0, mirror_size: 256, mirror_hud: 0, mirror_hud_every_frame: false, mirror_refresh: "full".into(), mirror_quality: "standard".into(), mirror_shadows: false, mirror_particles: false, doppler: true, audio_surround: false, sound_maxcount: 200, driver: true, maintenance: 0, ai_unsched_factor: 1.0, ai_reaction: 1.0, ai_max_scheduled: 0, ai_max_parked: 0, ai_max_humans: 200, parked_buses_drawn: -1, ai_wait_timed_stops_only: false, collision_vehicles: true, collision_objects: true, collision_pedestrians: true, realistic_road_physics: true, realistic_damage: true, head_movement: true, driverview_smooth: true, hands_in_cab: false, driver_like_omsi: false, alt_view: true, precision_zoom: false, zoom_hold_amount: 0.5, zoom_hold_latch: false, flashlight_cursor: false, others_detail: false, time_speed: 1.0, time_sync: false, metar_sync: false, metar_station: String::new(), machine_translation: false, shadow_casters: "all".into(), ctrl_deadzone: 0.0, ctrl_deadzone_axes: String::new(), right_stick_look: true, ctrl_background: false, pad_steer_smooth: 120.0, pad_steer_linear: false, pad_steer_speed: 2.0, pad_deadzone: 0.08, pad_type: "auto".into(), pad_buttons: true, arrows_switch_cams: true, ctrl_off: String::new(), steering_linear: false, old_steering: false, red_steer_spd: false, reflections: 1.0, road_glare: 1.0, traffic_headlights: 1.0, led_glow: 6, led_mips: 1.3, night_brightness: 0.0, brightness: 1.0, mouse_sens: 1.0, mouse_pedal_strength: 1.0, graphics_api: "auto".into(), ff_invert: false, ff_enabled: true, ff_road_vib: 1.0, ff_impact_vib: 1.0, ff_engine_vib: 1.0, ff_fade: 0.28, brake_hold: true, mouse_steering: false, mouse_right_off: false, mouse_smooth: true, mouse_hold: true, mouse_pedals: true, key_pedal_speed: 1.0, look_sens: 1.0, look_smoothing_ms: 0.0, blinker_cancel: true, wheel_range: 900.0, wheel_lock: 0.0, cab_wheel_rotation: 0, fov: 0.0, camera_collision: true, steer_look: false, steer_look_angle: 30.0, steer_look_response: 0.25, head_idle: 0.0, head_idle_pace: 1.0, pedal_throttle: 1.0, pedal_brake: 1.0, seat: [0.0; 3], seat_pitch_deg: 0.0, head_tracking: false, head_tracking_port: 4242, head_tracking_invert: String::new(), head_tracking_yaw_sens: 100.0, head_tracking_pitch_sens: 100.0, head_tracking_roll_sens: 100.0, head_tracking_x_sens: 100.0, head_tracking_y_sens: 100.0, head_tracking_z_sens: 100.0, head_tracking_invert_yaw: false, head_tracking_invert_pitch: false, head_tracking_invert_roll: false, head_tracking_invert_x: false, head_tracking_invert_y: false, head_tracking_invert_z: false, head_tracking_source: "auto".into(), tobii_edges: false, head_tracking_smoothing: 0.5, head_tracking_dead_zone: 0.1, discord_status: false, discord_app_id: String::new(), discord_show: Default::default(), voice_enabled: false, voice_mode: "ptt".into(), voice_mic_gain: 1.0, voice_threshold_db: -45.0, voice_input_device: String::new(), voice_volume: 1.0, voice_volume_nearby: 1.0, voice_volume_radio: 1.0, voice_range: 75.0, voice_talker_list: true, voice_all_off: false, info_bar: false, hud_sizes: [1.0; 3], remote_cockpit: false, remote_cockpit_port: 8642, software_cursor: false, driving_motion_blur: false, driving_motion_blur_intensity: 0.5, ws_host_1: String::new(), ws_host_2: String::new(), ws_host_3: String::new(), shortcuts: Default::default(), ground_bump: false, nightmap_glow: 0.0, enhance_3d: 0.0, hud_safe_area: false, window_frost: false, ai_honk_factor: 1.0, notes_tickets_right: false, fullscreen_resolution: None }
+        Self { msaa: 2, anisotropy: 8, ssao: "auto".into(), shadows: true, shadow_size: 2048, shadow_blobs: true, lamp_shadows: true, navigator: true, ui_opacity: 0.85, ui_theme: "dark".into(), notes: true, notes_driving: true, notes_script: true, notes_trip: true, notes_tickets: true, economy: true, ui_scale: 1.0, pause_quick_actions: "default".into(), ui_theme_pack: String::new(), ui_scale_window: true, navigator_corner: "bottom-left".into(), boarding: "auto".into(), rear_door_boarding: false, passenger_animation: "original".into(), passenger_hailing: false, passenger_mass: false, passenger_weight_kg: passenger_mass::DEFAULT_WEIGHT_KG, passenger_weight_fixed: false, passenger_weight_spread: 0.0, passenger_full_bus_reaction: false, pax_short_rides_stand: false, passenger_connections: false, passenger_transfer_percent: 20.0, pax_wheelchair_percent: 3.0, pax_reduced_mobility_percent: 8.0, pax_wheelchair_lift: true, units: "metric".into(), time_format: "24h".into(), photo_mode: "simple".into(), character_models: "original".into(), standing_chance: 0.05, ambient: true, vol_ambient: 0.8, radio_fx: Default::default(), detail_textures: true, exact_fare: true, pax_bad_driving: true, pax_entry_doors: "as_bus".into(), ibis_auto_stop: false, pax_no_ticket: false, pax_late_tolerance_min: 5.0, pax_free_drive: "auto".into(), pax_board_when_stopped: false, pax_stop_numbers_exact: false, auto_announce: false, announce_arrival: true, announce_departure: true, announce_approach: false, announce_approach_m: 120.0, enhanced: false, graphics: "vanilla_plus".into(), triple: Default::default(), triple_span: true, triple_hud_center: true, vr: false, vr_scale: 0.65, vr_head_smoothing_ms: 0.0, vr_mirror_rate: 16.0, vr_desktop_mirror: true, fullscreen: false, vsync: true, volume: 0.6, drive_keys: "simple".into(), touch_door_mode: "standard".into(), touch_pedal_length: 1.0, touch_pedal_deadzone: 0.15, post_aa: "smaa".into(), render_scale: 0.0, upscaler: "default".into(), upscale_quality: "quality".into(), frame_generation: "off".into(), fsr_quality: "quality".into(), fsr_sharpness: 0.8, dlss_sharpness: omsi_render::DLSS_SHARPEN, language: "ENG".into(), pax_voices: "all".into(), nav_dynamic_arrows: false, nav_map_arrows: false, nav_ai: true, nav_ai_cars: true, nav_surface: true, nav_light: false, nav_3d: true, nav_classic_2d: false, nav_widget: true, milezero: false, nav_size: 1.0, get_up: false, trip_summary: true, full_tank: true, sim_thread: false, texture_compression: true, gpu_texture_compression: true, video_memory: 0, auto_clutch: true, momentary_gears: false, auto_shift: false, min_obj_size: 0.013, max_obj_dist: -1.0, max_fps: 0, chat: true, chat_size: 1.0, tooltips: true, name_tags: true, show_fps: false, perf_overlay: "off".into(), clouds: true, cloud_quality: "high".into(), street_light: "auto".into(), ray_tracing_on: false, rt_gi: false, light_shadows: "off".into(), cloud_shadows: false, light_glow: false, rain_quality: "high".into(), vehicle_smoke: "all".into(), puddles: "high".into(), rain_lights: true, volumetric_fog: true, windy_trees: true, detailed_trees: true, road_snow: false, procedural_dirt: true, pax_density: 1.0, vol_ai: 1.0, vol_scenery: 1.0, vol_traction: 1.0, mirror_size: 256, mirror_hud: 0, mirror_hud_every_frame: false, mirror_refresh: "full".into(), mirror_quality: "standard".into(), mirror_shadows: false, mirror_particles: false, doppler: true, audio_surround: false, sound_maxcount: 200, driver: true, maintenance: 0, ai_unsched_factor: 1.0, ai_reaction: 1.0, ai_max_scheduled: 0, ai_max_parked: 0, ai_max_humans: 200, parked_buses_drawn: -1, ai_wait_timed_stops_only: false, collision_vehicles: true, collision_objects: true, collision_pedestrians: true, realistic_road_physics: true, realistic_damage: true, head_movement: true, driverview_smooth: true, hands_in_cab: false, driver_like_omsi: false, alt_view: true, precision_zoom: false, zoom_hold_amount: 0.5, zoom_hold_latch: false, flashlight_cursor: false, others_detail: false, time_speed: 1.0, time_sync: false, metar_sync: false, metar_station: String::new(), machine_translation: false, shadow_casters: "all".into(), ctrl_deadzone: 0.0, ctrl_deadzone_axes: String::new(), right_stick_look: true, ctrl_background: false, pad_steer_smooth: 120.0, pad_steer_linear: false, pad_steer_speed: 2.0, pad_deadzone: 0.08, pad_type: "auto".into(), pad_buttons: true, arrows_switch_cams: true, ctrl_off: String::new(), steering_linear: false, old_steering: false, red_steer_spd: false, reflections: 1.0, road_glare: 1.0, traffic_headlights: 1.0, led_glow: 6, led_mips: 1.3, night_brightness: 0.0, brightness: 1.0, mouse_sens: 1.0, mouse_pedal_strength: 1.0, graphics_api: "auto".into(), ff_invert: false, ff_enabled: true, ff_road_vib: 1.0, ff_impact_vib: 1.0, ff_engine_vib: 1.0, ff_fade: 0.28, brake_hold: true, mouse_steering: false, mouse_right_off: false, mouse_smooth: true, mouse_hold: true, mouse_pedals: true, key_pedal_speed: 1.0, look_sens: 1.0, look_smoothing_ms: 0.0, blinker_cancel: true, wheel_range: 900.0, wheel_lock: 0.0, cab_wheel_rotation: 0, fov: 0.0, camera_collision: true, steer_look: false, steer_look_angle: 30.0, steer_look_response: 0.25, head_idle: 0.0, head_idle_pace: 1.0, pedal_throttle: 1.0, pedal_brake: 1.0, seat: [0.0; 3], seat_pitch_deg: 0.0, head_tracking: false, head_tracking_port: 4242, head_tracking_invert: String::new(), head_tracking_yaw_sens: 100.0, head_tracking_pitch_sens: 100.0, head_tracking_roll_sens: 100.0, head_tracking_x_sens: 100.0, head_tracking_y_sens: 100.0, head_tracking_z_sens: 100.0, head_tracking_invert_yaw: false, head_tracking_invert_pitch: false, head_tracking_invert_roll: false, head_tracking_invert_x: false, head_tracking_invert_y: false, head_tracking_invert_z: false, head_tracking_source: "auto".into(), tobii_edges: false, head_tracking_smoothing: 0.5, head_tracking_dead_zone: 0.1, discord_status: false, discord_app_id: String::new(), discord_show: Default::default(), voice_enabled: false, voice_mode: "ptt".into(), voice_mic_gain: 1.0, voice_threshold_db: -45.0, voice_input_device: String::new(), voice_volume: 1.0, voice_volume_nearby: 1.0, voice_volume_radio: 1.0, voice_range: 75.0, voice_talker_list: true, voice_all_off: false, info_bar: false, hud_sizes: [1.0; 3], remote_cockpit: false, remote_cockpit_port: 8642, software_cursor: false, driving_motion_blur: false, driving_motion_blur_intensity: 0.5, ws_host_1: String::new(), ws_host_2: String::new(), ws_host_3: String::new(), shortcuts: Default::default(), ground_bump: false, nightmap_glow: 0.0, enhance_3d: 0.0, hud_safe_area: false, window_frost: false, ai_honk_factor: 1.0, notes_tickets_right: false, fullscreen_resolution: None, explicit_graphics: omsi_render::ExplicitGraphics::default() }
     }
 }
 
@@ -880,12 +887,28 @@ impl Settings {
         let mut version = 0u32;
         let mut graphics: Option<String> = None;
         let mut theme = (false, None);
+        // the marks the game saved, when the file has them, outrank the guess from its lines
+        let mut saved_marks: Option<u16> = None;
         for line in text.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with(';')) {
             let Some((k, v)) = line.split_once('=') else { continue };
             let (k, v) = (k.trim().to_ascii_lowercase(), v.trim());
             let b = |v: &str| matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
+            // a graphics line in the file is the player's own word for it, old
+            // file or new, hand-set or preset/launcher-written: provenance
+            // cannot be told apart, so in doubt the saved value is preserved
+            // (see `ExplicitGraphics`); no line, no mark - the tier may cap it
+            s.explicit_graphics = s.explicit_graphics.with(match k.as_str() {
+                "msaa" => omsi_render::ExplicitGraphics::MSAA,
+                "anisotropy" | "af" => omsi_render::ExplicitGraphics::ANISOTROPY,
+                "shadow_size" => omsi_render::ExplicitGraphics::SHADOW_SIZE,
+                "ssao" | "ambient_occlusion" => omsi_render::ExplicitGraphics::SSAO,
+                "puddles" => omsi_render::ExplicitGraphics::PUDDLE_REFLECTIONS,
+                "ray_tracing" | "rt" => omsi_render::ExplicitGraphics::RAY_TRACING,
+                _ => 0,
+            });
             match k.as_str() {
                 "version" => version = v.parse().unwrap_or(0),
+                "explicit_graphics" => saved_marks = v.parse().ok().or(saved_marks),
                 "msaa" => s.msaa = v.parse().unwrap_or(s.msaa),
                 "anisotropy" | "af" => s.anisotropy = v.parse().unwrap_or(s.anisotropy),
                 "ssao" | "ambient_occlusion" => s.ssao = ssao_mode(v).into(),
@@ -1154,6 +1177,7 @@ impl Settings {
             }
         }
         if !theme.0 && theme.1 == Some(true) { s.ui_theme = "light".into(); }
+        if let Some(marks) = saved_marks { s.explicit_graphics = omsi_render::ExplicitGraphics(marks); }
         (s.nav_dynamic_arrows, s.nav_map_arrows) = omsi_launcher_lib::route_arrows_from_text(text);
         s.settle_after_reading(graphics, version);
         s
@@ -1208,54 +1232,6 @@ impl Settings {
         }
     }
 
-    fn settle_after_reading(&mut self, graphics: Option<String>, version: u32) {
-        // `graphics` decides; a file without it (older builds) says only `enhanced`, and
-        // its vanilla renderer is what is now called Vanilla+
-        self.graphics = graphics.unwrap_or_else(|| if self.enhanced { "enhanced" } else { "vanilla_plus" }.to_string());
-        // (a file of the days of Enhanced+ names it as a mode: it is Enhanced with ray tracing on)
-        if self.graphics == "enhanced_plus" {
-            self.graphics = "enhanced".to_string();
-            self.ray_tracing_on = true;
-        }
-        self.enhanced = self.graphics == "enhanced";
-        // Ray tracing traces the ambient occlusion and the reflections: they belong to it and
-        // cannot be switched off apart. Sun shadows stay a separate choice in every mode (#2743).
-        if self.ray_tracing() {
-            self.ssao = "auto".into();
-            self.reflections = 1.0;
-        }
-        if self.classic() {
-            self.ssao = "off".into();
-            self.detail_textures = false;
-            self.ground_bump = false;
-        }
-        // Files older than version 2 say `boarding=pay` because that was the launcher's
-        // default, not because anybody chose it: passengers then stood at the cash desk
-        // waiting for a driver who did not know he had to sell them a ticket.
-        if version < 2 && self.boarding == "pay" {
-            log::info!("settings: boarding=pay from an old settings file taken as auto (choose pay again in the launcher to keep it)");
-            self.boarding = "auto".into();
-        }
-        if version == 3 && self.passenger_animation == "enhanced" {
-            log::info!("settings: passenger_animation=enhanced from a version 3 settings file taken as Original OMSI (choose Natural again to keep it)");
-            self.passenger_animation = "original".into();
-        }
-        // Files older than version 5 may carry `graphics=vanilla` with `shadows=1` because that
-        // was the launcher default while Vanilla forced sun shadows off (#2743).
-        if version < 5 && self.classic() && self.shadows {
-            log::info!("settings: shadows=1 with graphics=vanilla from a version < 5 settings file taken as off (turn Sun shadows on again to keep it)");
-            self.shadows = false;
-        }
-        // Files older than version 6 say `realistic_road_physics=0` because that was the
-        // launcher's default, not because anybody chose OMSI 2's tyre model: the slip-angle
-        // tyres are the default now (a bus understeers progressively instead of following
-        // its wheels exactly until the grip is passed and sliding all at once).
-        if version < 6 && !self.realistic_road_physics {
-            log::info!("settings: realistic_road_physics=0 from a version < 6 settings file taken as on (turn Realistic road physics off again to keep OMSI 2's tyres)");
-            self.realistic_road_physics = true;
-        }
-    }
-
     /// The settings as the file holds them. The game only ever reads the file - the
     /// launcher's settings page writes it - so this is here for the round-trip test that
     /// every key read is written back.
@@ -1273,6 +1249,7 @@ impl Settings {
         text.push_str(&format!("ui_theme={}\n", self.ui_theme));
         text.push_str(&format!("shortcuts={}\n", self.shortcuts.text()));
         text.push_str(&format!("sound_maxcount={}\n", self.sound_maxcount));
+        text.push_str(&format!("explicit_graphics={}\n", self.explicit_graphics.0));
         text.push_str(&format!("notes_driving={}\nnotes_script={}\nnotes_trip={}\nnotes_tickets={}\nnotes_tickets_right={}\neconomy={}\n", self.notes_driving as u8, self.notes_script as u8, self.notes_trip as u8, self.notes_tickets as u8, self.notes_tickets_right as u8, self.economy as u8));
         text.push_str(&format!(
             "vr_head_smoothing_ms={}\nvr_mirror_rate={}\nvr_desktop_mirror={}\nled_glow={}\nled_mips={}\nnightmap_glow={}\nenhance_3d={}\nnight_brightness={}\nbrightness={}\ndriving_motion_blur={}\ndriving_motion_blur_intensity={}\nui_scale={}\nui_scale_window={}\nchat_size={}\nnotes={}\nff_road_vib={}\nff_impact_vib={}\nff_engine_vib={}\nff_fade={}\nrealistic_road_physics={}\n",
@@ -1500,7 +1477,7 @@ impl Settings {
     pub fn render_options(&self) -> omsi_render::RenderOptions {
         let fsr1 = self.upscaler == "fsr1";
         let render_scale = self.scene_render_scale();
-        omsi_render::RenderOptions { msaa: self.msaa, msaa_fallback: 0, anisotropy: self.anisotropy, shadow_size: self.shadow_size, ssao: self.ssao != "off", ssao_mode: omsi_render::AoMode::parse(&self.ssao), ssao_quality: if self.ssao == "off" { omsi_render::AoQuality::Off } else { omsi_render::AoQuality::Full }, rt_reduced: false, render_scale, fsr1, temporal: self.temporal_upscaling(), fsr_sharpness: self.fsr_sharpness, dlss_sharpness: self.dlss_sharpness, xr_scale: 1.0, compress_textures: self.texture_compression, gpu_texture_compression: self.gpu_texture_compression, fxaa: self.post_aa != "off", min_obj_size: self.min_obj_size, max_obj_dist: self.object_distance(), mirror_enhanced: self.mirror_quality == "enhanced", mirror_shadows: self.mirror_shadows, mirror_particles: self.mirror_particles, omsi_shadow_casters: self.shadow_casters == "omsi", shadow_blobs: self.shadow_blobs, reflections: self.reflections > 0.0, preview_only: false, no_enhanced: !matches!(graphics_mode(&self.graphics), "enhanced" | "enhanced_plus"), ray_tracing: self.ray_tracing(), rt_gi: self.ray_tracing() && self.rt_gi, light_shadows: match self.light_shadows.as_str() { "off" => 0, "all" => 2, _ => 1 }, cloud_shadows: self.cloud_shadows, light_glow: self.light_glow, volumetric_fog: self.volumetric_fog, street_light: match self.street_light.as_str() { "on" => Some(true), "off" => Some(false), _ => None }, puddle_reflections: true, max_scene: None, detailed_trees: self.detailed_trees }
+        omsi_render::RenderOptions { msaa: self.msaa, msaa_fallback: 0, anisotropy: self.anisotropy, shadow_size: self.shadow_size, ssao: self.ssao != "off", ssao_mode: omsi_render::AoMode::parse(&self.ssao), ssao_quality: if self.ssao == "off" { omsi_render::AoQuality::Off } else { omsi_render::AoQuality::Full }, rt_reduced: false, render_scale, fsr1, temporal: self.temporal_upscaling(), fsr_sharpness: self.fsr_sharpness, dlss_sharpness: self.dlss_sharpness, xr_scale: 1.0, compress_textures: self.texture_compression, gpu_texture_compression: self.gpu_texture_compression, fxaa: self.post_aa != "off", min_obj_size: self.min_obj_size, max_obj_dist: self.object_distance(), mirror_enhanced: self.mirror_quality == "enhanced", mirror_shadows: self.mirror_shadows, mirror_particles: self.mirror_particles, omsi_shadow_casters: self.shadow_casters == "omsi", shadow_blobs: self.shadow_blobs, reflections: self.reflections > 0.0, preview_only: false, no_enhanced: !matches!(graphics_mode(&self.graphics), "enhanced" | "enhanced_plus"), ray_tracing: self.ray_tracing(), rt_gi: self.ray_tracing() && self.rt_gi, light_shadows: match self.light_shadows.as_str() { "off" => 0, "all" => 2, _ => 1 }, cloud_shadows: self.cloud_shadows, light_glow: self.light_glow, volumetric_fog: self.volumetric_fog, street_light: match self.street_light.as_str() { "on" => Some(true), "off" => Some(false), _ => None }, puddle_reflections: self.puddles != "off", max_scene: None, detailed_trees: self.detailed_trees, explicit: if self.post_aa == "smaa" { self.explicit_graphics.with(omsi_render::ExplicitGraphics::SMAA) } else { self.explicit_graphics } }
     }
 }
 
@@ -1563,14 +1540,15 @@ pub fn light_shadows(v: &str) -> &'static str {
 }
 
 /// The ambient occlusion from a settings file: `on` or `off`, else `auto`. The old
-/// boolean migrates: 1 (it was on) to `auto`, so a weak chip now gets the cheap one or
-/// none instead of a forced full one it could not hold; 0 to `off`, as chosen.
+/// boolean migrates: 1 (it was on) to `on` - an update never downgrades what the
+/// player had; `auto` is only a fresh install's default, and the chip's hard caps
+/// (OpenGL, where the pipelines are not built) still apply. 0 to `off`, as chosen.
 #[rustfmt::skip]
 pub fn ssao_mode(v: &str) -> &'static str {
     match v.trim().to_ascii_lowercase().as_str() {
-        "on" | "true" | "yes" => "on",
+        "on" | "1" | "true" | "yes" => "on",
         "off" | "0" | "false" | "no" => "off",
-        // "auto", the old 1, and anything unreadable
+        // "auto" and anything unreadable
         _ => "auto",
     }
 }
@@ -1624,29 +1602,10 @@ mod graphics_keys;
 mod mirrors;
 pub use mirrors::{mirror_fovs, mirror_offsets, mirror_shifts, save_mirror_state};
 
-/// `resolution=` (or `window_size=`) of a settings text, the last one written.
-#[rustfmt::skip]
-pub fn resolution_of(text: &str) -> Option<(u32, u32)> {
-    let v = text.lines().filter_map(|l| l.split_once('=')).filter(|(k, _)| matches!(k.trim().to_ascii_lowercase().as_str(), "resolution" | "window_size")).last()?.1;
-    resolution_value(v)
-}
-
-/// A `WxH` value as the launcher writes it, None: `auto` or nonsense.
-#[rustfmt::skip]
-fn resolution_value(v: &str) -> Option<(u32, u32)> {
-    let (w, h) = omsi_launcher_lib::resolution_text(v).split_once('x').map(|(w, h)| (w.parse().ok(), h.parse().ok()))?;
-    Some((w?, h?))
-}
-
-impl Settings {
-    /// The fullscreen 3D picture's size cap: the window size's, or on macOS the player's own
-    /// fullscreen resolution when set. None when not fullscreen or spanning three monitors.
-    #[rustfmt::skip]
-    pub fn fullscreen_scene_cap(&self, spanned: bool, use_saved_size: bool, resolution: Option<(u32, u32)>) -> Option<(u32, u32)> {
-        let size = if cfg!(target_os = "macos") { self.fullscreen_resolution.or(resolution) } else { resolution };
-        size.filter(|_| self.fullscreen && !spanned && use_saved_size)
-    }
-}
+#[path = "settings/resolution.rs"]
+mod resolution;
+pub use resolution::resolution_of;
+use resolution::resolution_value;
 
 #[cfg(test)]
 #[path = "settings/resolution_tests.rs"]
@@ -1678,6 +1637,8 @@ pub mod bus_seats;
 #[cfg(test)]
 #[path = "settings/others_detail_tests.rs"]
 mod others_detail_tests;
+#[path = "settings/settle.rs"]
+mod settle;
 
 #[path = "settings/passenger_mass.rs"]
 mod passenger_mass;

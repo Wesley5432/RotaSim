@@ -52,9 +52,12 @@ fn quality_presets_set_the_mode_and_keep_the_rest() {
             "Photorealistic"
         ]
     );
-    // Medium is what the game starts with
+    // Medium is what the game starts with, every key of it (the AO included: `auto`,
+    // the chip decides, in both)
     let defaults = settings_from_text(None);
+    assert_eq!(defaults["ssao"], "auto");
     let medium = &graphics_presets()[1].1;
+    assert_eq!(medium["ssao"], "auto");
     for (k, x) in medium.as_object().unwrap() {
         assert_eq!(
             defaults[k.as_str()].to_string().trim_matches('"'),
@@ -110,16 +113,18 @@ fn the_presets_rise_in_steps() {
             .all(|(_, preset)| preset["volumetric_fog"] == json!(true)),
         "{p:?}"
     );
-    // Photorealistic alone draws the mirrors like the picture, shadows and spray in
-    // them; the lower presets switch both off, so descending clears them
+    // Photorealistic alone defines the mirrors like the picture, shadows and spray in
+    // them; the lower presets do not define them, so descending preserves the player's
     let photo = &p[6].1;
     assert_eq!(
         (&photo["mirror_shadows"], &photo["mirror_particles"]),
         (&json!(true), &json!(true))
     );
     for (name, preset) in &p[..6] {
-        assert_eq!(preset["mirror_shadows"], json!(false), "{name}");
-        assert_eq!(preset["mirror_particles"], json!(false), "{name}");
+        assert!(preset.get("mirror_shadows").is_none(), "{name}");
+        assert!(preset.get("mirror_particles").is_none(), "{name}");
+        assert!(preset.get("upscaler").is_none(), "{name}");
+        assert!(preset.get("frame_generation").is_none(), "{name}");
     }
     for (name, preset) in &p {
         assert!(preset.get("video_memory").is_none(), "{name}");
@@ -173,9 +178,8 @@ fn the_presets_smooth_the_edges() {
 #[test]
 fn low_then_back_to_vanilla_plus_sets_then_restores_the_shadows() {
     let low = &graphics_presets()[0].1;
-    for k in ["detail_textures", "ground_bump"] {
-        assert_eq!(low[k], json!(false), "{k}");
-    }
+    assert_eq!(low["detail_textures"], json!(false));
+    assert!(low.get("ground_bump").is_none(), "not Low's to switch off");
     assert_eq!(low["ssao"], json!("off"));
     assert_eq!(low["shadows"], json!(false));
     let mut v = settings_from_text(Some("graphics=vanilla_plus\nvideo_memory=3000\n"));
@@ -621,24 +625,25 @@ fn a_graphics_profile_copied_under_another_file_name_is_one_profile() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A preset is deterministic: every preset defines the same keys, so applying one
-/// after any other (or after hand-set values) leaves exactly that preset's values -
-/// descending Photorealistic -> Ultra does not keep the ray-traced bounce, the
-/// ground relief, the frosted windows or the mirrors' shadows and spray, and no
-/// preset leaves an upscaler or frame generation the player had switched on.
-/// What no preset defines (the snow on the roads, the video memory, the language)
-/// is the player's own and survives.
+/// A preset sets its level's keys and preserves the player's other manual choices:
+/// descending Photorealistic -> Ultra keeps the ray-traced bounce, the ground
+/// relief, the frosted windows and the mirrors' shadows and spray, and no preset
+/// touches an upscaler or frame generation the player switched on by hand. The
+/// adjustment is the player's to make in the game, not a preset's (or an update's)
+/// to downgrade. What no preset defines likewise survives.
 #[test]
-fn applying_a_preset_is_deterministic() {
+fn applying_a_preset_preserves_manual_choices() {
     let presets = graphics_presets();
-    // the same keys in every preset: what one level switches on, the others set
+    // every preset but Photorealistic defines the same keys; Photorealistic adds
+    // only its own extras, switching them on
     let keys: Vec<std::collections::BTreeSet<&str>> = presets
         .iter()
         .map(|(_, p)| p.as_object().unwrap().keys().map(String::as_str).collect())
         .collect();
-    for (name, k) in presets.iter().map(|(n, _)| n).zip(&keys) {
+    for (name, k) in presets[..6].iter().map(|(n, _)| n).zip(&keys[..6]) {
         assert_eq!(k, &keys[0], "{name} defines other keys than Low");
     }
+    assert!(keys[0].is_subset(&keys[6]), "Photorealistic only adds");
     // from every starting point - each preset, and hand-set extremes - applying a
     // preset lands on the same values for every key it defines
     for (name, preset) in &presets {
@@ -657,10 +662,13 @@ fn applying_a_preset_is_deterministic() {
                 assert_eq!(v[*k], landed[0][*k], "{name}: {k} depends on the way there");
             }
         }
-        assert_eq!(landed[0]["upscaler"], "default", "{name}");
-        assert_eq!(landed[0]["frame_generation"], "off", "{name}");
+        assert_eq!(
+            landed[0]["upscaler"], "dlss",
+            "{name}: the player's upscaler stands"
+        );
+        assert_eq!(landed[0]["frame_generation"], "dlss2x", "{name}");
     }
-    // Photorealistic -> Ultra in particular: the top level's own switches go off
+    // Photorealistic -> Ultra in particular: the top level's own switches stand
     let mut v = settings_from_text(None);
     apply_graphics_profile(&presets[6].1, &mut v);
     apply_graphics_profile(&presets[5].1, &mut v);
@@ -671,9 +679,10 @@ fn applying_a_preset_is_deterministic() {
         "mirror_shadows",
         "mirror_particles",
     ] {
-        assert_eq!(v[k], json!(false), "Ultra after Photorealistic keeps {k}");
+        assert_eq!(v[k], json!(true), "Ultra after Photorealistic keeps {k}");
     }
-    // anything -> Low: the cheapest picture, FXAA in SMAA's place, no upscaler
+    // anything -> Low: the cheapest picture, FXAA in SMAA's place, and the
+    // player's upscaler and frame generation still standing
     for (_, before) in &presets {
         let mut v = settings_from_text(Some("road_snow=1\nvideo_memory=3000\nlanguage=PTB\n"));
         apply_graphics_profile(before, &mut v);
@@ -693,8 +702,8 @@ fn applying_a_preset_is_deterministic() {
                 &json!("fxaa"),
                 &json!("off"),
                 &json!(false),
-                &json!("default"),
-                &json!("off")
+                &json!("fsr3"),
+                &json!("fsr3")
             )
         );
         // what no preset defines stays the player's
@@ -703,4 +712,25 @@ fn applying_a_preset_is_deterministic() {
             (&json!(true), &json!(3000), &json!("PTB"))
         );
     }
+}
+
+/// The SSAO migration is idempotent in the launcher too: the old boolean's 1
+/// becomes `on` once and stays `on`; saving the saved file changes nothing.
+#[test]
+fn ssao_migration_is_idempotent() {
+    for (file, want) in [
+        ("ssao=1\n", "on"),
+        ("ssao=0\n", "off"),
+        ("ssao=auto\n", "auto"),
+    ] {
+        let v = settings_from_text(Some(file));
+        assert_eq!(v["ssao"], want, "{file}");
+        let saved = settings_to_text(&v, Some(file));
+        assert!(saved.contains(&format!("ssao={want}\n")), "{saved}");
+        let v2 = settings_from_text(Some(&saved));
+        assert_eq!(settings_to_text(&v2, Some(&saved)), saved, "twice is once");
+    }
+    // a boolean true in the page's values is the old on, never auto
+    assert_eq!(ssao_word(&json!({"ssao": true})), "on");
+    assert_eq!(ssao_word(&json!({"ssao": false})), "off");
 }

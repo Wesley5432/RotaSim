@@ -250,7 +250,7 @@ fn street_light_round_trips_and_reaches_the_renderer() {
 fn ssao_migrates_and_a_phone_defaults_lighter() {
     assert_eq!(Settings::default().ssao, "auto");
     for (file, want) in [
-        ("ssao=1\n", "auto"),
+        ("ssao=1\n", "on"),
         ("ssao=0\n", "off"),
         ("ssao=on\n", "on"),
         ("ssao=off\n", "off"),
@@ -478,12 +478,8 @@ fn old_files_board_automatically() {
     // the slip-angle tyres are the default: an old file's 0 was the launcher's old
     // default, a current file's 0 is a choice and stays
     assert!(Settings::default().realistic_road_physics);
-    assert!(
-        Settings::from_text("version=5\nrealistic_road_physics=0\n").realistic_road_physics
-    );
-    assert!(
-        !Settings::from_text("version=6\nrealistic_road_physics=0\n").realistic_road_physics
-    );
+    assert!(Settings::from_text("version=5\nrealistic_road_physics=0\n").realistic_road_physics);
+    assert!(!Settings::from_text("version=6\nrealistic_road_physics=0\n").realistic_road_physics);
     // what we write reads back the same
     let s = Settings {
         boarding: "pay".into(),
@@ -518,10 +514,22 @@ fn rear_door_boarding_reads_and_writes_back() {
 /// RotaSim: the share of wheelchair passengers, 3 % when the file says nothing, 0..100.
 #[test]
 fn wheelchair_percent_reads_and_writes_back() {
-    assert_eq!(Settings::from_text("version=4\n").pax_wheelchair_percent, 3.0);
-    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=0\n").pax_wheelchair_percent, 0.0);
-    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=250\n").pax_wheelchair_percent, 100.0);
-    assert_eq!(Settings::from_text("version=4\npax_wheelchair_percent=x\n").pax_wheelchair_percent, 3.0);
+    assert_eq!(
+        Settings::from_text("version=4\n").pax_wheelchair_percent,
+        3.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_wheelchair_percent=0\n").pax_wheelchair_percent,
+        0.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_wheelchair_percent=250\n").pax_wheelchair_percent,
+        100.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_wheelchair_percent=x\n").pax_wheelchair_percent,
+        3.0
+    );
     let s = Settings {
         pax_wheelchair_percent: 7.0,
         ..Default::default()
@@ -533,10 +541,25 @@ fn wheelchair_percent_reads_and_writes_back() {
 /// nothing, 0..100.
 #[test]
 fn reduced_mobility_percent_reads_and_writes_back() {
-    assert_eq!(Settings::from_text("version=4\n").pax_reduced_mobility_percent, 8.0);
-    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=0\n").pax_reduced_mobility_percent, 0.0);
-    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=250\n").pax_reduced_mobility_percent, 100.0);
-    assert_eq!(Settings::from_text("version=4\npax_reduced_mobility_percent=x\n").pax_reduced_mobility_percent, 8.0);
+    assert_eq!(
+        Settings::from_text("version=4\n").pax_reduced_mobility_percent,
+        8.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_reduced_mobility_percent=0\n")
+            .pax_reduced_mobility_percent,
+        0.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_reduced_mobility_percent=250\n")
+            .pax_reduced_mobility_percent,
+        100.0
+    );
+    assert_eq!(
+        Settings::from_text("version=4\npax_reduced_mobility_percent=x\n")
+            .pax_reduced_mobility_percent,
+        8.0
+    );
     let s = Settings {
         pax_reduced_mobility_percent: 12.0,
         ..Default::default()
@@ -639,14 +662,21 @@ fn graphics_modes() {
     );
     let v = Settings::from_text("version=5\ngraphics=vanilla\nshadows=1\nssao=1\n");
     assert!(
-        v.classic() && v.shadows && !v.ssao_on() && !v.detail_textures && !v.ground_bump && !v.enhanced
+        v.classic()
+            && v.shadows
+            && !v.ssao_on()
+            && !v.detail_textures
+            && !v.ground_bump
+            && !v.enhanced
     );
     assert!(Settings::from_text("graphics=enhanced\nenhanced=0\n").enhanced);
     assert_eq!(graphics_mode("Vanilla+"), "vanilla_plus");
     assert_eq!(graphics_mode("OMSI 2"), "vanilla");
     assert_eq!(graphics_mode("Enhanced+"), "enhanced_plus");
     let rt = Settings::from_text("graphics=enhanced_plus\nshadows=0\nssao=0\nreflections=0\n");
-    assert!(rt.enhanced && rt.ray_tracing() && !rt.shadows && rt.ssao_on() && rt.reflections == 1.0);
+    assert!(
+        rt.enhanced && rt.ray_tracing() && !rt.shadows && rt.ssao_on() && rt.reflections == 1.0
+    );
     assert_eq!(
         ["1", "0", "true", "off", "0.35", "7", "x"]
             .map(|v| Settings::from_text(&format!("reflections={v}\n")).reflections),
@@ -1387,3 +1417,6 @@ fn mouse_hold_is_read_and_written_back() {
     }
     assert!(!Settings::from_text("mouse_hold=off\n").mouse_hold);
 }
+
+#[path = "explicit_graphics_tests.rs"]
+mod explicit_graphics_tests;

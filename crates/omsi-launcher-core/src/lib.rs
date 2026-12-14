@@ -3228,15 +3228,14 @@ pub fn effective_mode(v: &Value) -> &'static str {
 /// FXAA, Medium and up switch SMAA on (an old `post_aa=off` no longer survives the
 /// preset), High and up take 4x MSAA and 16x anisotropy, Photorealistic 8x MSAA.
 ///
-/// A preset is deterministic: every level defines the same keys, so applying one
-/// after any other - or after values set by hand - lands on exactly that level's
-/// picture. What only Photorealistic switches on (the ray-traced bounce, the
-/// ground's relief, the frosted windows, the mirrors' shadows and spray) the
-/// lower levels switch off, and no preset leaves an upscaler or frame generation
-/// standing: those replace the multisampling and post anti-aliasing a preset
-/// sets, so the player switches them on after the preset, as their own choice.
-/// What no preset defines - the snow on the roads, the texture memory - stays
-/// the player's, as does anything changed after a preset is applied.
+/// A preset defines its level's keys, but never erases the player's other manual
+/// choices: the upscaler, frame generation and what only Photorealistic switches
+/// on (the ray-traced bounce, the ground's relief, the frosted windows, the
+/// mirrors' shadows and spray) are left standing when descending - only
+/// Photorealistic defines its extras, switching them on. The adjustment is the
+/// player's to make by hand in the game; a preset (or an update) does not
+/// downgrade what they set. What no preset defines - the snow on the roads, the
+/// texture memory - likewise stays the player's.
 ///
 /// RotaSim: Photorealistic is Ultra and everything Enhanced draws for a picture closer to a
 /// photograph - the ray-traced bounce light, the ground's relief, road dirt where it lands, the
@@ -3287,27 +3286,24 @@ pub fn graphics_presets() -> [(&'static str, Value); 7] {
             "street_light": street_light[i], "puddles": puddles[i], "enhance_3d": enhance_3d[i], "post_aa": post_aa[i],
         });
         let mut preset = preset;
-        // (every level defines these too, so descending clears what a higher
-        // level - or the player's hand - switched on: Photorealistic's own
-        // switches are off below it, the road dirt and the lights in the rain
-        // are on as they start, and no upscaler or frame generation survives
-        // a preset. Low likewise sets the ambient occlusion and the detail
-        // grain off above, where Vanilla draws neither, instead of leaving
-        // whatever a higher preset had set standing for a later mode)
-        for (k, x) in [
-            ("upscaler", json!("default")),
-            ("frame_generation", json!("off")),
-            ("rt_gi", json!(i == 6)),
-            ("ground_bump", json!(i == 6)),
-            ("procedural_dirt", json!(true)),
-            ("rain_lights", json!(true)),
-            ("window_frost", json!(i == 6)),
-            // (and the mirrors drawn like the picture in Photorealistic: the
-            // sun's shadows and the smoke and spray in them)
-            ("mirror_shadows", json!(i == 6)),
-            ("mirror_particles", json!(i == 6)),
-        ] {
-            preset[k] = x;
+        // (RotaSim: a preset is the player's manual choice of a level, not a
+        // licence to erase their other manual choices. The upscaler, frame
+        // generation and Photorealistic's own switches are NOT defined by the
+        // lower levels, so descending preserves what the player switched on by
+        // hand; only Photorealistic defines its extras, switching them on.
+        // Who wants them off switches them off in the game.)
+        if i == 6 {
+            for (k, x) in [
+                ("rt_gi", json!(true)),
+                ("ground_bump", json!(true)),
+                ("procedural_dirt", json!(true)),
+                ("rain_lights", json!(true)),
+                ("window_frost", json!(true)),
+                ("mirror_shadows", json!(true)),
+                ("mirror_particles", json!(true)),
+            ] {
+                preset[k] = x;
+            }
         }
         (
             [
@@ -3371,10 +3367,13 @@ fn light_shadows(x: &str) -> &'static str {
 }
 
 /// The ambient occlusion: `on` or `off`, else `auto` (as the game's
-/// `settings::ssao_mode`; the old boolean's 1 migrates to `auto`, its 0 to `off`).
+/// `settings::ssao_mode`; the old boolean's 1 migrates to `on` - it was on, and an
+/// update must not rebaixar (downgrade) what the player had - its 0 to `off`).
 fn ssao_mode(x: &str) -> &'static str {
     match x.trim().to_ascii_lowercase().as_str() {
-        "on" | "true" | "yes" => "on",
+        // (the old boolean's 1 was on: it stays on, never `auto` - the adjustment is
+        // the player's to make by hand in the game, not an update's)
+        "on" | "1" | "true" | "yes" => "on",
         "off" | "0" | "false" | "no" => "off",
         _ => "auto",
     }
@@ -3383,7 +3382,7 @@ fn ssao_mode(x: &str) -> &'static str {
 /// The `ssao` line's word for a settings value, the old boolean included.
 fn ssao_word(v: &Value) -> &'static str {
     match v.get("ssao") {
-        Some(Value::Bool(true)) => "auto",
+        Some(Value::Bool(true)) => "on",
         Some(Value::Bool(false)) => "off",
         Some(Value::String(x)) => ssao_mode(x),
         _ => "auto",
@@ -5281,9 +5280,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("launcher_rest", true),
         b("cross_platform_launcher", false)
     );
-    // what the page does not manage (keys of newer games, hand-written ones) stays as it
-    // was in the file; other spellings of the keys just written go
-    let mut text = text;
+    // unmanaged keys (newer games', hand-written) stay; other spellings of written keys go;
+    // the graphics saved here are the player's own (the game's `ExplicitGraphics`, 63 = all)
+    let mut text = text + "explicit_graphics=63\n";
     let dead_axes = v
         .get("ctrl_deadzone_axes")
         .and_then(|x| x.as_str())

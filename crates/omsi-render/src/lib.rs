@@ -24,7 +24,10 @@ pub use cookies::{COOKIE_LAYERS, Cookie};
 mod glass_mips;
 mod gpu_memory;
 pub mod mali;
-pub use gpu_memory::{AoMode, AoQuality, Ceiling, GpuMemory, card_vram_mb, set_system_memory_mb};
+pub use gpu_memory::{
+    AoMode, AoQuality, Ceiling, GpuMemory, card_vram_mb, downgrade_notice, set_system_memory_mb,
+    take_downgrade_notices,
+};
 mod device_selection;
 mod passes;
 use gpu_memory::adapter_vram_mb;
@@ -232,6 +235,12 @@ pub struct Renderer {
     /// The ambient occlusion the setting resolves to, before the thermal cap: what a
     /// cooling device gets back (the governor's `lighten` lowers this too).
     ao_wanted: AoQuality,
+    /// The AO the setting resolves to: what the governor's `lighten` took away is
+    /// given back step by step once the card keeps up again (`recover_ao`).
+    ao_asked: AoQuality,
+    /// Governor AO restorations this session, bounded (`gpu_memory::ao_recovery_step`):
+    /// a picture that keeps failing is not restored for ever.
+    ao_recoveries: u32,
     /// The thermal guard's ceiling on the ambient occlusion now (full: no ceiling).
     ao_thermal_cap: AoQuality,
     puddles: Option<puddles::Pipelines>,
@@ -336,6 +345,39 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub const MSAA: u32 = 4;
 /// Sun shadow map resolution when nothing else is asked for.
 pub const SHADOW_SIZE: u32 = 2048;
+
+/// Which graphics values stand as the player's own word. The rule for a settings
+/// file, old or new: a graphics line present in the file is the player's word -
+/// set by hand, by a preset they applied, or written by the launcher saving what
+/// they had; provenance cannot be told apart afterwards, so in doubt the saved
+/// value is preserved and never downgraded by a chip tier's ceiling. Only a
+/// value with no line in the file (a fresh install's default) is the tier's to
+/// cap. The adjustment is the player's to make in the game, not an update's.
+/// Only hard crash protections still cut an explicit value (AMD's OpenGL MSAA,
+/// AO on OpenGL where its pipelines are not built, ray tracing where it lost
+/// the device, SMAA on a weak Android chip).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ExplicitGraphics(pub u16);
+
+impl ExplicitGraphics {
+    pub const MSAA: u16 = 1;
+    pub const ANISOTROPY: u16 = 2;
+    pub const SHADOW_SIZE: u16 = 4;
+    pub const SSAO: u16 = 8;
+    pub const PUDDLE_REFLECTIONS: u16 = 16;
+    pub const RAY_TRACING: u16 = 32;
+    /// SMAA is the post-AA asked for (the default, or `post_aa=smaa`): its fall
+    /// to FXAA on a weak Android chip is a real fallback worth a notice; a
+    /// player who chose FXAA is not warned about their own choice.
+    pub const SMAA: u16 = 64;
+    pub fn has(self, bit: u16) -> bool {
+        self.0 & bit != 0
+    }
+    pub fn with(mut self, bit: u16) -> Self {
+        self.0 |= bit;
+        self
+    }
+}
 
 /// What the renderer is built with: the user's graphics settings.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -454,6 +496,8 @@ pub struct RenderOptions {
     pub puddle_reflections: bool,
     pub max_scene: Option<(u32, u32)>,
     pub detailed_trees: bool,
+    /// The values above the player set by hand (see [`ExplicitGraphics`]).
+    pub explicit: ExplicitGraphics,
 }
 
 impl Default for RenderOptions {
@@ -496,6 +540,7 @@ impl Default for RenderOptions {
             puddle_reflections: true,
             max_scene: None,
             detailed_trees: false,
+            explicit: ExplicitGraphics::default(),
         }
     }
 }
