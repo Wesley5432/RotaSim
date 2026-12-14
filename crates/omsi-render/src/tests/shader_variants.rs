@@ -71,6 +71,11 @@ fn every_generated_shader_variant_validates() {
         w.write(&module, &info, None)
             .unwrap_or_else(|e| panic!("{name}: HLSL: {e:?}"));
     }
+    assert!(
+        spv_failures.is_empty(),
+        "SPIR-V:\n{}",
+        spv_failures.join("\n")
+    );
 }
 
 /// Every WGSL file in the crate, discovered by walking the tree (no fixed
@@ -255,6 +260,7 @@ fn every_wgsl_file_is_accounted_for_and_generates() {
         crate::shaders::fsr1_source_for(wgpu::TextureFormat::Bgra8UnormSrgb, true),
         false,
     ));
+    let mut spv_failures: Vec<String> = Vec::new();
     for (name, src, gl) in &modules {
         let module = naga::front::wgsl::parse_str(src)
             .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(src)));
@@ -311,8 +317,18 @@ fn every_wgsl_file_is_accounted_for_and_generates() {
                 shader_stage: entry.stage,
                 entry_point: entry.name.clone(),
             };
-            naga::back::spv::write_vec(&module, &info, &Default::default(), Some(&pipeline))
-                .unwrap_or_else(|e| panic!("{name}/{}: SPIR-V: {e:?}", entry.name));
+            // (a panic inside naga names no module: catch it and name the module, so the
+            // failure says which shader to look at; every failure still fails the test)
+            let spv = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                naga::back::spv::write_vec(&module, &info, &Default::default(), Some(&pipeline))
+            }));
+            match spv {
+                Ok(Ok(_)) => {}
+                Ok(Err(e)) => spv_failures.push(format!("{name}/{}: SPIR-V: {e:?}", entry.name)),
+                Err(_) => {
+                    spv_failures.push(format!("{name}/{}: SPIR-V writer panicked", entry.name))
+                }
+            }
             if *gl {
                 let options = naga::back::glsl::Options {
                     version: naga::back::glsl::Version::Embedded {
