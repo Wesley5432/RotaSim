@@ -1634,11 +1634,11 @@ mod road_snow_tests;
 #[rustfmt::skip]
 pub mod bus_seats;
 
-#[path = "settings/settle.rs"]
-mod settle;
 #[cfg(test)]
 #[path = "settings/others_detail_tests.rs"]
 mod others_detail_tests;
+#[path = "settings/settle.rs"]
+mod settle;
 
 #[path = "settings/passenger_mass.rs"]
 mod passenger_mass;
