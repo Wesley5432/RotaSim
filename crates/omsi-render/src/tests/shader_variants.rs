@@ -71,11 +71,6 @@ fn every_generated_shader_variant_validates() {
         w.write(&module, &info, None)
             .unwrap_or_else(|e| panic!("{name}: HLSL: {e:?}"));
     }
-    assert!(
-        spv_failures.is_empty(),
-        "SPIR-V:\n{}",
-        spv_failures.join("\n")
-    );
 }
 
 /// Every WGSL file in the crate, discovered by walking the tree (no fixed
@@ -374,4 +369,9 @@ fn every_wgsl_file_is_accounted_for_and_generates() {
             .write(&module, &info, None)
             .unwrap_or_else(|e| panic!("{name}: HLSL: {e:?}"));
     }
+    assert!(
+        spv_failures.is_empty(),
+        "SPIR-V:\n{}",
+        spv_failures.join("\n")
+    );
 }
