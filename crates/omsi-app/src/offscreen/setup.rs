@@ -335,6 +335,7 @@ fn setup_weather_and_services(
     let envir = omsi_content::Envir::load(&args.root.join("envir.cfg")).ok();
     let (weather, model) = crate::weather_setup::load_weather_run(args);
     let mut sky = crate::weather_setup::SkyState {
+        metar_sun: Default::default(),
         clouds: None,
         model,
         look: args.session_settings,

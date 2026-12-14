@@ -580,6 +580,7 @@ impl Showroom {
         let args = args_for(&r.look);
         let weather = studio_weather();
         let sky = crate::weather_setup::SkyState {
+            metar_sun: Default::default(),
             clouds: None,
             model: None,
             look: args.session_settings,
@@ -888,6 +889,7 @@ impl Showroom {
         if let Some(s) = self.shown.as_mut() {
             let args = args_for(&s.look);
             let sky = crate::weather_setup::SkyState {
+                metar_sun: Default::default(),
                 clouds: None,
                 model: None,
                 look: args.session_settings,
