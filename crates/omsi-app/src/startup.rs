@@ -1038,17 +1038,17 @@ mod window_tests {
         let pick = |wanted, mark: Option<&str>, a: &[_]| super::vulkan_adapter(wanted, mark, a);
         assert_eq!(pick("auto", None, &[apu.clone(), amd.clone()]), Some((0x1002, 0x744c)));
         assert_eq!(pick("", None, &[amd.clone()]), Some((0x1002, 0x744c)));
-        assert_eq!(pick("auto", None, &[apu]), None);
-        assert_eq!(pick("auto", None, &[apu, nvidia]), None);
+        assert_eq!(pick("auto", None, &[apu.clone()]), None);
+        assert_eq!(pick("auto", None, &[apu.clone(), nvidia.clone()]), None);
         // the bigger card is the one a hybrid draws on, listed second or not
-        assert_eq!(pick("auto", None, &[nvidia, amd.clone()]), Some((0x1002, 0x744c)));
+        assert_eq!(pick("auto", None, &[nvidia.clone(), amd.clone()]), Some((0x1002, 0x744c)));
         let small_amd = (DiscreteGpu, 0x1002, 0x73bf, "AMD Radeon RX 6600".to_string(), Some(8192));
         assert_eq!(pick("auto", None, &[small_amd, nvidia]), None);
-        assert_eq!(pick("vulkan", None, &[amd]), None);
-        assert_eq!(pick("dx12", None, &[amd]), None);
+        assert_eq!(pick("vulkan", None, &[amd.clone()]), None);
+        assert_eq!(pick("dx12", None, &[amd.clone()]), None);
         let mark = super::vulkan_lost_mark(0x1002, 0x744c);
-        assert_eq!(pick("auto", Some(&mark), &[amd]), None);
-        assert_eq!(pick("auto", Some("0.0.1|1002-744c"), &[amd]), Some((0x1002, 0x744c)));
+        assert_eq!(pick("auto", Some(&mark), &[amd.clone()]), None);
+        assert_eq!(pick("auto", Some("0.0.1|1002-744c"), &[amd.clone()]), Some((0x1002, 0x744c)));
         assert_eq!(pick("auto", Some(&super::vulkan_lost_mark(0x1002, 0x73bf)), &[amd]), Some((0x1002, 0x744c)));
     }
 

@@ -90,7 +90,9 @@ pub(crate) fn saved_adapter() -> Option<String> {
         return None;
     }
     let path = fallback_path()?.with_file_name("gpu-adapter.cfg");
-    std::fs::read_to_string(path).ok().map(|t| t.trim().to_string())
+    std::fs::read_to_string(path)
+        .ok()
+        .map(|t| t.trim().to_string())
 }
 
 /// Remember the adapter being opened, by stable id (see [`saved_adapter`]).

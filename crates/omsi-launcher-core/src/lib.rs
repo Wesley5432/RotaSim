@@ -5281,9 +5281,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("launcher_rest", true),
         b("cross_platform_launcher", false)
     );
-    // what the page does not manage (keys of newer games, hand-written ones) stays as it
-    // was in the file; other spellings of the keys just written go
-    let mut text = text;
+    // unmanaged keys (newer games', hand-written) stay; other spellings of written keys go;
+    // the graphics saved here are the player's own (`graphics_explicit`), kept from ceilings
+    let mut text = text + "graphics_explicit=1\n";
     let dead_axes = v
         .get("ctrl_deadzone_axes")
         .and_then(|x| x.as_str())
