@@ -59,6 +59,7 @@ impl RigidBody {
             };
             let tyre_k = TYRE_K.max(k * TYRE_OVER_SPRING);
             let tyre_c = TYRE_C * (tyre_k / TYRE_K).sqrt();
+            let suspension = omsi_vehicle::vehicle::Suspension::for_axle(&def.suspensions, ai);
             for side in [-1.0f32, 1.0] {
                 let inertia_inv = if a.inertia_inv > 0.0 {
                     a.inertia_inv
@@ -82,10 +83,9 @@ impl RigidBody {
                     damper: c,
                     max_force,
                     spring_factor: 1.0,
-                    strut: Strut::from_block(omsi_vehicle::vehicle::Suspension::for_axle(
-                        &def.suspensions,
-                        ai,
-                    )),
+                    strut: Strut::from_block(suspension),
+                    anti_roll: suspension.map(|s| s.anti_roll).unwrap_or(0.0),
+                    cornering_factor: suspension.map(|s| s.cornering_factor).unwrap_or(1.0),
                     rest_load: 0.0,
                     compression: 0.0,
                     compression_rate: 0.0,
@@ -145,6 +145,9 @@ impl RigidBody {
             wheels,
             wheel_axle,
             tag_axle_steering: None,
+            directional_axles: def.directional_axles.clone(),
+            fixed_axles: def.fixed_axles.clone(),
+            axle_steer_angles: vec![0.0; def.axles.len()],
             steer_deg: 0.0,
             kappa: 0.0,
             max_steer_deg,
@@ -231,10 +234,16 @@ impl RigidBody {
         let Some(off) = self.steer_offsets().get(i).copied() else {
             return 0.0;
         };
+        let axle = self.wheel_axle.get(i).copied().unwrap_or(0);
+        if let Some(angle) = self.axle_steer_angles.get(axle).copied().filter(|_| {
+            self.tag_axle_steering.is_some_and(|p| p.axle == axle)
+                || self.fixed_axles.contains(&axle)
+                || self.directional_axles.iter().any(|d| d.axle == axle)
+        }) {
+            return angle;
+        }
         let curvature = self.kappa * self.tag_steering_multiplier(i);
-        (off * curvature)
-            .atan()
-            .clamp(-1.05, 1.05)
+        (off * curvature).atan().clamp(-1.05, 1.05)
     }
 
     /// The selected axle uses independently scaled curvature; all other axles are unchanged.
@@ -676,17 +685,31 @@ impl RigidBody {
                 let share = part_fwd.dot(fwd_flat).max(0.0);
                 let r_world = rot.mul_vec3(d.point - cog);
                 // (the part's driven wheels turn, and may spin, at its own speed over the road)
+                let drive_scale = d.traction_scale();
                 let drive = d.drive_step(
-                    drive_torque / d.radius.max(0.1) / driven,
+                    drive_torque * drive_scale / d.radius.max(0.1) / driven,
                     friction,
                     (velocity + omega_world.cross(r_world)).dot(part_fwd),
                     h,
+                );
+                // The section tyres' lateral force, reacted at the coupling:
+                // bounded by their friction ellipse and the declared gain.
+                let part_right = Vec3::new(part_fwd.y, -part_fwd.x, 0.0);
+                let lateral = articulation::lateral_force(
+                    d.lateral_gain,
+                    d.lateral_slip,
+                    d.load,
+                    friction,
+                    drive - d.brake.max(0.0),
+                    d.cornering_factor,
                 );
                 contacts.push(Contact {
                     r: r_world,
                     fwd: body_fwd,
                     right: Vec3::ZERO,
-                    base: body_fwd * (-9.81 * d.mass * body_fwd.z) - Vec3::Z * d.joint_load,
+                    base: body_fwd * (-9.81 * d.mass * body_fwd.z)
+                        - Vec3::Z * d.joint_load
+                        - part_right * lateral,
                     drive: drive * share,
                     brake: d.brake.max(0.0) * share,
                     grip: d.load,
@@ -783,6 +806,7 @@ impl RigidBody {
                     / self.wheels.len().max(1) as f32;
                 torque.x += long_sum * r;
             }
+            torque.y += self.anti_roll_torque(rot);
             (force, torque) =
                 self.hold_across(&contacts, &longs, force, torque, rot, body_fwd, towed, h);
             // integrate
@@ -864,52 +888,6 @@ impl RigidBody {
             };
         }
         (force, torque)
-    }
-
-    /// Point every axle at the centre of the turn the steering asks for.
-    pub(super) fn steer_axles(&mut self, steer: f32) {
-        // The steering sets the curvature the bus turns on (`steer` 1 = the full lock of
-        // `[inv_min_turnradius]`) and every axle points at the centre of that turn on the
-        // `[rot_pnt_long]` line, as OMSI does it. How fast the curvature may change is the
-        // input's business (keys, mouse, wheel), not the axle's: the old fixed rate here
-        // lagged every mouse and controller movement by up to 0.4 s.
-        let kappa = steer.clamp(-1.0, 1.0) * self.inv_min_turn_radius;
-        self.kappa = kappa;
-        let front = self
-            .wheels
-            .iter()
-            .map(|w| w.attach.y)
-            .fold(f32::MIN, f32::max);
-        let tag_override = self.tag_axle_steering.map(|profile| {
-            (
-                profile.axle,
-                profile.multiplier_at(self.forward_speed() * 3.6),
-            )
-        });
-        let offs = self.steer_offsets();
-        let wheel_axle = &self.wheel_axle;
-        for (i, w) in self.wheels.iter_mut().enumerate() {
-            // each tyre square to the line from the centre of the turn to itself - the inner
-            // one turned further than the outer (Ackermann). With both at the axle's angle the
-            // tyres of an axle pulled against each other through the side constraint: the
-            // scrub ate the drive, 60 % steering left a twentieth of the push and full lock
-            // none ("the engine revs but the bus gets slower the more I steer")
-            // The explicitly selected axle can countersteer independently.
-            let multiplier = match tag_override {
-                Some((axle, multiplier)) if wheel_axle.get(i).copied() == Some(axle) => multiplier,
-                _ => 1.0,
-            };
-            let wheel_kappa = kappa * multiplier;
-            let across = (1.0 - w.attach.x * wheel_kappa).max(0.2);
-            w.steer = (offs[i] * wheel_kappa / across)
-                .atan()
-                .clamp(-1.05, 1.05);
-            w.steered = w.steer != 0.0;
-        }
-        self.steer_deg = ((front - self.rot_pnt_long) * kappa)
-            .atan()
-            .clamp(-1.05, 1.05)
-            .to_degrees();
     }
 
     /// What each tyre finds this substep: the hub height it needs (with how steeply that
@@ -1186,8 +1164,10 @@ impl RigidBody {
             // load (a tyre loaded far beyond what it was built for gives less per newton)
             let n_tyre = c.grip;
             let rated = w.max_force.max(1.0);
-            let c_alpha =
-                tyre::CORNERING * n_tyre * (rated / n_tyre.max(0.2 * rated)).powf(0.15).min(1.5);
+            let c_alpha = tyre::CORNERING
+                * w.cornering_factor.clamp(0.25, 2.5)
+                * n_tyre
+                * (rated / n_tyre.max(0.2 * rated)).powf(0.15).min(1.5);
             let sigma = tyre::RELAXATION * w.radius.max(0.2);
             let k_y = c_alpha / sigma;
             // damping: critical for the vehicle's share at this tyre, at a standstill only
@@ -1388,8 +1368,7 @@ impl RigidBody {
             let vt = Vec3::new(vt.x, vt.y, 0.0);
             if vt.length() > 1e-3 {
                 let t = vt.normalize();
-                let jt =
-                    (vt.length() / (self.inv_mass_at(r, t) + inv_other)).min(scrape * j);
+                let jt = (vt.length() / (self.inv_mass_at(r, t) + inv_other)).min(scrape * j);
                 p -= t * jt;
             }
             self.apply_impulse(r, p);
@@ -1508,4 +1487,3 @@ fn omsi_strut(
         n,
     )
 }
-

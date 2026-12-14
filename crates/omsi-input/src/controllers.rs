@@ -26,7 +26,7 @@ mod ffb;
 use ffb::VIB_SHARE;
 #[cfg(test)]
 use ffb::wheel_force;
-use ffb::{FF_FADE, Micro, ScriptVib, tuned_wheel_force};
+use ffb::{FF_FADE, Micro, ScriptVib, slew_limit, tuned_wheel_force};
 pub use ffb::{FfInput, FfTune};
 
 mod dead_zones;
@@ -1401,6 +1401,9 @@ pub struct Controllers {
     /// The steering force the wheel's `FfTune::smoothing` last handed on (0 while the
     /// forces are off, so a wheel taken up again starts from nothing).
     ff_smooth: f32,
+    /// The force last told to the wheel, so the next one can be slew-limited
+    /// against it (`ffb::slew_limit`): torque may not step.
+    ff_last_force: f32,
     ff_lateral: f32,
     ff_bump: f32,
     ff_bump_age: f32,
@@ -1556,6 +1559,7 @@ impl Controllers {
             steer: None,
             ff_t: 0.0,
             ff_smooth: 0.0,
+            ff_last_force: 0.0,
             ff_lateral: 0.0,
             ff_bump: 0.0,
             ff_bump_age: 0.0,
@@ -2191,6 +2195,8 @@ impl Controllers {
             let inverted =
                 feedback_inverted(cfg, self.ff_invert, axis_reversed) ^ di.force_flipped(&name);
             let force = if inverted { -force } else { force };
+            let force = slew_limit(self.ff_last_force, force, f.dt);
+            self.ff_last_force = force;
             crate::dinput::trace_ffb(&f, x, x0, inverted, force);
             if di.set_force(&name, force) {
                 return;
@@ -2227,14 +2233,27 @@ impl Controllers {
                 };
                 let axis_reversed = calibrated_steering_reversed(cfg);
                 let inverted = feedback_inverted(cfg, self.ff_invert, axis_reversed);
-                if !w.set_force(if inverted { -force } else { force }) {
+                let force = slew_limit(
+                    self.ff_last_force,
+                    if inverted { -force } else { force },
+                    f.dt,
+                );
+                self.ff_last_force = force;
+                if !w.set_force(force) {
                     log::warn!("force feedback: {name} went away; looking for it again");
                     self.wheel = None;
                 }
                 return;
             }
         }
-        let _ = (&self.steer, &self.ff_t, &self.ff_smooth, tuned_wheel_force);
+        let _ = (
+            &self.steer,
+            &self.ff_t,
+            &self.ff_smooth,
+            &self.ff_last_force,
+            tuned_wheel_force,
+            slew_limit,
+        );
         // A rumble motor cannot show a texture: it can only buzz harder or softer, and
         // every change of strength is another effect built on the device, which drops the
         // one it had where it stood. Its share of the trembling is therefore eased over
@@ -2244,7 +2263,9 @@ impl Controllers {
         let tarmac = (self.ff_rumble * 16.0).round() / 16.0;
         self.rumble_feedback(
             if on {
-                f.vib_amp.max(f.wheel_bump * 0.75) + tarmac
+                f.vib_amp.max(f.wheel_bump * 0.75)
+                    + tarmac
+                    + f.articulation_sway.abs().clamp(0.0, 1.0) * 0.18
             } else {
                 0.0
             },

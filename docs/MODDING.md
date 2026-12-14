@@ -66,7 +66,7 @@ Each keyword is described in a section below or on its own page.
 | Keyword | What it does | Details |
 |---|---|---|
 | `[add_camera_reflexion_static]` | A fixed camera for a CCTV or reversing screen | [Camera screens](#camera-screens) |
-| `[suspension]` | Leaf, air or progressive springs per axle | [Suspension](SUSPENSION.md) |
+| `[suspension]`, `[eixo_direcional]`, `[eixo_fixo]`, `[articulacao]` | Leaf/air/progressive springs, anti-roll, cornering stiffness, directional/fixed axles and articulation damping | [Suspension](SUSPENSION.md) |
 | `[vehicle_script]` | A Lua or `.oop` script that belongs to the vehicle | [Plugins](PLUGINS.md) |
 | `[procedural_dirt_off]`, `[procedural_dirt_rate]`, `[procedural_dirt_box]` | The vehicle's road dirt: off, how fast, its layout | [Road dirt](#road-dirt) |
 | `[damage_off]`, `[damage_stiffness]`, `[damage_max_depth]`, `[damage_no_scratches]`, `[damage_rigid]`, `[damage_glass]`, `[damage_engine]`, `[damage_engine_none]`, `[damage_engine_toughness]`, `[damage_smoke]` | How the vehicle takes realistic damage | [Damage](#damage) |

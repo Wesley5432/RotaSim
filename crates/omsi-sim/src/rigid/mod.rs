@@ -24,15 +24,19 @@ use crate::collision::Obb;
 use glam::{DVec2, DVec3, Quat, Vec2, Vec3};
 use omsi_vehicle::Vehicle;
 
+pub mod articulation;
 mod body;
+pub mod directional;
+pub mod handling;
 pub mod load;
 pub(crate) mod material;
-mod sweep;
 pub mod realism;
-#[cfg(test)]
-mod tests;
+mod suspension;
+mod sweep;
 #[cfg(test)]
 mod tag_tests;
+#[cfg(test)]
+mod tests;
 mod tyre;
 
 use tyre::{track_walls, tread_step, tyre_line};
@@ -201,6 +205,9 @@ pub struct RigidWheel {
     pub spring_factor: f32,
     /// The kind of strut (`[suspension]`); a coil spring unless the vehicle says otherwise.
     pub strut: Strut,
+    /// Declared anti-roll bar strength and cornering-stiffness multiplier.
+    pub anti_roll: f32,
+    pub cornering_factor: f32,
     /// Static load at rest (N), from the mass split over the axles.
     pub rest_load: f32,
     /// Current compression (m, positive = the wheel pushed up into the body) and its rate.
@@ -483,7 +490,7 @@ pub struct Impact {
 /// hold. Handed on whole, it turned a pusher standing against its brakes round on the spot
 /// and drove every bend into a jack-knife: the kinematic rear section has no tyres of its
 /// own to resist it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct CoupledPart {
     /// The coupling on this body (body frame, relative to the model origin).
     pub point: Vec3,
@@ -507,6 +514,13 @@ pub struct CoupledPart {
     pub spin: f32,
     pub slipping: bool,
     pub inertia_inv: f32,
+    /// Anti-jackknife traction scale (1 = unprotected/old behaviour).
+    pub drive_scale: f32,
+    /// Share of the section's lateral tyre force felt at the coupling, its
+    /// estimated slip angle (rad) and cornering-stiffness multiplier.
+    pub lateral_gain: f32,
+    pub lateral_slip: f32,
+    pub cornering_factor: f32,
 }
 
 impl CoupledPart {
@@ -590,6 +604,11 @@ pub struct RigidBody {
     pub wheel_axle: Vec<usize>,
     /// Runtime steering override for one axle; absent by default.
     pub tag_axle_steering: Option<TagAxleSteering>,
+    /// Directional and fixed axles declared by the mod (empty = old geometry).
+    pub directional_axles: Vec<omsi_vehicle::vehicle::DirectionalAxle>,
+    pub fixed_axles: Vec<usize>,
+    /// Centre steering angle of each axle from the last step (rad).
+    pub axle_steer_angles: Vec<f32>,
     pub steer_deg: f32,
     /// The curvature the steering asks for this step (1/m, positive to the right).
     pub kappa: f32,
@@ -662,7 +681,11 @@ impl RigidBody {
     /// is worked out from. A tagged axle on that line (the rear axle of a two-axle bus) turned
     /// by nothing, whatever the strength: it countersteers as a third of the front's geometry.
     pub(crate) fn steer_offsets(&self) -> Vec<f32> {
-        let front = self.wheels.iter().map(|w| w.attach.y).fold(f32::MIN, f32::max);
+        let front = self
+            .wheels
+            .iter()
+            .map(|w| w.attach.y)
+            .fold(f32::MIN, f32::max);
         let tag = self.tag_axle_steering.map(|p| p.axle);
         self.wheels
             .iter()

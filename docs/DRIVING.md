@@ -540,7 +540,13 @@ On a force-feedback wheel you feel the bus all the time, not only when it hits s
 - **The engine**: a buzz that grows with the revs and the load, and stays at a standstill.
 - **Jolts**: kerbs, bumps and the scripts' shakes ease away over the fade time.
 - **Steering force**: parking resistance that eases as the bus rolls, centring, and the bus's
-  sideways acceleration.
+  sideways acceleration. The aligning torque follows the front axle's load and the tyres'
+  grip, so a full or braking bus pulls harder, a wet road or standing water lightens the
+  wheel, and near the grip limit it lets go a little instead of pulling ever harder. An
+  articulated bus's rear section swaying against the front is felt as a small pull the
+  other way (and as rumble on a gamepad). The force told to the wheel is always within its
+  range and its rate of change is capped, so a reconnect or a physics hitch cannot kick
+  through the rim; with no force-feedback device the whole model is simply silent.
 
 Each is set in **Settings → Driving → Force feedback**, and per wheel on **Controls → Game
 controllers** (see [Launcher and settings](LAUNCHER.md#game-controllers)).
