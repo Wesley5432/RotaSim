@@ -640,11 +640,22 @@ pub(super) fn tuned_wheel_force(
         * (std::f32::consts::TAU * f.wheel_bump_age * 6.5).cos();
     let tune = tune.clamped();
     let scrub = 1.0 + (parking_scale(f.front_load, f.grip) - 1.0) * (1.0 - 0.7 * rolling);
+    // Rolling, the booster helps the hands against all the wheel resists with as they turn
+    // it out - the box's damping and the tyres' drag as well as the aligning torque - so a
+    // wheel turned out never takes more hand force than holding it there. Parked, drag and
+    // damping stay whole: turning a standing wheel is meant to be felt. Like
+    // `aligning_scale`, only with the tyre model supplied; without it the old calibration
+    // stays bit for bit.
+    let motion_assist = if f.front_load <= 0.0 && f.grip <= 0.0 {
+        1.0
+    } else {
+        1.0 - (1.0 - assist) * rolling
+    };
     let mut steering =
         (((spring + road_align) * aligning + articulation) * tune.centring * lock_assist * assist
-            + drag * scrub * tune.parking)
+            + drag * scrub * tune.parking * motion_assist)
             * moving_steering_gain
-            + damping * tune.damping;
+            + damping * tune.damping * motion_assist;
     // A belt- or gear-driven wheel loses the first few per cent of its force in its own
     // friction, so the last degrees of a return and the light pull of a gentle curve never
     // reach the hands. Lift every force past that by `min_force`, eased in over the first
