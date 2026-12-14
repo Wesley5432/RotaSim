@@ -496,7 +496,8 @@ mod tests {
             }
             let wrap = |a: f64| (a + 540.0).rem_euclid(360.0) - 180.0;
             let (mut max_alpha, mut max_speed, mut max_yaw) = (0.0f64, 0.0f32, 0.0f32);
-            let (mut settle_lo, mut settle_hi) = (f64::MAX, f64::MIN);
+            // (each joint settles at its own angle in a steady bend: the spread is per joint)
+            let mut settle = [(f64::MAX, f64::MIN); 2];
             let steps = 40 * 15;
             for step in 0..steps {
                 let torque = ((target - rb.forward_speed()) * rb.mass * 2.0
@@ -509,7 +510,7 @@ mod tests {
                 assert!(rb.origin().is_finite() && rb.velocity.is_finite());
                 let mut lead_coupling = coupling(&rb);
                 let mut lead_heading = rb.heading_pitch_bank().0;
-                for part in &mut parts {
+                for (j, part) in parts.iter_mut().enumerate() {
                     part.follow_damped(
                         lead_coupling,
                         lead_heading,
@@ -520,8 +521,9 @@ mod tests {
                     let alpha = wrap(lead_heading - part.heading).abs();
                     max_alpha = max_alpha.max(alpha);
                     if step + 30 >= steps {
-                        settle_lo = settle_lo.min(alpha);
-                        settle_hi = settle_hi.max(alpha);
+                        let (lo, hi) = &mut settle[j];
+                        *lo = lo.min(alpha);
+                        *hi = hi.max(alpha);
                     }
                     lead_coupling = part.point(lead_coupling, -6.2);
                     lead_heading = part.heading;
@@ -532,15 +534,14 @@ mod tests {
                  max speed {:.2} km/h (target 15), max yaw {max_yaw:.3} rad/s, \
                  settled alpha spread {:.3} deg",
                 max_speed * 3.6,
-                settle_hi - settle_lo
+                settle.iter().map(|(lo, hi)| hi - lo).fold(0.0, f64::max)
             );
             assert!(max_alpha <= 52.0, "joint stop: {max_alpha}");
             assert!(max_speed < target * 1.6, "energy bounded: {max_speed}");
             assert!(max_yaw < 0.8, "yaw bounded: {max_yaw}");
-            assert!(
-                settle_hi - settle_lo < 1.0,
-                "settles: {settle_lo}..{settle_hi}"
-            );
+            for (j, (lo, hi)) in settle.iter().enumerate() {
+                assert!(hi - lo < 1.0, "joint {j} settles: {lo}..{hi}");
+            }
         }
     }
 }
