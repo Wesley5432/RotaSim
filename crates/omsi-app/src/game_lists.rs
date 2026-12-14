@@ -1988,10 +1988,10 @@ mod graphics;
 mod liveries;
 mod menu_pages;
 mod options;
-pub(crate) mod place_plate;
 #[cfg(test)]
 mod options_tests;
 pub(crate) mod place_names;
+pub(crate) mod place_plate;
 mod plates;
 mod rows;
 mod saves;
