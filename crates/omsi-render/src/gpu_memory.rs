@@ -393,10 +393,13 @@ fn flagship_adreno(name: &str) -> bool {
 /// there is), a middle Mali a small step above weak. `android` and `ios` are parameters, not `cfg!`, so a desktop test can ask
 /// what a phone would get. (The settings' "High" on such a machine ran out of memory or
 /// at a dozen frames a second.)
-/// An Android chip whose name no table here knows: not a Mali with a model,
-/// not an Adreno with a model. It gets the neutral middle picture.
+/// An Android chip whose name no table here knows (an Xclipse, a PowerVR): not a
+/// Mali and not an Adreno. It gets the neutral middle picture. A Mali or Adreno whose
+/// model cannot be read, or no name at all, keeps the weak picture it always had.
 fn unknown_android_chip(name: &str) -> bool {
-    crate::mali::parse_mali_model(name).is_none() && parse_adreno_model(name).is_none()
+    !name.trim().is_empty()
+        && !crate::mali::is_mali_name(name)
+        && !name.to_ascii_lowercase().contains("adreno")
 }
 
 fn picture(
