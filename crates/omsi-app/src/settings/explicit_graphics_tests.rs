@@ -106,3 +106,38 @@ fn migration_is_idempotent_and_a_016_config_round_trips() {
         saved
     );
 }
+
+/// The marks are saved with the file and come back as saved: the game's own save and
+/// reload leaves a chip's first preset the chip's, and anything the launcher or the menus
+/// save (through the launcher's writer) is marked whole, the player's.
+#[test]
+fn the_marks_are_saved_and_read_back() {
+    use omsi_render::ExplicitGraphics as E;
+    let chip = Settings::default();
+    assert!(chip.to_text().contains("explicit_graphics=0\n"));
+    assert_eq!(Settings::from_text(&chip.to_text()), chip);
+    let player = Settings {
+        msaa: 8,
+        explicit_graphics: E::default().with(E::MSAA),
+        ..Default::default()
+    };
+    let back = Settings::from_text(&player.to_text());
+    assert_eq!(back, player);
+    assert!(back.explicit_graphics.has(E::MSAA) && !back.explicit_graphics.has(E::SSAO));
+    let launcher = omsi_launcher_lib::settings_to_text(
+        &omsi_launcher_lib::settings_from_text(Some(&chip.to_text())),
+        Some(&chip.to_text()),
+    );
+    assert_eq!(launcher.matches("explicit_graphics=").count(), 1);
+    let marked = Settings::from_text(&launcher).explicit_graphics;
+    for bit in [
+        E::MSAA,
+        E::ANISOTROPY,
+        E::SSAO,
+        E::SHADOW_SIZE,
+        E::PUDDLE_REFLECTIONS,
+        E::RAY_TRACING,
+    ] {
+        assert!(marked.has(bit), "bit {bit}");
+    }
+}

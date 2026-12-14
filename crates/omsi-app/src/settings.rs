@@ -167,7 +167,10 @@ pub struct Settings {
     pub post_aa: String,
     /// Graphics values the player's file actually says (a manual choice, or a preset
     /// they applied): a chip tier's ceiling never downgrades these - only hard crash
-    /// protections cut them (see `omsi_render::ExplicitGraphics`).
+    /// protections cut them (see `omsi_render::ExplicitGraphics`). Saved as
+    /// `explicit_graphics=`: the game writes its marks back as they are, the launcher
+    /// and the in-game menus (which save through it) write all; a file without the
+    /// line (an old one) is marked from its graphics lines.
     pub explicit_graphics: omsi_render::ExplicitGraphics,
     /// OMSI's maintenance condition (`[wear_lifespan]`): 0 infinite (no wear), 1 very bad,
     /// 2 bad, 3 normal, 4 good - the player's bus's `wearlifespan` 1.5e6, 0.01, 0.1, 1, 10
@@ -884,6 +887,8 @@ impl Settings {
         let mut version = 0u32;
         let mut graphics: Option<String> = None;
         let mut theme = (false, None);
+        // the marks the game saved, when the file has them, outrank the guess from its lines
+        let mut saved_marks: Option<u16> = None;
         for line in text.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with(';')) {
             let Some((k, v)) = line.split_once('=') else { continue };
             let (k, v) = (k.trim().to_ascii_lowercase(), v.trim());
@@ -903,6 +908,7 @@ impl Settings {
             });
             match k.as_str() {
                 "version" => version = v.parse().unwrap_or(0),
+                "explicit_graphics" => saved_marks = v.parse().ok().or(saved_marks),
                 "msaa" => s.msaa = v.parse().unwrap_or(s.msaa),
                 "anisotropy" | "af" => s.anisotropy = v.parse().unwrap_or(s.anisotropy),
                 "ssao" | "ambient_occlusion" => s.ssao = ssao_mode(v).into(),
@@ -1171,6 +1177,7 @@ impl Settings {
             }
         }
         if !theme.0 && theme.1 == Some(true) { s.ui_theme = "light".into(); }
+        if let Some(marks) = saved_marks { s.explicit_graphics = omsi_render::ExplicitGraphics(marks); }
         (s.nav_dynamic_arrows, s.nav_map_arrows) = omsi_launcher_lib::route_arrows_from_text(text);
         s.settle_after_reading(graphics, version);
         s
@@ -1290,6 +1297,7 @@ impl Settings {
         text.push_str(&format!("ui_theme={}\n", self.ui_theme));
         text.push_str(&format!("shortcuts={}\n", self.shortcuts.text()));
         text.push_str(&format!("sound_maxcount={}\n", self.sound_maxcount));
+        text.push_str(&format!("explicit_graphics={}\n", self.explicit_graphics.0));
         text.push_str(&format!("notes_driving={}\nnotes_script={}\nnotes_trip={}\nnotes_tickets={}\nnotes_tickets_right={}\neconomy={}\n", self.notes_driving as u8, self.notes_script as u8, self.notes_trip as u8, self.notes_tickets as u8, self.notes_tickets_right as u8, self.economy as u8));
         text.push_str(&format!(
             "vr_head_smoothing_ms={}\nvr_mirror_rate={}\nvr_desktop_mirror={}\nled_glow={}\nled_mips={}\nnightmap_glow={}\nenhance_3d={}\nnight_brightness={}\nbrightness={}\ndriving_motion_blur={}\ndriving_motion_blur_intensity={}\nui_scale={}\nui_scale_window={}\nchat_size={}\nnotes={}\nff_road_vib={}\nff_impact_vib={}\nff_engine_vib={}\nff_fade={}\nrealistic_road_physics={}\n",
