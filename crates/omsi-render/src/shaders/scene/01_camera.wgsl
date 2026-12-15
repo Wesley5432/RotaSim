@@ -188,6 +188,36 @@ fn own_vehicle_blocks(p: vec3<f32>, l: vec3<f32>) -> bool {
     return t1 > t0;
 }
 
+// In the cab (the box of the player's vehicle, as `own_vehicle_blocks`): does the light from
+// a lamp at `l` to the point `p_local` (box frame) come in through the roof? A street lamp's
+// light is let in by its windows - the sides, the front and the back - and the box test above
+// passes it by for that, but the roof is solid: going out of the box through its top it lit
+// the dashboard and the seats from a lamp overhead, in the driver's view, through the roof.
+fn own_roof_blocks_local(p_local: vec3<f32>, l: vec3<f32>) -> bool {
+    if (camera.inside_c.w < 1.5) {
+        return false;
+    }
+    let h = camera.inside_b.yzw - vec3<f32>(0.15);
+    if (any(abs(p_local) >= h)) {
+        return false;
+    }
+    let d = fn_box_local(l) - p_local;
+    if (d.z <= 0.0) {
+        return false;
+    }
+    // where the way to the lamp leaves the box: through the top if that comes first
+    let t_top = (h.z - p_local.z) / d.z;
+    for (var k = 0; k < 2; k = k + 1) {
+        if (abs(d[k]) > 1e-6) {
+            let t_side = (sign(d[k]) * h[k] - p_local[k]) / d[k];
+            if (t_side < t_top) {
+                return false;
+            }
+        }
+    }
+    return t_top < 1.0;
+}
+
 // Light loops share the receiver's transform instead of rotating it for every lamp.
 fn own_vehicle_blocks_local(p_local: vec3<f32>, l: vec3<f32>) -> bool {
     if (camera.inside_c.w < 1.5) {

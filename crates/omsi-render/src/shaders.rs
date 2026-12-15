@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (164360, 10391923038183596061)
+            (164565, 6943875276998395524)
         );
     }
 
@@ -458,7 +458,8 @@ mod tests {
     /// and the Vanilla+ hemisphere: ambient light by how much a face looks at the sky.
     /// And no lamp light through a house: a wall facing away from a lamp takes none of it in
     /// the classic pictures (a tree's leaf cards keep a little), and the Enhanced ground bounce
-    /// follows the lamp's shadow map.
+    /// follows the lamp's shadow map. And in the cab no street lamp through the roof
+    /// (`own_roof_blocks_local`): only through the windows.
     /// And classic puddle captures leave Enhanced-only textures out.
     /// And the vanilla fragment path back to main's bodies (the layer-4 Vulkan regression).
     /// And a roof hatch's drops moved by the airstream alone, not by their weight (#3490).
@@ -472,10 +473,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (191727, 8925332428061843676));
+        assert_eq!((scene.len(), fnv1a(&scene)), (193065, 7443730557171176813));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (164360, 10391923038183596061)
+            (164565, 6943875276998395524)
         );
     }
 }

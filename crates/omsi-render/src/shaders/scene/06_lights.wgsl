@@ -40,7 +40,11 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32, back: f32) -> vec3<f32> 
             if (dist >= l.pos.w) {
                 continue;
             }
-            if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks(p, l.pos.xyz)) {
+            let housed = l.dir.w < -1.5 && l.dir.z < -0.5;
+            if (!housed && own_vehicle_blocks(p, l.pos.xyz)) {
+                continue;
+            }
+            if (housed && own_roof_blocks_local(fn_box_local(p), l.pos.xyz)) {
                 continue;
             }
             if (l.dir.w >= -1.5 && l.extra.z != 0.0) {
