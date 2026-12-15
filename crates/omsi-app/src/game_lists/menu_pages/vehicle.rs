@@ -1,5 +1,20 @@
 use super::*;
 
+/// The vehicle page's "Missing font replacement" row (the bus's own font fallback, or
+/// "Original"). Apart from `vehicle_pages`, which is at its size budget.
+fn font_fallback_row(app: &App) -> (String, String) {
+    let value = app
+        .player
+        .as_ref()
+        .and_then(|p| p.vehicle.host.font_fallback.as_deref())
+        .map(str::to_owned)
+        .unwrap_or_else(|| omsi_ui::tr("Original").into_owned());
+    (
+        row("Missing font replacement", 'o', &value, "", None),
+        "bus_font_fallback".into(),
+    )
+}
+
 pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
     let has = app.player.is_some();
     let server = crate::input_script::on_server(&app.args);
@@ -21,6 +36,9 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Change the current destination",
             "dest",
         ));
+        if app.net.lan.is_none() && !server {
+            display.push(font_fallback_row(app));
+        }
         display.push(opens(
             "Depot file (HOF)",
             "Change the current depot file (used for the timetable)",
