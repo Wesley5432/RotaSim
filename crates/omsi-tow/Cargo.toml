@@ -1,0 +1,8 @@
+[package]
+name = "omsi-tow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "RotaSim's tow trucks: hooking a bus up, the towed bus following the truck, the loads and limits of the pair, and who simulates it in a LAN game"
+
+[dependencies]
