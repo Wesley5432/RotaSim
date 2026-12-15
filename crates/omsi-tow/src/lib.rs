@@ -13,9 +13,13 @@
 //! - [`follow`]: the towed bus's heading as the lift moves (exact, whatever the frame time);
 //! - [`load`]: the lift's load and what it does to the truck's axles and steering;
 //! - [`limits`]: braking and speed of the pair;
-//! - [`link`]: the tow between two players' vehicles, and who simulates the towed one.
+//! - [`link`]: the tow between two players' vehicles, and who simulates the towed one;
+//! - [`game`] and [`heavy`]: the same in the game's terms (degrees from north, axle `long`s),
+//!   hooked up and stepped frame by frame.
 
 pub mod follow;
+pub mod game;
+pub mod heavy;
 pub mod hookup;
 pub mod limits;
 pub mod link;
