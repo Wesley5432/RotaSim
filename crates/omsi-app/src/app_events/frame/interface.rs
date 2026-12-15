@@ -179,8 +179,6 @@ impl App {
                 scene.overlays.clear();
             }
         }
-        // the loading screen fading over the first pictures, over all of the interface
-        self.frame_loading_fade();
         // the pause menu, drawn with the launcher's toolkit over all of it
         self.frame_shell(dt);
         self.perf.profile.add(

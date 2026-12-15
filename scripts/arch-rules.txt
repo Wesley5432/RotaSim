@@ -196,4 +196,6 @@ forbid omsi-guard omsi-audio
 forbid omsi-guard omsi-launcher-model
 
 # Net lines of Rust (added minus removed) a change may add to crates/omsi-app, its tests aside.
-app-growth 300
+# (900 for this one change only, approved by Wesley: frente 2's session setup and loading
+# screen are one piece that cannot be cut into working parts of 300; back to 300 after it)
+app-growth 900
