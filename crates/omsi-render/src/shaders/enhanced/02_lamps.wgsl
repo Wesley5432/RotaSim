@@ -368,23 +368,21 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             continue;
         }
         var irr = l.color.rgb * tint * l.color.w * enh.lights.y * e;
+        // the lamps' own shadow maps (the few lighting the view most, see `lamp_shadow_at`):
+        // the light the ground throws back up is the lamp's on the ground by the point, so a
+        // lamp the map hides from the point (behind a house, under a roof) throws none there
+        // either - unshadowed, a lamp on the far side of a house lit its back wall through it
+        if (shadows) {
+            irr = irr * lamp_shadow_at(l, p, n, d, dist, thin);
+            if (max(irr.r, max(irr.g, irr.b)) <= 0.0) {
+                continue;
+            }
+        }
         if (ground_needed) {
             ground_e = ground_e + irr * ld.z;
         }
-        // Ground bounce is unshadowed. A lamp behind an ordinary surface contributes
-        // no direct light, so it must not sample its shadow map before being rejected.
         if (!direct_needed) {
             continue;
-        }
-        // the lamps' own shadow maps (the few lighting the view most, see `lamp_shadow_at`)
-        if (shadows) {
-            let visibility = lamp_shadow_at(l, p, n, d, dist, thin);
-            // Ground bounce was accumulated above. A fully blocked direct light
-            // contributes no BRDF term, regardless of the material's roughness.
-            if (visibility == 0.0) {
-                continue;
-            }
-            irr = irr * visibility;
         }
         if (thin) {
             // a headlamp skims the grass: it lights the tips, not a crown's every side
