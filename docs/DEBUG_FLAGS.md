@@ -527,6 +527,8 @@ comparing the two.
 | `OMSI_GL_TEXTURE_UNITS` | flag | Use the texture-unit layout of the OpenGL backend on any device. |
 | `OMSI_GPU_ARRAYS` | `textures`, `nostorage` or `lighttextures` | Take that texture array path on any device. |
 | `OMSI_LAMP_SHADOWS_EVERY_FRAME` | flag | Redraw the street lamps' shadow tiles every frame (not only when they change). |
+| `OMSI_LAMP_SHADOW_FOV` | number; default `165` | Degrees a street lamp's shadow map looks down over (wider: the walls off to its side are in it too, at fewer texels a metre). |
+| `OMSI_LAMP_SHADOW_REACH` | number; default `90` | Metres beyond the camera a lamp's light may end for the lamp to get a shadow map. |
 | `OMSI_LIGHT_GRID_SQUARES` | flag | A light goes into every cell of the light grid's square round its range, the corners its range misses too (A/B). |
 | `OMSI_MAIN_SPLIT` | flag | Split the main pass's bundles in two (encoded apart, the second part loads what the first stored). |
 | `OMSI_MIRROR_ENHANCED` | flag | Draw the mirrors with the enhanced shading again. |

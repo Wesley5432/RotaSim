@@ -94,7 +94,7 @@ pub(crate) fn headlamp_shadow(
         .map(|l| l.2)
         .fold(0.0f32, f32::max)
         .min(HEADLAMP_SHADOW_REACH);
-    if range <= 1.0 || (position - cam_rel).length() > range + LAMP_SHADOW_REACH {
+    if range <= 1.0 || (position - cam_rel).length() > range + lamp_shadow_reach() {
         return None;
     }
     // (the index the shaders compare is the tile's own code: every one of the lamps marked

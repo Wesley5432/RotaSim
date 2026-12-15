@@ -358,6 +358,8 @@ flags! {
     OMSI_JOINT_ANGLE: Num, Test, Use, "-", "Degrees: the rear section of an articulated bus held at that angle.";
     OMSI_KEEP_ALLOCATOR: Bool, Switch, Use, "off", "Skip the restart that swaps in the faster allocator at start.";
     OMSI_LAMP_SHADOWS_EVERY_FRAME: Bool, Switch, Frame, "off", "Redraw the street lamps' shadow tiles every frame (not only when they change).";
+    OMSI_LAMP_SHADOW_FOV: Num, Tuning, Frame, "165", "Degrees a street lamp's shadow map looks down over (wider: the walls off to its side are in it too, at fewer texels a metre).";
+    OMSI_LAMP_SHADOW_REACH: Num, Tuning, Frame, "90", "Metres beyond the camera a lamp's light may end for the lamp to get a shadow map.";
     OMSI_LANES_NEAR: Text, Test, Use, "-", "x,y,r: log the driving lanes passing there.";
     OMSI_LAN_AUDIO: Bool, Test, Use, "off", "Offscreen LAN: with the other buses' sounds.";
     OMSI_LAN_IP: Text, Setup, Use, "-", "a.b.c.d[,e.f.g.h]: LAN addresses to offer first (when the detection gets them wrong).";

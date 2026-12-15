@@ -99,7 +99,7 @@ impl TileWants {
         if road {
             let reach = l.radius.min(passes::HEADLAMP_SHADOW_REACH);
             if l.mode == LightMode::Enhanced
-                && d < reach + LAMP_SHADOW_REACH
+                && d < reach + lamp_shadow_reach()
                 && lights_the_view(eye, p, l.direction, reach)
             {
                 self.spots.push(Spot {
@@ -111,7 +111,7 @@ impl TileWants {
                 });
             }
         } else if !l.flash
-            && d_ground < l.radius + LAMP_SHADOW_REACH
+            && d_ground < l.radius + lamp_shadow_reach()
             && (eye.level >= 2 || l.direction.length_squared() < 1e-6)
         {
             let core = l.core.max(l.radius * 0.125);
@@ -126,7 +126,7 @@ impl TileWants {
             // axis over its cone, not down: its shadows fall where its light does)
             let dir = l.direction.normalize_or_zero();
             let aim = (dir != Vec3::ZERO).then_some(dir);
-            let fov = aim.map_or(LAMP_SHADOW_FOV, |_| {
+            let fov = aim.map_or(lamp_shadow_fov(), |_| {
                 (2.0 * l.cone[1].clamp(-1.0, 1.0).acos().to_degrees() * 1.08).clamp(30.0, 150.0)
             });
             let tile = LampShadow {
