@@ -32,6 +32,7 @@ pub mod startup;
 pub mod texttex;
 pub mod tick;
 pub mod timetable_run;
+pub mod tow;
 pub mod traffic;
 pub mod transport;
 pub mod vehicle;

@@ -4207,6 +4207,7 @@ dependencies = [
  "omsi-script",
  "omsi-texture",
  "omsi-timetable",
+ "omsi-tow",
  "omsi-transit",
  "omsi-trolley",
  "omsi-vehicle",
@@ -4285,6 +4286,10 @@ dependencies = [
  "omsi-cfg",
  "omsi-transit",
 ]
+
+[[package]]
+name = "omsi-tow"
+version = "0.1.0"
 
 [[package]]
 name = "omsi-transit"
