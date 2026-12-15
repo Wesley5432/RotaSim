@@ -364,27 +364,31 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             // as the street.
             e = e * (0.05 + 0.95 * smoothstep(-0.1, 0.3, ld.z));
         }
-        if (e <= 0.0 || (!(l.extra.z == 0.0 && l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks_local(receiver_local, l.pos.xyz))) {
+        let housed = l.extra.z == 0.0 && l.dir.w < -1.5 && l.dir.z < -0.5;
+        if (e <= 0.0 || (!housed && own_vehicle_blocks_local(receiver_local, l.pos.xyz))) {
+            continue;
+        }
+        // (a street lamp in through the windows, not through the roof)
+        if (housed && own_roof_blocks_local(receiver_local, l.pos.xyz)) {
             continue;
         }
         var irr = l.color.rgb * tint * l.color.w * enh.lights.y * e;
-        if (ground_needed) {
-            ground_e = ground_e + irr * ld.z;
-        }
-        // Ground bounce is unshadowed. A lamp behind an ordinary surface contributes
-        // no direct light, so it must not sample its shadow map before being rejected.
-        if (!direct_needed) {
-            continue;
-        }
-        // the lamps' own shadow maps (the few lighting the view most, see `lamp_shadow_at`)
+        // the lamps' own shadow maps (the few lighting the view most, see `lamp_shadow_at`):
+        // the light the ground throws back up is the lamp's on the ground by the point, so a
+        // lamp the map hides from the point (behind a house, under a roof) throws none there
+        // either - unshadowed, a lamp on the far side of a house lit its back wall through it
         if (shadows) {
             let visibility = lamp_shadow_at(l, p, n, d, dist, thin);
-            // Ground bounce was accumulated above. A fully blocked direct light
-            // contributes no BRDF term, regardless of the material's roughness.
             if (visibility == 0.0) {
                 continue;
             }
             irr = irr * visibility;
+        }
+        if (ground_needed) {
+            ground_e = ground_e + irr * ld.z;
+        }
+        if (!direct_needed) {
+            continue;
         }
         if (thin) {
             // a headlamp skims the grass: it lights the tips, not a crown's every side

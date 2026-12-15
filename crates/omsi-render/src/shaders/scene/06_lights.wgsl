@@ -6,7 +6,10 @@
 // `map_k`: how much of the map's lamps a surface takes (0 on a light-mapped road in the
 // classic picture, whose lamps are in its light map); a vehicle's own lights (dir.x 1, see
 // lib.rs `gpu_light`) always shine - the headlights lit no road at all in vanilla.
-fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
+// `back`: what a surface facing away from a lamp still takes of it - nothing for a wall or the
+// ground (a lamp behind a house lit its far wall, as if it shone through it), a little for a
+// tree's leaf cards, whose crowns face every way.
+fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32, back: f32) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     let cell = camera.light_grid.z;
     let side = u32(camera.light_grid.w);
@@ -37,7 +40,11 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
             if (dist >= l.pos.w) {
                 continue;
             }
-            if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks(p, l.pos.xyz)) {
+            let housed = l.dir.w < -1.5 && l.dir.z < -0.5;
+            if (!housed && own_vehicle_blocks(p, l.pos.xyz)) {
+                continue;
+            }
+            if (housed && own_roof_blocks_local(fn_box_local(p), l.pos.xyz)) {
                 continue;
             }
             if (l.dir.w >= -1.5 && l.extra.z != 0.0) {
@@ -57,7 +64,7 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
             // times (see above), so it is three times what it was, to keep the lamp pools
             let r0 = l.pos.w * 0.125;
             let att = min(1.0, (r0 * r0) / max(dist * dist, 0.01)) * clamp(1.0 - dist / l.pos.w, 0.0, 1.0) * 3.75;
-            let ndl = max(dot(n, d / max(dist, 0.01)), 0.15);
+            let ndl = max(dot(n, d / max(dist, 0.01)), back);
             var k = select(map_k, 1.0, l.dir.x > 0.5 && l.dir.w < -1.5);
             if (l.dir.w >= -1.5) {
                 // a spot (a vehicle's [spotlight], as Direct3D lights with it): full inside

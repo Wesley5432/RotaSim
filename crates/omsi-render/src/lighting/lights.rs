@@ -273,11 +273,33 @@ impl Default for Corona {
 }
 
 pub(crate) const LIGHT_CELL: f32 = 25.0;
-/// Enhanced: how far from the camera a lamp's reach may end for it to be given a shadow map.
-pub(crate) const LAMP_SHADOW_REACH: f32 = 45.0;
-/// A lamp's shadow map looks straight down from its head over this field of view (a
-/// street lamp's light leaves it downwards, see `PointLight::housed`).
-pub(crate) const LAMP_SHADOW_FOV: f32 = 150.0;
+/// Enhanced: how far from the camera a lamp's reach may end for it to be given a shadow map
+/// (`OMSI_LAMP_SHADOW_REACH`). 45 m left the lamps a street further on without one, and
+/// their light went through the houses on the way.
+pub(crate) fn lamp_shadow_reach() -> f32 {
+    static V: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *V.get_or_init(|| {
+        omsi_cfg::flags::OMSI_LAMP_SHADOW_REACH
+            .parse::<f32>()
+            .filter(|v| v.is_finite())
+            .map_or(90.0, |v| v.clamp(20.0, 300.0))
+    })
+}
+
+/// A lamp's shadow map looks straight down from its head over this field of view (a street
+/// lamp's light leaves it downwards, see `PointLight::housed`; `OMSI_LAMP_SHADOW_FOV`). At
+/// 150 degrees a house wall more than about 3.7 times the lamp's height above it to the side
+/// was outside the map, taken as lit, and the light went through the house; 165 takes in
+/// twice that.
+pub(crate) fn lamp_shadow_fov() -> f32 {
+    static V: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *V.get_or_init(|| {
+        omsi_cfg::flags::OMSI_LAMP_SHADOW_FOV
+            .parse::<f32>()
+            .filter(|v| v.is_finite())
+            .map_or(165.0, |v| v.clamp(90.0, 172.0))
+    })
+}
 /// The biggest side of a lamp's tile (texels).
 pub(crate) const LAMP_TILE_MAX: u32 = 512;
 
@@ -438,7 +460,7 @@ impl LampShadow {
             own: None,
             hosts: false,
             near: 0.1,
-            fov: LAMP_SHADOW_FOV,
+            fov: lamp_shadow_fov(),
             cabin: None,
             index: 0,
         }
