@@ -378,10 +378,11 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         // lamp the map hides from the point (behind a house, under a roof) throws none there
         // either - unshadowed, a lamp on the far side of a house lit its back wall through it
         if (shadows) {
-            irr = irr * lamp_shadow_at(l, p, n, d, dist, thin);
-            if (max(irr.r, max(irr.g, irr.b)) <= 0.0) {
+            let visibility = lamp_shadow_at(l, p, n, d, dist, thin);
+            if (visibility == 0.0) {
                 continue;
             }
+            irr = irr * visibility;
         }
         if (ground_needed) {
             ground_e = ground_e + irr * ld.z;
