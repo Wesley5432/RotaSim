@@ -460,6 +460,8 @@ mod tests {
     /// the classic pictures (a tree's leaf cards keep a little), and the Enhanced ground bounce
     /// follows the lamp's shadow map. And in the cab no street lamp through the roof
     /// (`own_roof_blocks_local`): only through the windows.
+    /// And in the classic pictures the near sun shadow fading into the far one over its outer
+    /// band, as the Enhanced picture's does, instead of switching at its edge.
     /// And classic puddle captures leave Enhanced-only textures out.
     /// And the vanilla fragment path back to main's bodies (the layer-4 Vulkan regression).
     /// And a roof hatch's drops moved by the airstream alone, not by their weight (#3490).
@@ -473,7 +475,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (193065, 7443730557171176813));
+        assert_eq!((scene.len(), fnv1a(&scene)), (193534, 13251852205385814426));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (164587, 6095960720442268108)

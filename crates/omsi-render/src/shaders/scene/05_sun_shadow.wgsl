@@ -186,17 +186,24 @@ fn sun_shadow(world_in: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
     let near_lp = camera.light_view_proj * vec4<f32>(world + shadow_push_near(n, ndl), 1.0);
     let near_uv = vec2<f32>(near_lp.x * 0.5 + 0.5, 0.5 - near_lp.y * 0.5);
     let inside = max(abs(near_uv.x - 0.5), abs(near_uv.y - 0.5));
+    var near = vec2<f32>(1.0, 0.0);
     if (inside < 0.48 && near_lp.z >= 0.0 && near_lp.z <= 1.0) {
         let nv = shadow_pcf_near(near_uv, near_lp.z, select(shadow_receiver_slope(camera.light_view_proj, n), vec2<f32>(0.0), thin), 1.0);
-        return mix(nv, close.x, close.y);
+        // (the near map fades into the far one over its outer band, 0.40 to 0.48 of its
+        // half-width: switching at once at its edge, the shadows grew coarse in a line across
+        // the street and small ones went out there - the far map holds no small casters)
+        near = vec2<f32>(mix(nv, close.x, close.y), 1.0 - smoothstep(0.40, 0.48, inside));
+        if (near.y >= 0.999) {
+            return near.x;
+        }
     }
     let lp = camera.light_view_proj_far * vec4<f32>(world + shadow_push_far(n, ndl), 1.0);
     let uv = vec2<f32>(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || lp.z < 0.0 || lp.z > 1.0) {
-        return 1.0;
+        return mix(1.0, near.x, near.y);
     }
     let sum = shadow_pcf_far(uv, lp.z, select(shadow_receiver_slope(camera.light_view_proj_far, n), vec2<f32>(0.0), thin), 1.0);
     let edge = clamp((0.5 - max(abs(uv.x - 0.5), abs(uv.y - 0.5))) * 12.0, 0.0, 1.0);
-    return mix(1.0, sum, edge);
+    return mix(mix(1.0, sum, edge), near.x, near.y);
 }
 
