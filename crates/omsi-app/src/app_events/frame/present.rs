@@ -18,7 +18,11 @@ pub(super) fn lighting(
     daylight: omsi_sim::Daylight,
 ) -> omsi_render::Lighting {
     if let Some(w) = cx.weather.weather.as_ref() {
-        *cx.weather.wetness = road_wetness(precip_of(w).1, dt as f64, *cx.weather.wetness);
+        // (the air and the sun dry the road; the snow cover that thawed leaves its water)
+        let melt = cx.weather.rain.take_melted();
+        let air = crate::weather_setup::DryingAir::of(w, daylight.altitude_deg);
+        *cx.weather.wetness =
+            road_wetness(precip_of(w).1, dt as f64, *cx.weather.wetness, &air, melt);
     }
     let inside = match cx
         .net

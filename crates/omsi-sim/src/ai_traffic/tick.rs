@@ -341,6 +341,7 @@ impl TrafficSim {
             .fold(160.0f32, f32::max)
             .min(1200.0);
         let mut indicating: Vec<(PlayerBox, u8)> = Vec::new();
+        let mut tails: Vec<(Vec<super::lights::TailPart>, LaneKind)> = Vec::new();
         for c in &self.cars {
             // (a car indicating stands on the paths marked with its turn: the rear sections
             // of an articulated bus too)
@@ -375,6 +376,15 @@ impl TrafficSim {
             } else {
                 self.way_lanes(&c.state, reach.min(range))
             };
+            // (its sections behind the lane its front is on, #3248)
+            if !c.vehicle.trailers.is_empty() || c.state.s < c.state.rear {
+                let kind = if on_rails {
+                    LaneKind::Rail
+                } else {
+                    LaneKind::Street
+                };
+                tails.push((super::lights::tail_parts(&c.vehicle, c.state.rear), kind));
+            }
             for (k, &(l, d)) in way.iter().enumerate() {
                 let rail = self.net.lanes[l].kind == LaneKind::Rail;
                 let light = if on_rails || k == 0 {
@@ -398,6 +408,16 @@ impl TrafficSim {
                     }
                 }
             }
+        }
+        let player_tail = std::mem::take(&mut self.player_tail);
+        let kind = if self.player_rail.is_some() {
+            LaneKind::Rail
+        } else {
+            LaneKind::Street
+        };
+        tails.push((player_tail, kind));
+        for (parts, kind) in &tails {
+            self.request_tail(parts, *kind);
         }
         // the player's tram or train asks the lights on the track ahead as an AI one does (a
         // train a level crossing from far off), on every branch of a fork: the points
@@ -1401,6 +1421,11 @@ impl TrafficSim {
             .filter(|&j| j < self.cars.len())
             .map(|j| self.cars[j].id);
         let priority_warning = self.priority_warning(i, lead.map(|l| l.0));
+        // (behind the player's bus, a LAN player's or another vehicle of the traffic: in
+        // line, see `gives_up`; a parked car ahead is no queue)
+        let in_line = lead
+            .and_then(|l| l.1)
+            .is_some_and(|j| j == usize::MAX || j < self.cars.len());
         let car = &mut self.cars[i];
         car.lead_car = lead_id;
         if car.state.speed.abs() < 0.1 && !car.at_stop() {
@@ -1424,12 +1449,27 @@ impl TrafficSim {
         // inst+0x870 > 200); taken off after a minute, the cars waiting at a side road's
         // line for a gap in a busy main road were taken away one after the other (their
         // giving way flickers off for a step as the gap is weighed again), Grundorf.
-        if stood > GIVE_UP_STOOD && !car.is_bus() && !car.light_hold && !car.gone {
+        // (a train waits at a loop or a signal as long as it must: never taken off)
+        let bus = car.is_bus();
+        if !car.gone
+            && !car.is_rail()
+            && gives_up(stood, bus, car.trip_done(), in_line, car.light_hold)
+        {
             car.gone = true;
             if let Some(s) = self.stats.as_mut() {
                 s.window.gave_up += 1;
             }
-            if debug {
+            if bus {
+                log::info!(
+                    "t={:.1}: timetable bus {} stood for {:.0} s at ({:.0}, {:.0}) ({}): taken off once out of sight",
+                    self.time,
+                    car.id,
+                    stood,
+                    car.vehicle.position.x,
+                    car.vehicle.position.y,
+                    car.why.0
+                );
+            } else if debug {
                 log::info!(
                     "t={:.1}: car {} stood for {:.0} s: taken off once out of sight",
                     self.time,
@@ -1676,6 +1716,7 @@ impl TrafficSim {
         // had woken, taken its jobs and finished, which on a busy machine was milliseconds
         // for a step of a few tenths of a millisecond of work (see `omsi_cfg::par`).
         let net = &self.net;
+        let trolley_wires = self.trolley_wires.as_ref();
         let profile = omsi_cfg::flags::OMSI_PROFILE.is_set();
         let mut work: Vec<BodyWork> = self
             .cars
@@ -1683,6 +1724,9 @@ impl TrafficSim {
             .zip(frames.iter_mut())
             .filter_map(|(c, f)| {
                 let f = f.as_mut()?;
+                if let Some(wires) = trolley_wires.filter(|_| c.vehicle.supports_ai_trolley()) {
+                    c.vehicle.attach_wires(Some(wires.clone()));
+                }
                 Some((
                     &mut c.state,
                     &mut c.body,

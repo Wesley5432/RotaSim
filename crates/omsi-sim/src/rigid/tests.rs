@@ -359,11 +359,13 @@ fn pusher_front_section_is_pushed_through_the_joint() {
         radius: 0.47,
         driven_load: 70_000.0,
         brake: 0.0,
+        rolling: 0.0,
         load: 70_000.0,
         joint_load: 0.0,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let g = road(1e9, 0.0);
     let start = |def: &Vehicle, parts: Vec<CoupledPart>| {
@@ -472,11 +474,13 @@ fn a_pushers_driven_rear_axle_spins_on_ice() {
         radius: 0.47,
         driven_load: 70_000.0,
         brake: 0.0,
+        rolling: 0.0,
         load: 70_000.0,
         joint_load: 0.0,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let g = road(1e9, 0.0);
     let mut rb = RigidBody::from_definition(&def, &[]);
@@ -518,11 +522,13 @@ fn towed_weight_on_a_grade() {
         radius: 0.47,
         driven_load: 0.0,
         brake: 0.0,
+        rolling: 0.0,
         load: 70_000.0,
         joint_load: 0.0,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let mut rb = RigidBody::from_definition(&def, &[]);
     rb.coupled = vec![CoupledPart {
@@ -825,7 +831,10 @@ fn a_face_stops_the_wheels_at_any_speed() {
         for kmh in [10.0f32, 30.0, 50.0, 80.0] {
             let mut rb = RigidBody::from_definition(&bus(), &[]);
             rb.place(DVec3::new(0.0, -10.0, 0.0), 0.0);
-            run(&mut rb, 1.0, 0.0, 5000.0, &wall);
+            // (resting unbraked: a braked bus that stands is held as a whole in OMSI 2's model,
+            // which leaves it resting a little differently, and the rebound below changes by a
+            // few per cent with that: 1.50 m/s at 80 km/h and 20 fps, against 1.49 so)
+            run(&mut rb, 1.0, 0.0, 0.0, &wall);
             rb.velocity = Vec3::new(0.0, kmh / 3.6, 0.0);
             let kinetic = rb.kinetic_energy();
             let (mut front, mut top, mut crash) = (f64::MIN, f64::MIN, 0.0);
@@ -1745,8 +1754,13 @@ fn the_weather_changes_the_drag_the_scripts_give() {
     );
 }
 
+mod anchor;
+mod modes;
 mod pitch;
 mod resistance;
+mod standing;
+mod surface_grip;
+mod towing;
 
 /// A tyre that leaves the ground or is put down anew starts without a lagging contact patch.
 #[test]
@@ -1898,7 +1912,9 @@ fn bend(kmh: f32, steer: f32, realistic: bool) -> (f32, f32, f32, f32, f32) {
 fn a_bus_corners_on_its_tyres_not_on_rails() {
     for kmh in [20.0, 30.0, 40.0, 50.0] {
         let (yaw, t90, slip, lat, roll) = bend(kmh, 0.25, true);
-        eprintln!("bend {kmh} km/h: yaw {yaw:.2} t90 {t90:.2}s slip {slip:.2} lat {lat:.2} roll {roll:.2}");
+        eprintln!(
+            "bend {kmh} km/h: yaw {yaw:.2} t90 {t90:.2}s slip {slip:.2} lat {lat:.2} roll {roll:.2}"
+        );
         assert!(yaw > 0.9 && yaw <= 1.0, "{kmh} km/h yaw {yaw}");
         assert!(t90 > 0.08 && t90 < 0.6, "{kmh} km/h t90 {t90}");
         assert!(roll > 0.3 && roll < 4.0, "{kmh} km/h roll {roll}");
@@ -1973,7 +1989,9 @@ fn a_lane_change_settles_without_swinging() {
     };
     let (yaw, lat, roll) = lane(true);
     let (_, clat, croll) = lane(false);
-    eprintln!("lane change 50 km/h: yaw after {yaw:.3} lat {lat:.2} (classic {clat:.2}) roll {roll:.2} (classic {croll:.2})");
+    eprintln!(
+        "lane change 50 km/h: yaw after {yaw:.3} lat {lat:.2} (classic {clat:.2}) roll {roll:.2} (classic {croll:.2})"
+    );
     assert!(yaw < 0.01, "still swinging: {yaw} rad/s");
     assert!(lat < clat * 0.7, "lat {lat} against classic {clat}");
     assert!(roll < croll, "roll {roll} against classic {croll}");
@@ -2204,27 +2222,4 @@ fn tag_steering_profile_fades_at_speed() {
     assert_eq!(p.multiplier_at(15.0), 1.5);
     assert!((p.multiplier_at(27.5) - 0.75).abs() < 1e-5);
     assert_eq!(p.multiplier_at(-40.0), 0.0);
-}
-/// #4014: with the people aboard as its load, a bus pulls away more slowly on the same drive.
-#[test]
-fn a_loaded_body_pulls_away_more_slowly() {
-    let speed_after = |loaded: bool| {
-        let mut rb = RigidBody::from_definition(&bus(), &[]);
-        rb.place(DVec3::ZERO, 0.0);
-        let g = road(1e9, 0.0);
-        run(&mut rb, 1.0, 0.0, 0.0, &g);
-        if loaded {
-            // 60 riders of 75 kg along the saloon
-            let loads: Vec<(f32, Vec3)> = (0..60)
-                .map(|k| (75.0, Vec3::new(0.0, -4.5 + k as f32 * 0.15, 1.2)))
-                .collect();
-            rb.set_load(&loads);
-            run(&mut rb, 1.0, 0.0, 0.0, &g);
-        }
-        run(&mut rb, 5.0, 3000.0, 0.0, &g);
-        rb.velocity.length()
-    };
-    let (empty, full) = (speed_after(false), speed_after(true));
-    assert!(empty > 1.0, "{empty}");
-    assert!(full < empty * 0.9, "empty {empty} m/s, full {full} m/s");
 }

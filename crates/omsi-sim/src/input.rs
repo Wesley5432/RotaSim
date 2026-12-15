@@ -16,6 +16,31 @@ pub enum EngineAction {
     SteeringNeutral,
 }
 
+impl EngineAction {
+    pub const ALL: [EngineAction; 7] = [
+        EngineAction::Throttle,
+        EngineAction::ThrottleAmplify,
+        EngineAction::Brake,
+        EngineAction::Clutch,
+        EngineAction::SteeringLeft,
+        EngineAction::SteeringRight,
+        EngineAction::SteeringNeutral,
+    ];
+
+    /// The action's name in `Inputs/keyboard.cfg`, which is also the script trigger it fires.
+    pub fn name(self) -> &'static str {
+        match self {
+            EngineAction::Throttle => "throttle",
+            EngineAction::ThrottleAmplify => "throttle_amplify",
+            EngineAction::Brake => "brake",
+            EngineAction::Clutch => "clutch",
+            EngineAction::SteeringLeft => "steering_left",
+            EngineAction::SteeringRight => "steering_right",
+            EngineAction::SteeringNeutral => "steering_neutral",
+        }
+    }
+}
+
 pub fn engine_action(name: &str) -> Option<EngineAction> {
     Some(match name.to_ascii_lowercase().as_str() {
         "throttle" => EngineAction::Throttle,
@@ -75,6 +100,19 @@ pub struct KeyboardAxes {
 }
 
 impl KeyboardAxes {
+    /// Whether the key of `action` is down.
+    pub fn held(&self, action: EngineAction) -> bool {
+        match action {
+            EngineAction::Throttle => self.throttle_key,
+            EngineAction::ThrottleAmplify => self.amplify_key,
+            EngineAction::Brake => self.brake_key,
+            EngineAction::Clutch => self.clutch_key,
+            EngineAction::SteeringLeft => self.left_key,
+            EngineAction::SteeringRight => self.right_key,
+            EngineAction::SteeringNeutral => self.neutral_key,
+        }
+    }
+
     pub fn set(&mut self, action: EngineAction, pressed: bool) {
         match action {
             EngineAction::Throttle => self.throttle_key = pressed,
