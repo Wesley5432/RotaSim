@@ -233,6 +233,9 @@ const N: usize = ProfKey::ALL.len();
 pub struct ProfileTimes {
     secs: [f64; N],
     seen: [bool; N],
+    /// Allocations and bytes attributed to the key (`OMSI_ALLOC_PROFILE`, see
+    /// `alloc_profile`): zero while counting is off.
+    allocs: [(u64, u64); N],
 }
 
 impl Default for ProfileTimes {
@@ -240,6 +243,7 @@ impl Default for ProfileTimes {
         ProfileTimes {
             secs: [0.0; N],
             seen: [false; N],
+            allocs: [(0, 0); N],
         }
     }
 }
@@ -254,6 +258,32 @@ impl ProfileTimes {
     /// The key's seconds (0 when nothing was added).
     pub fn get(&self, key: ProfKey) -> f64 {
         self.secs[key as usize]
+    }
+
+    /// Attribute `allocs` allocations of `bytes` bytes to `key` (`OMSI_ALLOC_PROFILE`).
+    #[inline]
+    pub fn add_allocs(&mut self, key: ProfKey, allocs: u64, bytes: u64) {
+        let a = &mut self.allocs[key as usize];
+        a.0 += allocs;
+        a.1 += bytes;
+        self.seen[key as usize] = true;
+    }
+
+    /// The key's attributed allocations and bytes (0 while counting is off).
+    pub fn allocs(&self, key: ProfKey) -> (u64, u64) {
+        self.allocs[key as usize]
+    }
+
+    /// The keys with allocations attributed, most allocations first, with their counts:
+    /// the ranking `OMSI_ALLOC_PROFILE` logs.
+    pub fn alloc_ranking(&self) -> Vec<(ProfKey, u64, u64)> {
+        let mut out: Vec<(ProfKey, u64, u64)> = ProfKey::ALL
+            .iter()
+            .map(|k| (*k, self.allocs[*k as usize].0, self.allocs[*k as usize].1))
+            .filter(|(_, a, _)| *a > 0)
+            .collect();
+        out.sort_by_key(|(_, a, _)| std::cmp::Reverse(*a));
+        out
     }
 
     /// The keys added to, in the order of their names, with their seconds.

@@ -149,6 +149,20 @@ impl Offscreen<'_> {
         let steps = steps.max(1) as f64;
         let list: Vec<String> = self.profile.iter().map(|(k, v)| format!("{k} {:.2}", v / steps * 1000.0)).collect();
         log::info!("profile: offscreen stages per step (ms): {}", list.join(", "));
+        if omsi_cfg::alloc_profile::enabled() {
+            let ranking: Vec<String> = self
+                .profile
+                .alloc_ranking()
+                .into_iter()
+                .map(|(k, a, b)| {
+                    format!("{k} {:.0} allocs {:.0} B", a as f64 / steps, b as f64 / steps)
+                })
+                .collect();
+            log::info!(
+                "profile: offscreen allocations per step: {}",
+                ranking.join(", ")
+            );
+        }
     }
 
     /// After the steps: the run's reports, the checks asked for, the picture.

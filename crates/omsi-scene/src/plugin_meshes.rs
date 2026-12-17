@@ -47,9 +47,9 @@ pub enum Picture {
 }
 
 /// The plugins' lights into this frame's lights (after the game's own were collected).
-pub fn push_lights<'a>(
+pub fn push_lights(
     scene: &mut Scene,
-    lights: impl Iterator<Item = &'a Light>,
+    lights: impl Iterator<Item = Light>,
     bus: Option<&VehicleInstance>,
 ) {
     let pose = bus.map(|v| (v.position, v.body_rotation()));

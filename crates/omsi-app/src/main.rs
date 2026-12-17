@@ -25,9 +25,46 @@ pub static AmdPowerXpressRequestHighPerformance: u32 = 1;
 /// block was a call into the kernel. (Not on Android: the game is a library there.)
 #[cfg(not(target_os = "android"))]
 #[global_allocator]
-static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+static ALLOCATOR: CountingAllocator = CountingAllocator;
+
+/// mimalloc, counting allocations while `OMSI_ALLOC_PROFILE` is set (see
+/// `omsi_cfg::alloc_profile`): off, one relaxed atomic load per allocation.
+#[cfg(not(target_os = "android"))]
+struct CountingAllocator;
+
+#[cfg(not(target_os = "android"))]
+unsafe impl std::alloc::GlobalAlloc for CountingAllocator {
+    unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        omsi_cfg::alloc_profile::note_alloc(layout.size());
+        unsafe { std::alloc::GlobalAlloc::alloc(&mimalloc::MiMalloc, layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
+        omsi_cfg::alloc_profile::note_dealloc(layout.size());
+        unsafe { std::alloc::GlobalAlloc::dealloc(&mimalloc::MiMalloc, ptr, layout) }
+    }
+
+    unsafe fn realloc(
+        &self,
+        ptr: *mut u8,
+        layout: std::alloc::Layout,
+        new_size: usize,
+    ) -> *mut u8 {
+        omsi_cfg::alloc_profile::note_dealloc(layout.size());
+        omsi_cfg::alloc_profile::note_alloc(new_size);
+        unsafe { std::alloc::GlobalAlloc::realloc(&mimalloc::MiMalloc, ptr, layout, new_size) }
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: std::alloc::Layout) -> *mut u8 {
+        omsi_cfg::alloc_profile::note_alloc(layout.size());
+        unsafe { std::alloc::GlobalAlloc::alloc_zeroed(&mimalloc::MiMalloc, layout) }
+    }
+}
 
 fn main() -> anyhow::Result<()> {
+    if omsi_cfg::flags::OMSI_ALLOC_PROFILE.is_set() {
+        omsi_cfg::alloc_profile::enable();
+    }
     // Before anything that could break (see omsi-guard): `--self-test`, the start guard's
     // watcher, and safe mode's switches.
     if let Some(code) = omsi_guard::early() {

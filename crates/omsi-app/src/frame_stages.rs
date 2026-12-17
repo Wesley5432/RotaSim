@@ -172,10 +172,21 @@ pub(crate) fn run<S: Stage, H: Host<S>>(host: &mut H, list: &[S]) -> anyhow::Res
     let _frame = crate::watchdog::Frame;
     for &stage in list {
         let t = Instant::now();
+        // (OMSI_ALLOC_PROFILE: what was allocated while this stage ran, other threads
+        // included - a ranking, see `omsi_cfg::alloc_profile`)
+        let allocs0 = omsi_cfg::alloc_profile::counts();
         crate::watchdog::enter(stage.info().name);
         let flow = host.run_stage(stage)?;
         if let Profile::Key(k) = stage.info().profile {
             host.profile().add(k, t.elapsed().as_secs_f64());
+            if omsi_cfg::alloc_profile::enabled() {
+                let allocs1 = omsi_cfg::alloc_profile::counts();
+                host.profile().add_allocs(
+                    k,
+                    allocs1.0.saturating_sub(allocs0.0),
+                    allocs1.1.saturating_sub(allocs0.1),
+                );
+            }
         }
         if flow == Flow::Stop {
             return Ok(Flow::Stop);

@@ -355,7 +355,7 @@ fn sound_remote(
             // its own outside sounds come in through what this bus has open - its
             // `Snd_OutsideVol`, not the walker's own bus's (or 1 without one): riding along
             // the exterior engine drowned the cab (#1759)
-            omsi_audio::soundset::set_outside_open(Some(v.var("Snd_OutsideVol").unwrap_or(0.0)));
+            omsi_audio::soundset::set_outside_open(Some(v.outside_volume().unwrap_or(0.0)));
             ss.update_fired(audio, &|n| v.var(n), &xf, &fired, &at_fire);
             ss.update_parts(
                 audio,
