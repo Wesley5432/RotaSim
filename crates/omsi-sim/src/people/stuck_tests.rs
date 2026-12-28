@@ -7,7 +7,7 @@ use std::path::Path;
 
 /// An empty world: the fixture adds the wall and the two thin parked boxes.
 #[derive(Default)]
-pub(super) struct Bare {
+struct Bare {
     collision: Arc<crate::collision::CollisionWorld>,
     parked: Arc<Vec<crate::collision::Obb>>,
     objects: crate::world_data::ObjectPlaces,
@@ -44,7 +44,7 @@ impl World for Bare {
     fn bus_stops(&self) -> &[(i64, DVec3, f64, String)] {
         &[]
     }
-    fn waiting_places(&self) -> &[crate::world_data::WaitingPlace] {
+    fn waiting_places(&self) -> &[(i64, DVec3, f64, f32)] {
         &[]
     }
     fn object_positions(&self) -> &crate::world_data::ObjectPlaces {

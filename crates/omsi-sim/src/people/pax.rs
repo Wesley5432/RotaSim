@@ -10,11 +10,10 @@
 //! * `WaitingForBus` (1): at a waiting place of the stop. A bus of theirs listed at the stop
 //!   - within 60 m, facing the stop's way (sub_61f238) - that still rolls faster than 2 m/s,
 //!   or stands in the stop's box, sends them to the stop's gather point (task 2).
-//! * task 2 (no name): walking to the gather point, 0.7 m short of it - here they stay where
-//!   they wait (`set_task_bus_comes`). When the bus stands (under 3 m/s, here 0.5) in the
-//!   box, a free place in it is reserved (sub_7e910c: a random free `[passpos]`, seat or
-//!   standing place - no free place, nobody gets on), the ticket is decided (sub_5ce4e0)
-//!   and they walk to the bus (3).
+//! * task 2 (no name): walking to the gather point, 0.7 m short of it. When the bus stands
+//!   (under 3 m/s) in the box, a free place in it is reserved (sub_7e910c: a random free
+//!   `[passpos]`, seat or standing place - no free place, nobody gets on), the ticket is
+//!   decided (sub_5ce4e0) and they walk to the bus (3).
 //! * `WalkingToBus` (3): to the nearest entry that is open or has a button (and sells
 //!   tickets when they buy one), 0.5 m outside the bus side until they are level with it;
 //!   a shut door is asked for (`PAX_Entry<n>_Req`) and waited at 0.7 m. In the doorway
@@ -69,13 +68,6 @@ impl Task {
 /// at the stop (`Pax::door_since`).
 pub const DOOR_GIVE_UP: f64 = 25.0;
 
-/// Seconds they stand at a shut door while another one of the bus is open, with
-/// `rear_door_boarding`: time enough for a door that opens on request.
-pub const OTHER_DOOR_AFTER: f64 = 6.0;
-
-/// Metres before their stop at which the last riders ask for it.
-pub const LATEST_REQUEST: f64 = 100.0;
-
 /// One continuous wait at a shut entry: when it began and whether it is past `DOOR_GIVE_UP`.
 /// An open door ends it, so a later closure starts a fresh wait.
 pub fn shut_door_wait(previous: Option<f64>, now: f64, at_shut_door: bool) -> (Option<f64>, bool) {
@@ -126,8 +118,6 @@ pub struct Pax {
     /// opens a door.
     pub door_since: Option<f64>,
     pub shunned: Option<BusId>,
-    /// It stood with a door open then and no ramp: its ramp out calls them back, not the door.
-    pub shunned_open: bool,
     /// Prevent immediate re-boarding of the vehicle just left.
     pub transfer_from: Option<BusId>,
     /// Bound connections for the lifetime of this passenger.
@@ -150,20 +140,12 @@ pub struct Pax {
     pub alt_m: f32,
     pub ride_km: f32,
     pub km_start: f64,
-    /// What the bus had driven (km) when they got in here; none for riders put aboard.
-    pub boarded_km: Option<f64>,
     /// Drawn once per passenger: where between departure and the approach they ask
     /// to get off. The stop and its request distance are settled when that leg begins.
     pub stop_request_random: f64,
     pub stop_request_at: Option<(i64, f64)>,
-    /// Put aboard without a destination by a saved game (`seed_riders`): one is drawn from
-    /// the stops left on the player's trip once there is a duty (`restored_dest`). Riding
-    /// 1..20 km instead, they stayed aboard where everybody gets off (#4406).
-    pub restored: bool,
     /// The place reserved in the bus (+0x610).
     pub seat: Option<usize>,
-    /// They stand because they would rather (`seat_change`).
-    pub stands: bool,
     /// +0x61c, the ticket (1-based, +0x61d) and its price (+0x620), what was paid (+0x624),
     /// the change was wrong (+0x628), the cash desk was free (+0x629), the ticket sale
     /// step (+0x6c6).
@@ -177,8 +159,6 @@ pub struct Pax {
     /// A plugin's say in the ticket (`ticket_hook`), boxed: most passengers have none, and a
     /// `Pax` is cloned several times a frame.
     pub plugin: Option<Box<super::ticket_hook::PluginTicket>>,
-    /// A generic passenger temporarily used to represent a ticket inspector.
-    pub is_inspector: bool,
     /// Since when (`time`) the plugins have been told about this passenger's ticket and not
     /// yet had their frame: they wait for it in the doorway and at the desk (`TICKET_HOLD`).
     pub ticket_hold: Option<f64>,
@@ -186,12 +166,6 @@ pub struct Pax {
     pub door: Option<usize>,
     /// The validator they stamp at (an index into the cabin's: a bus may have several).
     pub stamper: Option<usize>,
-    /// How often the validator has rejected their ticket on this boarding (#1435).
-    pub scan_fails: u8,
-    /// Stepped back from the kerb for the player's horn (#3440).
-    pub kerb_room: Option<super::make_room::Room>,
-    /// Stepped aside in the aisle for somebody getting off (#4987).
-    pub aside: Option<super::aisle_room::Aside>,
     /// `HeightOfSeat` (+0x648) and `PAX_State` (+0x64c: 0 stand, 1 walk, 2 sit).
     pub seat_h: f32,
     pub pax_state: f32,
@@ -234,42 +208,19 @@ pub struct Pax {
     /// Late for a bus pulling in to the stop: walking up to it, then hurrying for it (see
     /// `runners`).
     pub late: Option<Late>,
-    /// When they last pressed the pram button (`PeopleSim::press_pram_button`).
-    pub pram_pressed: f64,
-    /// The wheelchair boarding/alighting state (`access`): waiting for the ramp,
-    /// crossing on it, riding in the bay.
-    pub access_phase: AccessPhase,
-    /// Since when (`time`) they have waited for the ramp at a stop; none while the
-    /// bus is still coming in, so the wait only counts where it could be answered.
-    pub access_since: Option<f64>,
-    /// They stand before the door with the ramp or lift out: it is their turn, and whoever
-    /// is farther from it waits (`boarding_order`).
-    pub access_turn: bool,
-    /// The door crossed by: an entry index while boarding, an exit index while
-    /// getting off (the entry index again where that door is no exit).
-    pub access_door: Option<usize>,
-    /// The path point of the door they boarded by, kept for the whole
-    /// ride: where they came in is where they get out, by the same system
-    /// and the same door in reverse, whatever other door opens or other
-    /// system stands ready during the trip.
-    pub access_door_point: Option<usize>,
-    /// The `[wheelchair_path]` points still to walk, in order (the bay's path boarding,
-    /// reversed getting off); empty on the ordinary path network.
-    pub access_path: Vec<usize>,
-    /// How many of the path's points have been walked to (the lift platform carries
-    /// them over the first two, `access`).
-    pub access_step: usize,
-    /// Where on the lift platform they stand, in the platform mesh's frame, taken as
-    /// they step onto it; the platform then carries them (`access`).
-    pub access_anchor: Option<Vec3>,
-    /// The spots still to walk over the ramp or lift, in the cabin's frame: from outside
-    /// into the saloon before the path points, or out after them (`crossing`).
-    pub access_via: Vec<DVec3>,
-    /// When they last asked for the ramp (`PeopleSim::press_ramp_button`).
-    pub ramp_pressed: f64,
-    /// They gave up waiting for the ramp to get off here: no new attempt until the
-    /// bus has driven on and stopped again.
-    pub access_hold: bool,
+    /// RotaSim, a wheelchair user (see `wheelchair`): since when the door they wait at has
+    /// stood open with the bus still (the ramp), and what the driver was told (bits).
+    pub ramp_since: Option<f64>,
+    pub chair_told: u8,
+    /// RotaSim: on the platform of the lift (see `lift`), drawn and carried with it.
+    pub on_lift: bool,
+    /// RotaSim: parked in the bus's wheelchair space facing the rear, belted in (see
+    /// `chair_bay`).
+    pub belted: bool,
+    /// RotaSim: reduced mobility (see `reduced_mobility`): an older passenger, or one
+    /// with a disability, pregnancy or an injury who walks and boards more slowly,
+    /// boards with priority and takes the seat nearest a door.
+    pub reduced_mobility: bool,
 }
 
 impl Pax {
@@ -291,7 +242,6 @@ impl Pax {
             short: false,
             door_since: None,
             shunned: None,
-            shunned_open: false,
             transfer_from: None,
             transfer_count: 0,
             clamp: false,
@@ -305,12 +255,9 @@ impl Pax {
             alt_m: 0.0,
             ride_km: 0.0,
             km_start: 0.0,
-            boarded_km: None,
             stop_request_random,
             stop_request_at: None,
-            restored: false,
             seat: None,
-            stands: false,
             ticket: TICKET_NONE,
             ticket_id: 0,
             price: 0.0,
@@ -319,13 +266,9 @@ impl Pax {
             sub: 0,
             taking_ticket: None,
             plugin: None,
-            is_inspector: false,
             ticket_hold: None,
             door: None,
             stamper: None,
-            scan_fails: 0,
-            kerb_room: None,
-            aside: None,
             seat_h: 0.0,
             pax_state: 0.0,
             timer: 0.0,
@@ -351,25 +294,12 @@ impl Pax {
             bad_at: [0.0; 3],
             moved: 0.0,
             late: None,
-            pram_pressed: f64::NEG_INFINITY,
-            access_phase: AccessPhase::Idle,
-            access_since: None,
-            access_turn: false,
-            access_door: None,
-            access_door_point: None,
-            access_path: Vec::new(),
-            access_step: 0,
-            access_anchor: None,
-            access_via: Vec::new(),
-            ramp_pressed: f64::NEG_INFINITY,
-            access_hold: false,
+            ramp_since: None,
+            chair_told: 0,
+            on_lift: false,
+            belted: false,
+            reduced_mobility: false,
         }
-    }
-
-    /// Still where they got in, the bus standing or only just moving off: nobody gets out
-    /// again there.
-    pub(super) fn just_boarded(&self, km: f64) -> bool {
-        self.boarded_km.is_some_and(|at| km - at < 0.03)
     }
 
     pub fn wants_stop_at(&mut self, stop: &RequestStop, bus_pos: DVec3, departing: bool) -> bool {
@@ -388,8 +318,13 @@ impl Pax {
                 return false;
             }
             // Keep a nonzero random interval even when the stops are close together.
-            let late = (distance * 0.5).min(LATEST_REQUEST);
-            let request_m = late + (distance - late) * self.stop_request_random;
+            let late = (distance * 0.5).min(100.0);
+            let mut request_m = late + (distance - late) * self.stop_request_random;
+            // (RotaSim: reduced mobility gets up and asks earlier, so the slower walk
+            // to the exit is not all done with the bus already at the stop)
+            if self.reduced_mobility {
+                request_m = (request_m * 1.5).min(distance);
+            }
             self.stop_request_at = Some((stop.id, request_m));
         }
         distance <= self.stop_request_at.unwrap().1
@@ -407,12 +342,9 @@ pub struct RequestStop {
 }
 
 impl RequestStop {
-    /// (a destination is the object's id where `Busstops.cfg` does not list the stop, #5040)
     pub fn is_named(&self, name: &str) -> bool {
         let name = name.trim();
-        name == self.name.trim()
-            || (!self.alias.is_empty() && name == self.alias.trim())
-            || name.parse() == Ok(self.id)
+        name == self.name.trim() || (!self.alias.is_empty() && name == self.alias.trim())
     }
 }
 
@@ -469,9 +401,6 @@ pub struct PaxStop {
     /// done (+0xa5 clear).
     pub was_near: bool,
     pub near: bool,
-    /// How long (s) no player has been within reach of it while it is still near
-    /// (`stops_tick`, #4135).
-    pub out_of_reach: f32,
     pub clock_ms: f32,
     pub want: usize,
     pub factor: f32,
@@ -601,12 +530,6 @@ pub struct DutyTrip {
     /// Its stops in order: the object, its timetable name (what the destinations of the
     /// people waiting are made of) and whether the bus stops there.
     pub stops: Vec<(i64, String, bool)>,
-    /// The terminus of the duty's trip before it (with a line): what the destination display
-    /// still shows at the terminus until the driver, or the IBIS, sets the new one.
-    pub previous_terminus: Option<String>,
-    /// The stop that trip ended at (its last stop, the object and its name), where the bus
-    /// may stand before it moves on to this trip's first: its arrival stand.
-    pub previous_end: Option<(i64, String)>,
 }
 
 impl DutyTrip {
@@ -631,8 +554,6 @@ impl DutyTrip {
                 .iter()
                 .map(|s| (s.object_id, name(s), s.stops))
                 .collect(),
-            previous_terminus: None,
-            previous_end: None,
         }
     }
 }
@@ -822,47 +743,6 @@ fn without_route(terminus: &str) -> Option<&str> {
     Some(rest.trim()).filter(|r| route && !r.is_empty())
 }
 
-/// Whether the bus still shows its last trip's terminus, not this trip's (#4407): at the
-/// terminus the duty goes on to the next trip as soon as the bus has served it, but the
-/// people waiting there take it only once its display says where it goes now - in OMSI 2
-/// they board by the display alone. Spelled as the depot file likes (`Scunthorpe` for the
-/// timetable's `Scunthorpe Bus Station`, a route in front); a sign that could be either
-/// trip's is taken for the new one.
-fn shows_last_trip(trip: &DutyTrip, terminus: &str) -> bool {
-    let Some(last) = trip.previous_terminus.as_deref() else {
-        return false;
-    };
-    let alike = |sign: &str, name: &str| {
-        let sign = without_route(sign).unwrap_or(sign).trim().to_lowercase();
-        let full = name.trim().to_lowercase();
-        let bare = without_route(name).unwrap_or(name).trim().to_lowercase();
-        [full, bare].iter().any(|n| {
-            !n.is_empty()
-                && !sign.is_empty()
-                && (sign.contains(n.as_str()) || n.contains(sign.as_str()))
-        })
-    };
-    alike(terminus, last) && !alike(terminus, &trip.terminus)
-}
-
-/// Whether the bus stands at the terminus its last trip ended at, the new trip's first stop
-/// not yet left behind (`next` still at it): at the stop the last trip ended at (its
-/// arrival stand, where one is apart from the departure stand) or at the new trip's first.
-/// Only there the last trip's sign keeps the people off; once the bus has gone on, a sign
-/// left unchanged no longer does.
-fn waits_at_terminus(trip: &DutyTrip, next: usize, id: i64, stop: &PaxStop) -> bool {
-    let at = |(sid, name): (i64, &str)| sid == id || stop.is_named(name);
-    next == 0
-        && (trip
-            .stops
-            .first()
-            .is_some_and(|(sid, name, _)| at((*sid, name)))
-            || trip
-                .previous_end
-                .as_ref()
-                .is_some_and(|(sid, name)| at((*sid, name))))
-}
-
 /// Only known, disjoint stop records contradict the duty; unknown spellings still work.
 fn sign_is_other_service(stop: &PaxStop, trip: &DutyTrip, terminus: &str) -> bool {
     if terminus.trim() == trip.terminus.trim()
@@ -937,10 +817,7 @@ pub fn fit(
     else {
         return None;
     };
-    if !trip.public
-        || sign_is_other_service(stop, trip, terminus)
-        || (waits_at_terminus(trip, *next, id, stop) && shows_last_trip(trip, terminus))
-    {
+    if !trip.public || sign_is_other_service(stop, trip, terminus) {
         return None;
     }
     if termini.contains(&trip.terminus) {
@@ -1037,13 +914,6 @@ pub fn holds_bus(x: &Pax, bus: BusId) -> Option<Option<i64>> {
     }
     match x.task {
         Task::InBusToExit if x.inside == Some(bus) => Some(None),
-        // a wheelchair user crossing the ramp or lift into the bus: it waits for them
-        // as it does for somebody on the way out
-        Task::InBusToPlace
-            if x.inside == Some(bus) && x.access_phase == AccessPhase::CrossingBoard =>
-        {
-            Some(None)
-        }
         // (somebody late who has hurried for longer than a bus waits: not any more)
         Task::WalkingToBus => x.late.is_none_or(|l| l.holds()).then_some(x.stop),
         Task::ToBus | Task::WalkingToBusstop

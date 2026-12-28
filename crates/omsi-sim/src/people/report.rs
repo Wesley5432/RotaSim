@@ -3,89 +3,16 @@
 
 use super::*;
 
-/// A player on foot slower than this (m/s) stands at the stop rather than walking past it
-/// (`stop_wishes`).
-const WALKER_WAITS_BELOW: f64 = 0.5;
-
-/// A validator of `v` was used (`stamper`: which, counted over the whole cabin): the bus's
-/// `ev_Stamper` sound (every validator, as in OMSI 2) and `ev_StamperN` for the one used, with
-/// the script triggers `PAX_Stamper_Used` and `PAX_StamperN_Used`.
-/// (#1435: a rejected scan has `ev_Stamper_Reject` and `PAX_Stamper(N)_Rejected` instead)
-pub fn fire_stamper(v: &mut VehicleInstance, stamper: Option<usize>, ok: bool) {
-    let (sound, done) = if ok {
-        ("", "Used")
-    } else {
-        ("_Reject", "Rejected")
-    };
-    v.host
-        .fired_triggers
-        .push(format!("ev_Stamper{sound}").into());
-    v.trigger(&format!("PAX_Stamper_{done}"));
-    if let Some(k) = stamper {
-        v.host
-            .fired_triggers
-            .push(format!("ev_Stamper{k}{sound}").into());
-        v.trigger(&format!("PAX_Stamper{k}_{done}"));
-    }
-}
-
-/// The sound trigger of what happened at the cash desk.
-pub fn sale_trigger(event: SaleEvent) -> &'static str {
-    match event {
-        SaleEvent::PassengerGaveMoney => "ev_ticketsale_givemoney",
-        SaleEvent::PassengerTookTicket(_) => "ev_ticketsale_taketicket",
-    }
-}
-
 impl PeopleSim {
-    /// What the people want of the traffic after their step, and what they did in its buses:
-    /// where to stop, who to wait for, which doors and ramps to open. To be called after every
-    /// step, by the game and by the dedicated server.
-    pub fn ask_traffic(&mut self, t: &mut TrafficSim) {
-        for (bus, stamper, ok) in self.stamped.extract_if(.., |s| matches!(s.0, BusId::Ai(_))) {
-            if let Some(c) = t.cars.iter_mut().find(|c| BusId::Ai(c.id) == bus) {
-                fire_stamper(&mut c.vehicle, stamper, ok);
-            }
-        }
-        for (bus, event) in self
-            .sale_events
-            .extract_if(.., |s| matches!(s.0, BusId::Ai(_)))
-        {
-            if let Some(c) = t.cars.iter_mut().find(|c| BusId::Ai(c.id) == bus) {
-                c.vehicle
-                    .host
-                    .fired_triggers
-                    .push(sale_trigger(event).into());
-            }
-        }
-        let (alighting, waiting) = self.stop_wishes();
-        t.set_stop_wishes(alighting, waiting);
-        t.bus_loads = self.bus_loads();
-        for (id, stop, secs) in self.take_holds() {
-            t.hold_boarding(id, stop, secs);
-        }
-        t.set_pax_requests(self.take_ai_requests());
-        for id in self.take_ai_stop_requests() {
-            t.request_stop(id);
-        }
-        for id in self.take_ai_pram_requests() {
-            t.request_pram(id);
-        }
-        for (id, trigger) in self.take_ai_ramp_requests() {
-            t.request_ramp(id, &trigger);
-        }
-    }
-
     /// The buses somebody stamped a ticket in since the last call (the app fires their
     /// `ev_Stamper` sound trigger): `None` the player's, else the AI car's id, with the
     /// index of the `[stamper]` used (counted over the whole cabin, from 0).
-    /// The last: whether the scan took (false: the validator rejected it, #1435).
-    pub fn take_stamped(&mut self) -> Vec<(Option<u64>, Option<usize>, bool)> {
+    pub fn take_stamped(&mut self) -> Vec<(Option<u64>, Option<usize>)> {
         std::mem::take(&mut self.stamped)
             .into_iter()
-            .map(|(b, k, ok)| match b {
-                BusId::Ai(id) => (Some(id), k, ok),
-                _ => (None, k, ok),
+            .map(|(b, k)| match b {
+                BusId::Ai(id) => (Some(id), k),
+                _ => (None, k),
             })
             .collect()
     }
@@ -188,7 +115,6 @@ impl PeopleSim {
 
     /// Report the waiting and alighting passengers to the bus script, the way OMSI does.
     pub fn write_pax_vars(&self, b: &mut VehicleInstance) {
-        let cabin = self.cabin_made(b);
         let doors = DoorWants {
             entry_req: self.entry_req.clone(),
             exit_req: self.exit_req.clone(),
@@ -199,18 +125,8 @@ impl PeopleSim {
                 .get(&BusId::Player)
                 .cloned()
                 .unwrap_or_default(),
-            ramp_req: cabin.as_ref().is_some_and(|cabin| {
-                cabin.ramp_mode.needs_ready()
-                    && self.people.iter().any(|p| match &p.state {
-                        State::Pax(x) => {
-                            (x.bus == Some(BusId::Player) || x.inside == Some(BusId::Player))
-                                && x.access_phase.wants_ramp()
-                        }
-                        _ => false,
-                    })
-            }),
         };
-        match cabin {
+        match self.cabin_made(b) {
             Some(cabin) => Self::write_door_requests_cabin(b, &doors, &cabin),
             None => Self::write_door_requests(b, &doors),
         }
@@ -219,8 +135,7 @@ impl PeopleSim {
     /// Who wants a timetable bus to stop, as Omsi.exe asks before it lets one pull in
     /// (0x7da91f): the AI buses with somebody aboard on the way to a door to get off
     /// (task 5), and the stops where somebody is waiting for a bus or walking to one
-    /// (tasks 1 to 3) - and where a player on foot stands at a stop (#1603: a walking
-    /// player rides the timetable buses too, and the bus passed a stop with only them there).
+    /// (tasks 1 to 3).
     pub fn stop_wishes(&self) -> (HashSet<u64>, HashSet<i64>) {
         let (mut alighting, mut waiting) = (HashSet::new(), HashSet::new());
         for p in &self.people {
@@ -244,20 +159,6 @@ impl PeopleSim {
                 }
                 _ => {}
             }
-        }
-        let figures = self
-            .people
-            .iter()
-            .filter(|p| p.puppet.is_some() && matches!(p.place, Place::Ground))
-            .map(|p| (p.position, p.vel.length()));
-        for (pos, _) in figures
-            .chain(self.walkers_at.iter().copied())
-            .filter(|w| w.1 < WALKER_WAITS_BELOW)
-        {
-            let at = |s: &PaxStop| {
-                (s.pos - pos).truncate().length() < (s.length as f64 * 0.5).max(5.0) + 4.0
-            };
-            waiting.extend(self.stops.iter().filter(|(_, s)| at(s)).map(|(id, _)| *id));
         }
         for (request, remaining) in self.manual_door_requests.values() {
             if request.exit && *remaining > 0.0 {
@@ -312,12 +213,6 @@ impl PeopleSim {
     /// `int_haltewunsch` on.
     pub fn take_ai_stop_requests(&mut self) -> Vec<u64> {
         std::mem::take(&mut self.ai_stop_requests)
-    }
-
-    /// Timetable buses whose rider with a pram or a wheelchair pressed the pram button, for
-    /// the traffic to fire `door_kinderwagenwunsch` on.
-    pub fn take_ai_pram_requests(&mut self) -> Vec<u64> {
-        std::mem::take(&mut self.ai_pram_requests)
     }
 
     /// A line for the HUD about something that just happened.

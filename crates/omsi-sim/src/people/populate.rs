@@ -92,10 +92,19 @@ impl PeopleSim {
             if (side == 0) != left { 0.0 } else { -10.0 },
         );
         let h = heading.to_radians();
+        let objects = world.object_positions();
         let mut spots: Vec<WaitSpot> = Vec::new();
-        for w in world.waiting_places() {
+        for (obj, p, face, height) in world.waiting_places().iter() {
+            let Some((opos, _)) = objects.get(obj) else {
+                if debug_pax() && (*p - pos).length() < 30.0 {
+                    log::info!(
+                        "stop {id}: waiting place of object {obj} at {p:?}: object position unknown"
+                    );
+                }
+                continue;
+            };
             // (sub_7f0db8 / sub_7f0d3c: the stop less the object)
-            let v = pos - w.origin;
+            let v = pos - *opos;
             // (Omsi.exe looks at every object of the stop's tile and the ones round it; the
             // region below reaches the stop's length ahead, which a long bus station stop
             // takes past 40 m)
@@ -109,9 +118,7 @@ impl PeopleSim {
             {
                 if debug_pax() && v.length() < 30.0 {
                     log::info!(
-                        "stop {id}: object {} (waiting place {:?}) not the stop's: across {:.1}, along {:.1}",
-                        w.object,
-                        w.pos,
+                        "stop {id}: object {obj} (waiting place {p:?}) not the stop's: across {:.1}, along {:.1}",
                         -lat,
                         -along
                     );
@@ -119,9 +126,9 @@ impl PeopleSim {
                 continue;
             }
             spots.push(WaitSpot {
-                pos: w.pos,
-                face: w.face,
-                height: w.height,
+                pos: *p,
+                face: *face,
+                height: *height,
             });
         }
         // the gather point (+0x48): (1, 0, 1) or (-1, 0, 1) through the stop's turn
@@ -133,89 +140,6 @@ impl PeopleSim {
             .and_then(|n| self.ped.as_ref().and_then(|pn| pn.nearest(n, pos, 12.0)))
             .map(|(l, s, _)| (l, s));
         let (enter_max, enter_min) = world.stop_enter(id);
-        let (lines, dests) = self.stop_lines(world, id);
-        if debug_pax() {
-            log::info!(
-                "stop {id} '{name}' at ({:.1}, {:.1}, {:.2}) heading {heading:.0}: {} waiting places, length {length}, side {side}, destinations {dests:?}",
-                pos.x,
-                pos.y,
-                pos.z,
-                spots.len(),
-            );
-        }
-        let n = spots.len();
-        PaxStop {
-            name: name.to_string(),
-            alias: self.stop_alias(id),
-            pos,
-            heading,
-            side,
-            gather,
-            spots,
-            taken: vec![false; n],
-            enter_max,
-            enter_min,
-            length,
-            lane,
-            was_near: false,
-            near: false,
-            out_of_reach: 0.0,
-            clock_ms: 0.0,
-            want: 0,
-            factor: 1.0,
-            buses: Vec::new(),
-            dests,
-            lines,
-        }
-    }
-
-    /// What the timetable calls stop `id` - its id when the timetable does not know it, as the
-    /// targets then do.
-    fn stop_alias(&self, id: i64) -> String {
-        match &self.stop_names {
-            Some(n) => n.get(&id).cloned().unwrap_or_else(|| id.to_string()),
-            None => String::new(),
-        }
-    }
-
-    /// The timetable's targets, which came after the stops round the player were set up (a duty
-    /// picked in the game, in a session without a timetable): those stops get their lines, and
-    /// the people already waiting there somewhere to go.
-    pub fn set_stop_targets(
-        &mut self,
-        world: &dyn World,
-        targets: HashMap<i64, Vec<(String, HashSet<String>)>>,
-        objects: HashMap<i64, HashMap<String, Vec<i64>>>,
-    ) {
-        self.stop_targets = Some(targets);
-        self.stop_target_objects = Some(objects);
-        let ids: Vec<i64> = self.stops.keys().copied().collect();
-        for id in ids {
-            let (lines, dests) = self.stop_lines(world, id);
-            let alias = self.stop_alias(id);
-            let s = self.stops.get_mut(&id).unwrap();
-            (s.lines, s.dests, s.alias) = (lines, dests, alias);
-        }
-        for i in 0..self.people.len() {
-            let State::Pax(x) = &self.people[i].state else {
-                continue;
-            };
-            let (Some(id), None, None) = (x.stop, &x.dest, x.inside) else {
-                continue;
-            };
-            let (dest, line) = self.draw_dest(id);
-            if let State::Pax(x) = &mut self.people[i].state {
-                (x.dest, x.line) = (dest, line);
-            }
-        }
-    }
-
-    /// The lines of stop `id` and the weights of its destinations.
-    fn stop_lines(
-        &self,
-        world: &dyn World,
-        id: i64,
-    ) -> (Vec<(String, HashSet<String>)>, Vec<(String, f32)>) {
         // the destinations: the stops the trips from here go on to, as likely as people
         // get off there; each with the termini of the buses that go there
         let lines: Vec<(String, HashSet<String>)> = self
@@ -258,7 +182,53 @@ impl PeopleSim {
         } else {
             Vec::new()
         };
-        (lines, dests)
+        if debug_pax() {
+            log::info!(
+                "stop {id} '{name}' at ({:.1}, {:.1}, {:.2}) heading {heading:.0}: {} waiting places, length {length}, side {side}, {} destinations",
+                pos.x,
+                pos.y,
+                pos.z,
+                spots.len(),
+                dests.len()
+            );
+            log::info!(
+                "stop {id}: exit weights {:?}",
+                lines
+                    .iter()
+                    .zip(&weights)
+                    .map(|((n, _), w)| format!("{n}={w}"))
+                    .collect::<Vec<_>>()
+            );
+        }
+        let n = spots.len();
+        // what the timetable calls it - its id when the timetable does not know it, as the
+        // targets then do
+        let alias = match &self.stop_names {
+            Some(n) => n.get(&id).cloned().unwrap_or_else(|| id.to_string()),
+            None => String::new(),
+        };
+        PaxStop {
+            name: name.to_string(),
+            alias,
+            pos,
+            heading,
+            side,
+            gather,
+            spots,
+            taken: vec![false; n],
+            enter_max,
+            enter_min,
+            length,
+            lane,
+            was_near: false,
+            near: false,
+            clock_ms: 0.0,
+            want: 0,
+            factor: 1.0,
+            buses: Vec::new(),
+            dests,
+            lines,
+        }
     }
 
     /// Whether the stops fill by their own numbers rather than by the timetable's trips:
@@ -293,15 +263,15 @@ impl PeopleSim {
         // the people handed over to another player's bus stop counting once it has left
         // their stop (or the session)
         if !self.handed.is_empty() {
-            let mut handed = std::mem::take(&mut self.handed);
-            handed.retain(|(stop, bus)| {
-                let at = remote_bus_player(*bus).and_then(|p| self.remote_place(p));
-                self.stops
-                    .get(stop)
-                    .zip(at)
-                    .is_some_and(|(s, (pos, _))| (pos - s.pos).length() < 60.0)
+            let (stops, remote) = (&self.stops, &self.remote_now);
+            self.handed.retain(|(stop, bus)| {
+                let Some(s) = stops.get(stop) else {
+                    return false;
+                };
+                remote
+                    .iter()
+                    .any(|b| b.id == BusId::Ai(*bus) && (b.pos - s.pos).length() < 60.0)
             });
-            self.handed = handed;
         }
         // who belongs to each stop, counted once for all of them (a person counted per stop
         // and frame was stops x people every frame). Exact through the loop: a stop's own
@@ -317,31 +287,15 @@ impl PeopleSim {
         for h in &self.handed {
             *counts.entry(h.0).or_default() += 1;
         }
-        let mut asks: Vec<stop_share::Asks> = Vec::new();
-        let mut fill: HashMap<i64, bool> = HashMap::new();
         for id in ids {
-            // (a stop near a player stays near until no player has been within reach of it
-            // for `FAR_AFTER`, a little further out than where it became near: going far
-            // takes its waiting people away and coming near puts new ones out, so a player
-            // on the edge of the range, or a LAN player's place missing for a frame or two
-            // between their updates, had the people of a stop taken away and put out
-            // again and again, #4135)
-            let (near, out_of_reach) = {
+            let near = {
                 let s = &self.stops[&id];
-                let reach = if s.near {
-                    STOP_RANGE + STOP_RANGE_KEEP
-                } else {
-                    STOP_RANGE
-                };
-                let within = self.anchors().any(|c| (s.pos - c).length() < reach);
-                let out = if within { 0.0 } else { s.out_of_reach + dt };
-                (within || (s.near && out < FAR_AFTER), out)
+                self.anchors().any(|c| (s.pos - c).length() < STOP_RANGE)
             };
             let changed = {
                 let s = self.stops.get_mut(&id).unwrap();
                 s.was_near = s.near;
                 s.near = near;
-                s.out_of_reach = if near { out_of_reach } else { 0.0 };
                 s.was_near != s.near
             };
             if !near {
@@ -407,30 +361,11 @@ impl PeopleSim {
                     Some(d) if self.stop_targets.is_some() && !free => d.share_of(id),
                     _ => 1.0,
                 };
-                let density = if self.players_only {
-                    self.focused_density()
-                } else {
-                    self.density.max(0.0)
-                };
-                let day = if self.varied_days {
-                    self.mood.passengers(self.wet)
-                } else {
-                    1.0
-                };
-                let w = (density * day * mean * s.factor * served * share)
+                let w = (self.density.max(0.0) * mean * s.factor * served * share)
                     .round()
                     .max(0.0) as usize;
                 forced.unwrap_or(w).min(s.spots.len())
             };
-            let pos = self.stops[&id].pos;
-            let distance = self.anchors().map(|c| (pos - c).length());
-            let distance = distance.fold(f64::INFINITY, f64::min);
-            asks.push(stop_share::Asks {
-                id,
-                distance,
-                count,
-                want,
-            });
             let s = self.stops.get_mut(&id).unwrap();
             s.want = want;
             s.clock_ms += dt * 1000.0;
@@ -440,32 +375,19 @@ impl PeopleSim {
                     continue;
                 }
             }
-            fill.insert(id, changed);
-        }
-        if fill.is_empty() {
-            return;
-        }
-        let shares = self.share_stops(&mut asks);
-        for ask in asks {
-            let id = ask.id;
-            let Some(&changed) = fill.get(&id) else {
-                continue;
-            };
-            let share = shares[&id];
-            while counts.get(&id).copied().unwrap_or(0) < share {
-                if !self.room_at_stop(&shares, &mut counts)
-                    || self.spawn_waiting(world, id).is_none()
-                {
+            let mut count = count;
+            while count < want {
+                if self.spawn_waiting(world, id).is_none() {
                     break;
                 }
-                *counts.entry(id).or_default() += 1;
+                count += 1;
                 if !changed {
                     break;
                 }
             }
             // (0x61bf94: the clock starts again only at exactly the stop's number - short of
             // it, the next frame adds another one)
-            if counts.get(&id).copied().unwrap_or(0) == share {
+            if count == want {
                 self.stops.get_mut(&id).unwrap().clock_ms = 0.0;
             }
         }
@@ -528,7 +450,7 @@ impl PeopleSim {
         if self.stops.get(&id)?.taken.iter().all(|t| *t) || !self.pool_room() {
             return None;
         }
-        let k = self.take_spot(id, Carry::None)?;
+        let k = self.take_spot(id)?;
         let sp = self.stops[&id].spots[k].clone();
         let (dest, line) = self.draw_dest(id);
         let walk = 1.1 + (self.rand_f() as f32 * 2.0 - 1.0) * 0.2;
@@ -544,9 +466,10 @@ impl PeopleSim {
             self.free_spot(id, k);
             return None;
         };
+        self.maybe_wheelchair(i);
+        self.maybe_reduced_mobility(i);
         let dummy_b: Vec<BusNow> = Vec::new();
         let dummy_ix: HashMap<BusId, usize> = HashMap::new();
-        self.wheelchair_where_served(i, id);
         self.set_task(i, Task::WalkingToBusstop, &dummy_b, &dummy_ix, world);
         if debug_pax() {
             let d = self.pax(i).and_then(|p| p.dest.clone());
@@ -589,31 +512,43 @@ impl PeopleSim {
                     && net.lanes[l].length() > 4.0
             })
             .collect();
-        let crowd = (lanes.len() as f32 / 120.0).clamp(0.6, 3.0);
-        let target = (self.pedestrians as f32 * crowd * self.focused_density()).round() as usize;
-        // (0x62463c: walking the pavements only while fewer than half the pool do; around each
-        // player, when a LAN host keeps people around several)
-        let target = target.min(self.max_people / 2);
+        let strolling = self
+            .people
+            .iter()
+            .filter(|p| matches!(p.state, State::Strolling(_)))
+            .count();
+        let target = stroller_target(
+            self.pedestrians,
+            lanes.len(),
+            self.density,
+            self.max_people,
+            self.pool_used(),
+            strolling,
+        );
         let have = self
             .people
             .iter()
             .filter(|p| matches!(p.state, State::Strolling(_)))
-            // (around this player only: the ones left behind a moving bus stay out some
-            // way past this distance, and counted here they kept the street ahead empty)
-            .filter(|p| (p.position - center).length() < STROLL_RADIUS)
+            // (around this player only, when a LAN host keeps people around several)
+            .filter(|p| {
+                self.lan_centers.is_empty() || (p.position - center).length() < STROLL_RADIUS
+            })
             .count();
-        // (never past the pool: `spawn` would take somebody else away for a stroller)
-        let missing = target
-            .saturating_sub(have)
-            .min(self.max_people.saturating_sub(self.pool_used()));
-        if missing > 0 && !lanes.is_empty() {
-            let tries = if self.strolling { 4 } else { usize::MAX };
-            for _ in 0..missing.min(tries) {
+        if have < target && !lanes.is_empty() {
+            // Replenish by successes, not attempts: a drawn place in sight, too close or
+            // without ground used to spend one of only four tries a second, so driving
+            // through a town the pavements never caught up with the target. Up to eight
+            // new strollers a second, giving up after 48 drawn places.
+            let mut placed = 0usize;
+            for _ in 0..48 {
+                if placed >= (target - have).min(8) {
+                    break;
+                }
                 let lane = lanes[(self.rand() as usize) % lanes.len()];
                 let len = net.lanes[lane].length();
                 let s = (self.rand_f() as f32 * (len - 1.0)).max(0.5);
                 let (p, h) = net.lanes[lane].at(s);
-                if self.stroller_noticed(p)
+                if self.seen(p)
                     || (p - center).length() < 20.0
                     || (p - center).length() > STROLL_RADIUS * 0.9
                     || !world.has_ground(p.x, p.y)
@@ -635,11 +570,10 @@ impl PeopleSim {
                     State::Strolling(PedWalk::new(vec![leg], true, side)),
                 ) {
                     self.people[i].activity = Activity::Walk;
+                    placed += 1;
                 }
             }
         }
-        // (also when there was nobody to place: a later fill must not happen in full view)
-        self.strolling = true;
         // OMSI_PAX_CROSS=x,y: a few pedestrians sent across the signalised crossing nearest that point
         if let Some((x, y)) = omsi_cfg::flags::OMSI_PAX_CROSS.var().and_then(|v| {
             let mut it = v.split(',').filter_map(|t| t.trim().parse::<f64>().ok());
@@ -708,5 +642,50 @@ impl PeopleSim {
                 }
             }
         }
+    }
+}
+
+/// How many strollers the pavements around the player carry: the base number scaled by
+/// how much pavement there is (`lanes` paths near, about 90 to a full crowd factor) and
+/// by the passenger density setting, but never more than half the people pool
+/// (0x62463c: the waiting passengers keep the other half) and never past the pool.
+/// A density of 0 still empties the pavements, as the player asked.
+pub fn stroller_target(
+    base: usize,
+    lanes: usize,
+    density: f32,
+    max_people: usize,
+    pool_used: usize,
+    strolling: usize,
+) -> usize {
+    if lanes == 0 {
+        return 0;
+    }
+    let crowd = (lanes as f32 / 90.0).clamp(0.8, 3.0);
+    let target = (base as f32 * crowd * density.clamp(0.0, 3.0)).round() as usize;
+    target
+        .min(max_people / 2)
+        .min((max_people + strolling).saturating_sub(pool_used))
+}
+
+#[cfg(test)]
+mod stroller_target_tests {
+    use super::stroller_target;
+
+    #[test]
+    fn a_town_pavement_carries_a_crowd_not_a_handful() {
+        // base 24, pool 200: a few pavements, a town's worth, a dense centre
+        assert_eq!(stroller_target(24, 60, 1.0, 200, 0, 0), 19);
+        assert_eq!(stroller_target(24, 120, 1.0, 200, 0, 0), 32);
+        assert_eq!(stroller_target(24, 240, 1.0, 200, 0, 0), 64);
+        // the mobile preset's density still leaves people walking
+        assert_eq!(stroller_target(24, 120, 0.7, 200, 0, 0), 22);
+        // asking for none, or a small pool, is respected
+        assert_eq!(stroller_target(24, 240, 0.0, 200, 0, 0), 0);
+        // a map with no pavement paths marked gets nobody, honestly
+        assert_eq!(stroller_target(24, 0, 1.0, 200, 0, 0), 0);
+        assert_eq!(stroller_target(24, 240, 1.0, 40, 0, 0), 20);
+        // a pool busy with waiting passengers is not taken from them
+        assert_eq!(stroller_target(24, 240, 1.0, 200, 190, 10), 20);
     }
 }

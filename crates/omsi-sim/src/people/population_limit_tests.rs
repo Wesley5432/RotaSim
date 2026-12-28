@@ -22,7 +22,6 @@ fn the_pool_counts_local_people_and_never_recycles_riders_or_avatars() {
         id,
         ty: ty.clone(),
         variant: 0,
-        base_variant: 0,
         position: DVec3::Y * 1000.0,
         heading: 0.0,
         lheading: 0.0,
@@ -49,7 +48,7 @@ fn the_pool_counts_local_people_and_never_recycles_riders_or_avatars() {
         why: "",
         puppet,
         remote,
-        carry: Default::default(),
+        wheelchair: false,
     };
     let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
     h.max_people = 2;
@@ -106,7 +105,6 @@ fn the_pool_takes_nobody_a_lan_player_could_see() {
         id,
         ty: ty.clone(),
         variant: 0,
-        base_variant: 0,
         position,
         heading: 0.0,
         lheading: 0.0,
@@ -129,7 +127,7 @@ fn the_pool_takes_nobody_a_lan_player_could_see() {
         why: "",
         puppet: None,
         remote: false,
-        carry: Default::default(),
+        wheelchair: false,
     };
     let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
     h.center = DVec3::new(-1948.9, -174.7, 8.8);
@@ -183,7 +181,6 @@ fn clearing_the_waiting_keeps_riders_avatars_and_strollers() {
         id,
         ty: ty.clone(),
         variant: 0,
-        base_variant: 0,
         position: DVec3::ZERO,
         heading: 0.0,
         lheading: 0.0,
@@ -206,7 +203,7 @@ fn clearing_the_waiting_keeps_riders_avatars_and_strollers() {
         why: "",
         puppet,
         remote: false,
-        carry: Default::default(),
+        wheelchair: false,
     };
     let waiting = || {
         let mut p = Pax::new(1.1, 0.5);
@@ -253,7 +250,6 @@ fn clearing_the_waiting_keeps_riders_avatars_and_strollers() {
             lane: None,
             was_near: false,
             near: false,
-            out_of_reach: 0.0,
             clock_ms: 0.0,
             want: 0,
             factor: 1.0,

@@ -5,49 +5,6 @@ use super::*;
 
 /// How far the player can see somebody standing (`seen`).
 const SEEN_REACH: f64 = 230.0;
-/// From this far off a new stroller may walk in even where the player looks: a person is
-/// about a hundredth of the picture's height there. On a long straight street everything
-/// ahead is in view, and with nobody let in there the pavements ahead stayed empty.
-pub(super) const STROLL_IN_VIEW: f64 = 150.0;
-
-fn select_spawn_variants(
-    variants: &[usize],
-    start_index: usize,
-    near: &[(usize, usize)],
-    type_key: usize,
-    weather_variant: Option<usize>,
-) -> (usize, usize, bool) {
-    let everyday_variant = (0..variants.len())
-        .map(|k| variants[(start_index + k) % variants.len()])
-        .find(|variant| !near.contains(&(type_key, *variant)))
-        .unwrap_or(variants[start_index]);
-    let variant = weather_variant.unwrap_or(everyday_variant);
-    (
-        variant,
-        everyday_variant,
-        !near.contains(&(type_key, variant)),
-    )
-}
-
-/// What a new person wears.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Dress {
-    /// Everyday clothes, whatever the weather.
-    Everyday,
-    /// The weather's; under them the everyday clothes given (a person of another player's
-    /// game wears what they wear there), else any.
-    ForWeather(Option<usize>),
-}
-
-#[cfg(test)]
-#[path = "avatar_clothing_tests.rs"]
-mod avatar_clothing_tests;
-
-/// The people's stream of the session with `seed`; without one (tests, tools) always the same.
-pub(super) fn session_rng(seed: Option<u64>) -> u64 {
-    seed.map(|s| omsi_script::mix_seed(s ^ 0x7061_7373_656e_6772) | 1)
-        .unwrap_or(0x1234_5678_9ABC_DEF1)
-}
 
 impl PeopleSim {
     /// LAN uses the room id as the shared source of randomness.  This keeps the
@@ -55,7 +12,6 @@ impl PeopleSim {
     /// the host and clients; subsequent movement remains simulation-local.
     pub fn set_lan_seed(&mut self, seed: u64) {
         self.rng = (seed ^ 0xA5A5_5A5A_1F2E_3D4C) as u64 | 1;
-        self.mood = Default::default();
     }
 
     /// `configured_people`: the `ai_max_humans` setting (see `max_people`).
@@ -125,11 +81,7 @@ impl PeopleSim {
             pool_types: types.len(),
             types,
             people: Vec::new(),
-            clothing_conditions: ClothingConditions::default(),
-            clothing_wanted: None,
-            clothing_dirty: false,
-            clothing_known: false,
-            rng: session_rng(omsi_script::session_seed()),
+            rng: 0x1234_5678_9ABC_DEF1,
             next_id: 1,
             time: 0.0,
             wall_cells: HashMap::new(),
@@ -137,27 +89,20 @@ impl PeopleSim {
             cabins: HashMap::new(),
             player_cabin: None,
             player_next_stop: None,
-            player_passes_first: false,
             seats: HashMap::new(),
             stops: HashMap::new(),
             odometer: HashMap::new(),
-            bus_numbers: 0,
             pax_req: HashMap::new(),
             pax_busy: HashMap::new(),
             pax_places: HashMap::new(),
             desk_busy: None,
             pardons: 0,
             pardon_max: 0,
-            shut_doors: Default::default(),
-            door_knocks: Default::default(),
-            missed_stop: Default::default(),
             started: false,
-            strolling: false,
             ped: None,
             bodies: BodyOps::default(),
             served_stop: None,
             ai_visits: HashMap::new(),
-            ai_riders_due: HashMap::new(),
             last_door_open: HashMap::new(),
             runner_rolls: HashMap::new(),
             holds: Vec::new(),
@@ -170,11 +115,6 @@ impl PeopleSim {
             under_bus: hashbrown::HashSet::new(),
             stop_request: false,
             ai_stop_requests: Vec::new(),
-            pram_request: false,
-            ai_pram_requests: Vec::new(),
-            ramp_request: Vec::new(),
-            ai_ramp_requests: Vec::new(),
-            tip_up_held: HashMap::new(),
             tickets_sold: 0,
             ticket_cash: 0.0,
             sales: Vec::new(),
@@ -184,7 +124,6 @@ impl PeopleSim {
             served: 0,
             stepped_in: 0,
             content: 0,
-            upset: 0,
             ticket_requests: 0,
             ticket_points: 0,
             sale_events: Vec::new(),
@@ -194,10 +133,6 @@ impl PeopleSim {
             exit_busy: Vec::new(),
             footfalls: Vec::new(),
             density: 1.0,
-            lan_population_boost: 1.0,
-            varied_days: false,
-            mood: crate::day_mood::DayMood::of_session(),
-            wet: false,
             time_of_day: 12.0 * 3600.0,
             delay: 0.0,
             root: root.to_path_buf(),
@@ -219,44 +154,35 @@ impl PeopleSim {
             stop_target_objects: None,
             dialog: None,
             duty: None,
-            ticket_inspection: Default::default(),
             stamped: Vec::new(),
-            pedestrians: 14,
+            pedestrians: 24,
             max_people: people_limit,
             stroll_timer: 0.0,
             defer_populate: false,
             exact_fare: true,
             late_tolerance: crate::people::model::LATE_TOLERANCE,
-            stamp_reject: 0.0,
-            horn_heard: None,
-            rooms: 0,
-            room_clock: 0.0,
             free_drive_fill: crate::people::free_drive::FreeDriveFill::Auto,
             transfer_percent: 0.0,
             visual_hailing: false,
-            resting_buses: HashSet::new(),
-            hail_requests_only: false,
-            stops_anyway: HashMap::new(),
-            duty_stops_anyway: None,
-            belongings: false,
             visual_full_bus_reaction: false,
             bad_driving: true,
-            sign_only: false,
-            aisle_room: false,
-            asides: 0,
             entry_doors: Default::default(),
             no_ticket: false,
             fares_no_ticket: 0,
             board_when_stopped: false,
-            board_at_standstill: false,
             boarding: "auto".into(),
             rear_door_boarding: false,
-            left_shut: HashMap::new(),
+            wheelchair_share: 0.0,
+            reduced_mobility_share: 0.0,
+            player_chair_spaces: 0,
+            wheelchair_note: None,
+            wheelchair_request: false,
+            lift_on: false,
+            lift: None,
+            own_lift_seen: Default::default(),
             stand_chance: 0.05,
-            seat_look: 0.0,
             short_rides_stand: false,
             give_ticket: false,
-            stand_near_stop: false,
             ticket_key: "T".into(),
             eye: None,
             center: DVec3::ZERO,
@@ -265,7 +191,6 @@ impl PeopleSim {
             tick_stages: Vec::new(),
             bus_motion: HashMap::new(),
             map_humans_done: false,
-            own_figures: Default::default(),
             tiles_seen: 0,
             mirror: false,
             lan_centers: Vec::new(),
@@ -274,13 +199,9 @@ impl PeopleSim {
             placed_now: Vec::new(),
             claims_out: Vec::new(),
             claimed: HashMap::new(),
-            player_takes_on: false,
             mirror_wait: HashMap::new(),
-            mirror_dest: HashMap::new(),
             comfort: RideComfort::default(),
             handed: Vec::new(),
-            remote_at: Vec::new(),
-            walkers_at: Vec::new(),
             remote_stood: Default::default(),
             scratch: Default::default(),
             stage_stats: Default::default(),
@@ -421,7 +342,6 @@ impl PeopleSim {
         self.voice_lines.push(VoiceLine {
             position: self.people[i].position + DVec3::new(0.0, 0.0, 1.6),
             speaker: self.people[i].id,
-            own_bus: self.people[i].inside(BusId::Player),
             path,
         });
     }
@@ -454,13 +374,6 @@ impl PeopleSim {
         }
     }
 
-    /// Whether the player would notice a stroller put down at `p`: in view, and near enough
-    /// to make out. Until the first strollers are out nobody has seen the street without them.
-    pub fn stroller_noticed(&self, p: DVec3) -> bool {
-        let from = self.eye.map_or(self.center, |e| e.pos);
-        self.strolling && self.seen(p) && (p - from).length() < STROLL_IN_VIEW
-    }
-
     /// Could another LAN player see somebody standing at `p` (host)? Their view is not known
     /// here, only where they are: within the distance `seen` reaches. A dedicated server's own
     /// `seen` is its camera, where nobody plays: the people it took for the pool vanished in
@@ -480,27 +393,25 @@ impl PeopleSim {
             .count()
     }
 
-    /// Somebody walking the street whom nobody sees, who may be taken for a stop (not one put
-    /// out to run for a bus, see `runners`).
-    pub(super) fn free_for_a_stop(&self, p: &Person) -> bool {
-        p.puppet.is_none()
-            && !p.remote
-            && matches!(
-                p.state,
-                State::Strolling(_) | State::Standing | State::Leaving { .. }
-            )
-            && !self.seen(p.position)
-            && !self.near_a_lan_player(p.position)
-            && !self.put_out(p.id)
-    }
-
     /// Room in the pool for one more person; when it is full somebody walking the street out
     /// of sight is taken for it, as Omsi.exe takes a task-8 person for a stop (0x61bd44).
     pub fn pool_room(&mut self) -> bool {
         if self.pool_used() < bounded_people_limit(self.max_people) {
             return true;
         }
-        let free = (0..self.people.len()).find(|&i| self.free_for_a_stop(&self.people[i]));
+        let free = (0..self.people.len()).find(|&i| {
+            let p = &self.people[i];
+            // (not somebody put out to run for a bus, see `runners`)
+            p.puppet.is_none()
+                && !p.remote
+                && matches!(
+                    p.state,
+                    State::Strolling(_) | State::Standing | State::Leaving { .. }
+                )
+                && !self.seen(p.position)
+                && !self.near_a_lan_player(p.position)
+                && !self.put_out(p.id)
+        });
         match free {
             Some(i) => {
                 self.release(i);
@@ -541,26 +452,7 @@ impl PeopleSim {
             .iter()
             .map(|(p, t)| (p.to_path_buf(), *t))
             .collect();
-        let cabin = Cabin::load_train(&parts).map(|mut cabin| {
-            // the vocabulary the bus already speaks, and recognition of a
-            // complete system where nothing is declared (once: cached here)
-            let types: Vec<&crate::VehicleType> = std::iter::once(&*v.ty)
-                .chain(v.trailers.iter().map(|t| &*t.ty))
-                .collect();
-            let signals = super::access_signals::detect(&types);
-            let declared =
-                super::cabin::declared_accessible(types.iter().map(|ty| &ty.def.accessible));
-            let ramp_declared = types.iter().any(|ty| ty.def.accessible_ramp.is_some());
-            let name =
-                v.ty.def
-                    .path
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned();
-            cabin.apply_access_signals(signals, declared, ramp_declared, &name);
-            Arc::new(cabin)
-        });
+        let cabin = Cabin::load_train(&parts).map(Arc::new);
         if let Some(c) = cabin.as_ref().filter(|c| c.parts.len() > 1) {
             log::info!(
                 "passenger cabin of {}: {} sections joined ({} places, {} entries, {} exits, {} path points)",
@@ -651,18 +543,10 @@ impl PeopleSim {
         if !self.pool_room() {
             return None;
         }
-        self.spawn_dressed(
-            world,
-            position,
-            heading,
-            state,
-            None,
-            Dress::ForWeather(None),
-        )
+        self.spawn_as(world, position, heading, state, None)
     }
 
-    /// In everyday clothes, whatever the weather: a player's avatar (`avatar`) keeps the
-    /// clothes its player chose and never follows the weather.
+    #[allow(clippy::too_many_arguments)]
     pub fn spawn_as(
         &mut self,
         world: &dyn World,
@@ -670,19 +554,6 @@ impl PeopleSim {
         heading: f64,
         state: State,
         kind: Option<usize>,
-    ) -> Option<usize> {
-        self.spawn_dressed(world, position, heading, state, kind, Dress::Everyday)
-    }
-
-    /// A person dressed as `dress` says.
-    pub(crate) fn spawn_dressed(
-        &mut self,
-        world: &dyn World,
-        position: DVec3,
-        heading: f64,
-        state: State,
-        kind: Option<usize>,
-        dress: Dress,
     ) -> Option<usize> {
         self.use_map_humans(world);
         if self.types.is_empty() {
@@ -706,46 +577,31 @@ impl PeopleSim {
             .filter(|q| (q.position - position).truncate().length() < 30.0)
             .map(|q| (Arc::as_ptr(&q.ty) as usize, q.variant))
             .collect();
-        let mut choice: Option<(usize, usize, usize)> = None;
+        let mut choice: Option<(usize, usize)> = None;
         for attempt in 0..10 {
             let pick = (self.rand() % self.pool_types.clamp(1, self.types.len()) as u64) as usize;
             let idx = kind.map(|k| k % self.types.len()).unwrap_or(pick);
-            let rand_v = self.rand();
             let t = &self.types[idx];
             let tk = Arc::as_ptr(t) as usize;
             // the default clothes or one of the `.cti` variants, alike likely
-            let mut variants: Vec<usize> = (0..=t.variants.len())
-                .filter(|variant| !t.is_weather_variant(*variant))
-                .collect();
-            if let Dress::ForWeather(Some(worn)) = dress
-                && variants.contains(&worn)
-            {
-                variants = vec![worn];
-            }
-            let v0_index = (rand_v % variants.len() as u64) as usize;
-            let weather_variant = if let Dress::ForWeather(_) = dress {
-                t.weather_variant(self.clothing_conditions)
-            } else {
-                None
-            };
-            let (variant, base_variant, variant_free) =
-                select_spawn_variants(&variants, v0_index, &near, tk, weather_variant);
+            let n_var = t.variants.len() as u64 + 1;
+            let v0 = (self.rand() % n_var) as usize;
             // a clothing variant nobody near wears in this figure
-            let var = variant_free.then_some(variant);
+            let var = (0..n_var as usize)
+                .map(|k| (v0 + k) % n_var as usize)
+                .find(|v| !near.contains(&(tk, *v)));
             let figure_free = !near.iter().any(|n| n.0 == tk);
             match var {
                 Some(v) if figure_free || attempt >= 6 || kind.is_some() => {
-                    choice = Some((idx, v, base_variant));
+                    choice = Some((idx, v));
                     break;
                 }
-                Some(v) if choice.is_none() => choice = Some((idx, v, base_variant)),
-                None if choice.is_none() && attempt == 9 => {
-                    choice = Some((idx, variant, base_variant))
-                }
+                Some(v) if choice.is_none() => choice = Some((idx, v)),
+                None if choice.is_none() && attempt == 9 => choice = Some((idx, v0)),
                 _ => {}
             }
         }
-        let (idx, variant, base_variant) = choice.unwrap_or((0, 0, 0));
+        let (idx, variant) = choice.unwrap_or((0, 0));
         let ty = self.types[idx].clone();
         // walking pace 1.1 m/s +- 0.2, as Omsi.exe draws it for everybody (0x625758:
         // sub_7f08b0(0.2, 1.1)); `[walk_param]` holds the stride, not a speed
@@ -753,8 +609,6 @@ impl PeopleSim {
         let age = ty.def.age.map(|a| a as f32).unwrap_or(40.0);
         let id = self.next_id;
         self.next_id += 1;
-        let carry = self.pick_carry(id, &ty, age);
-        let pace = pace * carry.pace();
         // (the meshes and instances come when the view catches up: `view_sync::apply_people`)
         self.bodies.ops.push(BodyOp::Spawn {
             id,
@@ -781,7 +635,6 @@ impl PeopleSim {
             id,
             ty,
             variant,
-            base_variant,
             position,
             heading,
             lheading: 0.0,
@@ -805,7 +658,7 @@ impl PeopleSim {
             why: "",
             puppet: None,
             remote: false,
-            carry,
+            wheelchair: false,
         });
         Some(self.people.len() - 1)
     }
@@ -934,11 +787,6 @@ impl PeopleSim {
             list.len(),
             path.display()
         );
-        let own = super::own_figures::OwnFigures::of(&picked);
-        if !own.is_empty() {
-            log::info!("humans: {} figures of the map's own", own.len());
-        }
-        self.own_figures = Arc::new(own);
         self.pool_types = picked.len();
         self.types = picked;
         self.types.extend(figures);
@@ -988,10 +836,6 @@ impl PeopleSim {
             if let State::Pax(x) = &self.people[i].state {
                 let (at, h, stop) = (x.pos, x.yaw.to_degrees(), x.stop);
                 self.release(i);
-                // (or the stop sends the next one under the bus every frame, #4952)
-                if let Some(s) = stop.and_then(|s| self.stops.get_mut(&s)) {
-                    s.clock_ms = 0.0;
-                }
                 let world = None::<&dyn World>;
                 let _ = world;
                 self.walk_street_plain(i, at, h, stop, &mut gone);
@@ -1008,179 +852,34 @@ impl PeopleSim {
     /// `--riders n`: n passengers already in their places in the player's bus (a test
     /// start; OMSI's buses start empty), without a destination - they ride 1..20 km.
     pub fn seed_riders(&mut self, n: usize, bus: &VehicleInstance, world: &dyn World) {
-        self.seed_riders_in(BusId::Player, n, bus, world);
-    }
-
-    /// (#4118) The riders a timetable bus has aboard: a few of its places taken (none to six
-    /// in ten), each rider going on for a short way - they get off at the stops ahead, and
-    /// the bus is let go of once they have. Decided once, when the bus first comes within
-    /// `AI_RIDER_REACH` of the eye (`from_eye`), where its riders can be seen; seated a few
-    /// a frame (`seating`, shared by the frame's buses), as every rider is a body of its own
-    /// to draw; and never more riders in all the timetable buses than a tenth of the pool, so
-    /// they cost little more than the people at the stops do. A bus with nobody left to seat,
-    /// or a frame whose seats are all given, costs nothing more; the riders aboard are counted
-    /// once a frame, only when somebody may sit down.
-    pub(crate) fn seat_ai_riders(
-        &mut self,
-        id: u64,
-        bus: &VehicleInstance,
-        from_eye: f64,
-        seating: &mut RiderSeating,
-        world: &dyn World,
-    ) {
-        let due = match self.ai_riders_due.get(&id) {
-            Some(&due) => due,
-            None if from_eye <= AI_RIDER_REACH => {
-                let Some(cabin) = self.cabin_for(bus) else {
-                    return;
-                };
-                (self.rand_f() * 0.6 * cabin.seats.len() as f64).round() as usize
-            }
-            None => return,
-        };
-        if due == 0 || seating.budget == 0 {
-            // (a new bus is still marked as decided, even while the frame's seats are given)
-            self.ai_riders_due.entry(id).or_insert(due);
-            return;
-        }
-        let cap = bounded_people_limit(self.max_people) / 10;
-        let room = *seating
-            .room
-            .get_or_insert_with(|| cap.saturating_sub(self.ai_riders()));
-        // (what the cap leaves out is not seated later, in sight)
-        let want = due.min(seating.budget);
-        let n = want.min(room);
-        let left = if n < want { 0 } else { due - n };
-        self.ai_riders_due.insert(id, left);
-        if n > 0 {
-            seating.budget -= n;
-            seating.room = Some(room - n);
-            self.seed_riders_in(BusId::Ai(id), n, bus, world);
-        }
-    }
-
-    /// The riders aboard the timetable buses now.
-    fn ai_riders(&self) -> usize {
-        self.people
-            .iter()
-            .filter(|p| matches!(&p.state, State::Pax(x) if matches!(x.inside, Some(BusId::Ai(_)))))
-            .count()
-    }
-
-    /// n riders already in their places in a bus, without a destination: the player's (a
-    /// saved game's or a test's riders, 1..20 km) or a timetable bus's (0.5..5 km).
-    fn seed_riders_in(&mut self, id: BusId, n: usize, bus: &VehicleInstance, world: &dyn World) {
         let Some(cabin) = self.cabin_for(bus) else {
             return;
         };
         let trailers = part_frames(bus, &cabin);
         let rot = bus.body_rotation();
         let off = places_off(bus, &cabin);
-        let km = self.odometer.get(&id).copied().unwrap_or(0.0);
         for _ in 0..n {
-            let roomy = self.roomy(Carry::None, id, &cabin, &off);
-            let Some(k) = self
-                .reserve_place(id, &cabin.seats, &roomy)
-                .or_else(|| self.reserve_place(id, &cabin.seats, &off))
-            else {
+            let Some(k) = self.reserve_place(BusId::Player, &cabin.seats, &off) else {
                 break;
             };
             let walk = 1.1 + (self.rand_f() as f32 * 2.0 - 1.0) * 0.2;
             let r = self.rand_f() as f32;
             let mut pax = Pax::new(walk, self.rand_f());
-            pax.bus = Some(id);
-            pax.inside = Some(id);
+            pax.bus = Some(BusId::Player);
+            pax.inside = Some(BusId::Player);
             pax.seat = Some(k);
-            // (as many as would rather stand keep standing)
-            pax.stands = (self.rand_f() as f32) < self.stand_chance;
-            pax.km_start = km;
-            pax.ride_km = match id {
-                BusId::Player => r * 19.0 + 1.0,
-                BusId::Ai(_) => r * 4.5 + 0.5,
-            };
-            pax.restored = id == BusId::Player;
+            pax.ride_km = r * 19.0 + 1.0;
             pax.task = Task::InBusToPlace;
             let at = train_point(bus.position, &rot, &trailers, cabin.seats[k].pos);
             let Some(i) = self.spawn(world, at, bus.heading, State::Pax(Box::new(pax))) else {
-                self.free_seat(id, k);
+                self.free_seat(BusId::Player, k);
                 break;
             };
-            let mut k = k;
-            if self.people[i].carry == Carry::Wheelchair && !cabin.accessible {
-                // a wheelchair user is never put aboard a bus that does not declare
-                // itself accessible, however they came to be seeded in it
-                self.people[i].carry = Carry::None;
-            } else if self.people[i].carry == Carry::Wheelchair && cabin.has_bay() {
-                // a declared bay is the wheelchair user's place, and the only one: no
-                // bay free, they ride without the wheelchair, as with no room by a door
-                match self.reserve_bay(id, &cabin.seats, &off) {
-                    Some(bay) => {
-                        self.free_seat(id, k);
-                        k = bay;
-                        if let Some(p) = self.pax_mut(i) {
-                            p.seat = Some(k);
-                            p.access_phase = AccessPhase::Riding;
-                        }
-                    }
-                    None => self.people[i].carry = Carry::None,
-                }
-            } else if self.people[i].carry == Carry::Pram && cabin.has_bay() {
-                // a pram seeded aboard rides in the bay where one is declared, as
-                // boarding does; no bay free, the standing place by a door, and
-                // neither free, they ride without the pram
-                match self
-                    .reserve_bay(id, &cabin.seats, &off)
-                    .or_else(|| self.reserve_room(Carry::Pram, id, &cabin.seats, &off, &cabin))
-                {
-                    Some(by_door) => {
-                        self.free_seat(id, k);
-                        k = by_door;
-                        if let Some(p) = self.pax_mut(i) {
-                            p.seat = Some(k);
-                        }
-                    }
-                    None => self.people[i].carry = Carry::None,
-                }
-            } else if self.people[i].carry == Carry::Rollator && !cabin.seats[k].seated {
-                // a rollator user sits with it folded away where a seat is free,
-                // rather than stand in the aisle with it; never the bay
-                if let Some(sit) = self.reserve_sitting(id, &cabin.seats, &off) {
-                    if cabin.seats[sit].seated {
-                        self.free_seat(id, k);
-                        k = sit;
-                        if let Some(p) = self.pax_mut(i) {
-                            p.seat = Some(k);
-                        }
-                    } else {
-                        self.free_seat(id, sit);
-                    }
-                }
-            } else if self.people[i].carry.needs_space() && cabin.seats[k].seated {
-                // a pram or a wheelchair stands by a door; no such place free, they have neither
-                match self.reserve_room(self.people[i].carry, id, &cabin.seats, &off, &cabin) {
-                    Some(by_door) => {
-                        self.free_seat(id, k);
-                        k = by_door;
-                        if let Some(p) = self.pax_mut(i) {
-                            p.seat = Some(k);
-                        }
-                    }
-                    None => self.people[i].carry = Carry::None,
-                }
-            }
             let s = cabin.seats[k].clone();
-            let (seatheight, carry) = (self.people[i].ty.def.seat_height, self.people[i].carry);
+            let seatheight = self.people[i].ty.def.seat_height;
             if let Some(p) = self.pax_mut(i) {
                 p.task = Task::SittingInBus;
                 p.st = 0;
-                // seeded aboard a wheelchair or pram user: out by the
-                // accessible door, as if they had boarded by it
-                if carry == Carry::Wheelchair || (carry == Carry::Pram && s.wheelchair) {
-                    p.access_door_point = cabin.accessible_door_point(Some(k));
-                    if carry == Carry::Wheelchair {
-                        p.access_phase = AccessPhase::Riding;
-                    }
-                }
                 if s.seated {
                     p.seat_h = s.height;
                     p.pos = (s.pos - Vec3::Z * seatheight).as_dvec3();
@@ -1188,40 +887,10 @@ impl PeopleSim {
                 } else {
                     p.pos = s.pos.as_dvec3();
                 }
-                p.yaw = super::belongings::riding_yaw(carry, &s, &cabin);
+                p.yaw = (s.rot as f64).to_radians();
             }
-            self.people[i].place = Place::Bus(id, s.pos);
+            self.people[i].place = Place::Bus(BusId::Player, s.pos);
         }
-    }
-
-    /// A destination for a rider put aboard by a saved game: one of the stops left on the
-    /// player's trip (from the one it is due at on), as likely as people get off there - the
-    /// draw a person waiting at a stop makes. None: no duty, or nobody gets off anywhere ahead.
-    pub(crate) fn restored_dest(&mut self, world: &dyn World) -> Option<String> {
-        let (trip, next, done) = self.duty.as_ref()?;
-        if *done {
-            return None;
-        }
-        let ahead: Vec<(String, f32)> = trip
-            .stops
-            .iter()
-            .skip(*next)
-            .filter(|s| s.2)
-            .map(|s| (s.1.clone(), world.stop_exit_weight(s.0)))
-            .filter(|s| s.1 > 0.0)
-            .collect();
-        let total: f32 = ahead.iter().map(|s| s.1).sum();
-        if total <= 0.0 {
-            return None;
-        }
-        let mut r = self.rand_f() as f32 * total;
-        for (name, w) in &ahead {
-            r -= w;
-            if r <= 0.0 {
-                return Some(name.clone());
-            }
-        }
-        ahead.last().map(|s| s.0.clone())
     }
 
     /// Give back what a person holds (a waiting place, a seat) before they change plans.
@@ -1384,35 +1053,10 @@ paths.cfg
 
 /// A human file's path below `Humans/`, lower case with forward slashes: how a map's
 /// lists (`humans.txt`, `drivers.txt`) and the installed people are matched.
-pub(super) fn human_key(p: &str) -> String {
+fn human_key(p: &str) -> String {
     let p = p.replace('\\', "/").to_ascii_lowercase();
     match p.rfind("humans/") {
         Some(k) => p[k + 7..].to_string(),
         None => p,
-    }
-}
-
-#[cfg(test)]
-mod spawn_clothing_tests {
-    use super::*;
-
-    #[test]
-    fn keeps_the_selected_everyday_variant_when_no_weather_outfit_applies() {
-        let variants = [0, 1, 2];
-        let near = [(7, 0)];
-        assert_eq!(
-            select_spawn_variants(&variants, 0, &near, 7, None),
-            (1, 1, true)
-        );
-    }
-
-    #[test]
-    fn weather_outfit_keeps_its_everyday_fallback() {
-        let variants = [0, 1, 2];
-        let near = [(7, 0)];
-        assert_eq!(
-            select_spawn_variants(&variants, 0, &near, 7, Some(4)),
-            (4, 1, true)
-        );
     }
 }
