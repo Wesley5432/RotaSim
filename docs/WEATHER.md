@@ -36,6 +36,17 @@ The editor sets:
 - precipitation (none, rain or snow) and its strength;
 - snow cover and snow on the road.
 
+To keep the weather, give it a **Name** and press **Save as preset**. It joins the weather tiles and
+the game's **Preset** list. Your own presets show in every season; choose one to edit it, save it
+again under its name, or **Delete** it. In the game, **World options → Weather → Save as preset**
+keeps the weather of the moment, whatever made it (the natural weather and a METAR report too), as
+"My weather 1", "My weather 2" and so on.
+
+A preset is an OMSI weather file in the content folder (`content/Weather/<name>.owt`), so it can be
+copied to another computer. Brightness is not part of it. OMSI 2's own folder is not written to, and
+installed weathers are never replaced. In multiplayer the other players need no copy of the file: the
+host sends the weather's values.
+
 ### Current weather (METAR)
 
 **Current weather** appears when the map has an airport near it. Another airport can be chosen by
@@ -49,7 +60,7 @@ METAR**. The weather is then refreshed every few minutes and cannot be changed b
 
 The cycle moves on to another installed weather every 25–60 minutes of game time. It picks one
 that suits the month (snow only from November to March, no frost in summer, no heat in winter)
-and is close to the one before. Every change comes in over a few minutes.
+and is close to the one before; your own presets take part. Every change comes in over a few minutes.
 
 ### Weather presets
 
@@ -81,6 +92,19 @@ model starts three weeks back), with the climate of the season and the latitude.
 
 It sets everything a weather sets: visibility, wind, temperature, rain or snow, and the wet road,
 in every graphics mode. Enhanced also takes its cloud amounts and its air.
+
+## Wet roads
+
+Rain soaks the roads in a few minutes. When it stops, they dry the way real roads do: faster in
+warm, dry air, in sunshine and in wind, slower under cloud, at night and in damp air. A middling
+day (15 °C, 60 % humidity, a light wind, some sun) dries a soaked road in about twenty minutes; a
+summer noon in under ten; a damp, cloudy night takes hours. At 0 °C and below the water stays and
+freezes (black ice). Melting snow leaves the road wet. Drying follows the game's clock: it stops
+while paused and speeds up with the time speed. The puddles, the tyres' spray, the road dirt on
+the vehicles, the grip and the tyre sounds all follow how wet the road is.
+
+With `OMSI_DEBUG_RAIN=1` the log shows the road's wetness every ten seconds of game time, and how
+long the weather of the moment takes to dry it.
 
 ## Season
 
@@ -200,3 +224,7 @@ folder overrides it.
   points. A spawn point belongs to one group at most. Spawn points in no group are no weather
   anchors.
 - Unknown fields, invalid GPS, empty groups and duplicate assignments are rejected.
+
+### Solar synchronization with METAR
+
+In single player, **Settings → Graphics → Sky and atmosphere → Sync sunrise and sunset with METAR** uses the selected ICAO station's latitude and longitude for the sky and AI lighting instead of the map's coordinates. The same option is available in the launcher's **Settings → Gameplay → Simulation** and in **World → Weather** during a drive. Station metadata is retrieved asynchronously. The map's time zone and daylight-saving rules and the simulated date and time are retained. The option does not change the clock or require continuous METAR weather synchronization. If the station cannot be resolved, the map's solar position is retained. Switching the option off restores the map's location. The option is off by default and is not applied in multiplayer.

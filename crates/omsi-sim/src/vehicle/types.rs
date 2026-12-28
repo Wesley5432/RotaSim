@@ -128,16 +128,17 @@ pub fn builtin_vars(root: &Path) -> Vec<String> {
         v.push(format!("PAX_Entry{a}_Busy"));
         v.push(format!("PAX_Exit{a}_Busy"));
     }
+    // the ramp or lift (openOMSI's): the engine asks `PAX_Ramp_Req`, the script
+    // answers `PAX_Ramp_Ready` - last, so no variable above moves
+    v.extend(["PAX_Ramp_Req".into(), "PAX_Ramp_Ready".into()]);
     v
 }
-
 pub fn has_program_varlist(root: &Path) -> bool {
     omsi_cfg::vfs::is_file(&omsi_cfg::resolve_path(
         root,
         "program/varlist_roadvehicle.txt",
     ))
 }
-
 pub fn builtin_str_vars(root: &Path) -> Vec<String> {
     match omsi_cfg::CfgFile::read(omsi_cfg::resolve_path(
         root,
@@ -160,7 +161,6 @@ pub fn builtin_str_vars(root: &Path) -> Vec<String> {
         ],
     }
 }
-
 /// A bone of a `[smoothskin]` mesh: the model mesh whose animation moves it (`[setbone]
 /// name id`, the id counting the meshes of the model's first level of detail - the GN92's and
 /// the O530G's joint dummies `Gelenk_A`-`D` are its first four) and the weights of the o3d
@@ -420,6 +420,15 @@ impl VehicleType {
                 |(a, b), (lo, hi)| (a.min(*lo), b.max(*hi)),
             );
         (hi.y > lo.y).then_some((lo, hi))
+    }
+
+    /// Its `[boundingbox]`, else the model's box, as Omsi.exe takes it (most `.ovh` have none).
+    pub fn body_box(&self) -> Option<[f32; 6]> {
+        self.def.bounding_box.or_else(|| {
+            let (lo, hi) = self.model_box()?;
+            let (s, m) = (hi - lo, (hi + lo) * 0.5);
+            Some([s.x, s.y, s.z, m.x, m.y, m.z])
+        })
     }
 
     /// Half its length as Omsi.exe keeps it (type +0xd4): half the `[boundingbox]`'s
@@ -873,37 +882,6 @@ impl VehicleType {
             .collect()
     }
 
-    /// Texture substitutions of a paint scheme: default `[CTCTexture]` file (lower case) →
-    /// replacement file, plus the folder to search first.
-    pub fn scheme_substitutions(
-        &self,
-        scheme: usize,
-        find_texture: fn(&str, &[&Path]) -> Option<PathBuf>,
-    ) -> (HashMap<String, String>, Option<PathBuf>) {
-        let mut map = HashMap::new();
-        let Some(s) = self.paint_schemes.get(scheme) else {
-            return (map, None);
-        };
-        for (ctc_name, file) in &s.textures {
-            // The picture is the scheme folder's, named in full; one the folder has not
-            // is looked for where the model's own textures are. Only what the `.cti` names
-            // comes from the scheme folder: the folder is no search path for the rest of
-            // the model's textures - with it first in line, a same-named file left there
-            // for another scheme (the IK-103's yellow `sedista-diffuse.bmp` beside the grey
-            // bars schemes) painted the details of every scheme of the folder.
-            let value = match find_texture(file, &[s.dir.as_path()]) {
-                Some(full) => full.to_string_lossy().into_owned(),
-                None => file.clone(),
-            };
-            for (name, default) in &self.model.ctc_textures {
-                if name.eq_ignore_ascii_case(ctc_name) {
-                    map.insert(default.to_ascii_lowercase(), value.clone());
-                }
-            }
-        }
-        (map, Some(s.dir.clone()))
-    }
-
     /// The texture swaps of the model's own look (no paint scheme chosen): none for the
     /// livery, but a `[CTCTexture]` whose own texture is a flat, colourless placeholder
     /// takes the first scheme's. The BMC Procity's destination display is lit through its
@@ -1121,6 +1099,25 @@ pub(crate) fn raw_name(name: &str) -> String {
         })
         .collect()
 }
+
+/// An `[alphascale]` of a rain film on glass: `Rain_Window_…_Wetness`, or
+/// `Rain_Roofhatch_Norm_Wetness` on a roof hatch's glass, whose drops the airstream moves
+/// and nothing else (#3490).
+pub fn is_rain_layer(alphascale: &str) -> bool {
+    let v = alphascale.trim().to_ascii_lowercase();
+    v.starts_with("rain_window") || v.starts_with("rain_roofhatch")
+}
+
+/// The roof hatch's film (`Rain_Roofhatch_Norm_Wetness`, #3490).
+pub fn is_roof_hatch_layer(alphascale: &str) -> bool {
+    alphascale
+        .trim()
+        .eq_ignore_ascii_case("rain_roofhatch_norm_wetness")
+}
+
+/// A roof hatch's film follows the bus's own windows when its script has no variable of
+/// its own for it (#3490): what a bus written before the hatch's variable gives it.
+pub const ROOF_HATCH_FALLBACK: &str = "Rain_Window_Norm_Wetness";
 
 /// Index of the material slot a `[matl]` override refers to (texture name + nth occurrence).
 pub fn override_slot(materials: &[omsi_o3d::Material], o: &MaterialDef) -> Option<usize> {

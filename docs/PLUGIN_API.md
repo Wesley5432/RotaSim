@@ -1151,7 +1151,7 @@ Makes stop `stop` (from 1) of the trip the next one, forwards or back.
 
 Parameters: `stop` integer.
 
-*Since 0.2.22. Permission: `world_write`.*
+*Since 0.2.22. Permission: `duty`.*
 
 ### omsi.duty.start
 
@@ -1161,7 +1161,7 @@ Takes a duty, as the game menu's "Line and tour" does: a line and tour of `timet
 
 Parameters: `line` string; `tour` string; `trip` integer, optional; `stop` integer, optional.
 
-*Since 0.2.22. Permission: `world_write`.*
+*Since 0.2.22. Permission: `duty`.*
 
 ```lua
 local ok, why = omsi.duty.start("136", "3")

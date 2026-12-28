@@ -7,7 +7,8 @@
 // with the rougher surface, and with the patch the pixel covers: farther off, the road's
 // waves and ruts are under the pixel too. A smooth surface is left as it is.
 fn relief_masking(nl: f32, nv: f32, rough: f32, footprint: f32) -> f32 {
-    let s2 = 0.0625 * smoothstep(0.45, 0.85, rough) + 0.02 * smoothstep(0.01, 0.12, footprint) * smoothstep(0.45, 0.7, rough);
+    // (far over such a relief's own spread, 0.06: with that a low sun still whitened dry roads)
+    let s2 = 2.0 * smoothstep(0.45, 0.85, rough) + 0.02 * smoothstep(0.01, 0.12, footprint) * smoothstep(0.45, 0.7, rough);
     if (s2 <= 0.0) {
         return 1.0;
     }
@@ -26,6 +27,49 @@ const CAB_AMBIENT: f32 = 1.15;
 // cab (0.6 without it); the rest what the rays bring in through the windows and off the
 // seats, the floor and the walls - at 0.6 the even light hid it.
 const GI_CAB_SHARE: f32 = 0.15;
+// The even light left in a cab once its windows light it: what the lining and the seats send on.
+const CAB_BOUNCE: f32 = 0.2;
+// How much brighter the windows' own light falls for what the lining throws back of it.
+const CAB_WINDOWS: f32 = 1.8;
+
+// The middle and the half height (box frame, m) of the row of windows at the height `z`; a
+// double decker (a box over 3.6 m high) has one row a deck.
+fn window_band(z: f32, h: f32) -> vec2<f32> {
+    if (h > 1.8) {
+        return vec2<f32>(select(-0.28, 0.6, z > 0.1 * h), 0.19) * h;
+    }
+    return vec2<f32>(0.16, 0.4) * h;
+}
+
+// The daylight the player's vehicle's windows let in on a surface at `p` facing `n`, in the frame
+// of the section's box (`box`: cos of its heading, half extents; `sh`: the sine): the
+// exact light of four long bright strips (right, left, front, back), each as bright as the sky
+// and the street out that way (the first two bands of `enh.sh`: the rest cost more than it shows).
+fn window_light(p: vec3<f32>, n: vec3<f32>, sh: f32, box: vec4<f32>) -> vec3<f32> {
+    let ch = box.x;
+    let nx = n.x * ch - n.y * sh;
+    let ny = n.x * sh + n.y * ch;
+    // (a ceiling counts to the deck below it, a floor to the one above)
+    let band = window_band(p.z + 0.25 * n.z, box.w);
+    // (a windscreen reaches lower and higher than the side windows)
+    let half = band.y * vec4<f32>(1.0, 1.0, 1.5, 1.5);
+    let lo = vec4<f32>(band.x - p.z) - half;
+    let hi = lo + 2.0 * half;
+    let gap = max(box.yyzz - vec4<f32>(p.x, -p.x, p.y, -p.y), vec4<f32>(0.12));
+    let rl = inverseSqrt(gap * gap + lo * lo);
+    let rh = inverseSqrt(gap * gap + hi * hi);
+    let side = 0.5 * (hi * rh - lo * rl);
+    let up = 0.5 * gap * (rl - rh);
+    let w = max(vec4<f32>(nx, -nx, ny, -ny) * side + n.z * up, vec4<f32>(0.0));
+    let k = w * inverseSqrt(max(side * side + up * up, vec4<f32>(1e-8)));
+    let ks = k * side;
+    let dx = ks.x - ks.y;
+    let dy = ks.z - ks.w;
+    let c = enh.sh;
+    let e = c[0].rgb * (0.282095 * dot(w, vec4<f32>(1.0)))
+        + 0.488603 * (c[1].rgb * (dy * ch - dx * sh) + c[2].rgb * dot(k, up) + c[3].rgb * (dx * ch + dy * sh));
+    return max(e, vec3<f32>(0.0)) * CAB_WINDOWS;
+}
 
 // How far the puddle threshold drops with the wetness: see the puddle mask in `shade_enhanced`.
 const PUDDLE_SPREAD: f32 = 0.37;
@@ -118,6 +162,22 @@ struct EnhancedOut {
 var<private> rt_gbuf: vec4<f32>;
 var<private> rt_aux: vec4<f32>;
 
+// A blended layer weighs in by its few per cent of reflection: one that hides what lies
+// behind it (an AI car's body) has to take the pixel's surface over as a pane does.
+fn cover_traced(world: vec3<f32>, coverage: f32) {
+    let over = smoothstep(0.5, 1.0, coverage);
+    if (material.params.x < 1.5 || over <= rt_gbuf.w) {
+        return;
+    }
+    // (untraced: 0.2, a wet road's roughness, for what still shines through the layer)
+    var surface = vec2<f32>(length(camera.cam_pos.xyz - world), 0.2);
+    if (rt_gbuf.w > 0.0) {
+        surface = rt_aux.xy / rt_gbuf.w;
+    }
+    rt_gbuf.w = over;
+    rt_aux = vec4<f32>(surface * over, 0.0, over);
+}
+
 fn enhanced_surface(in: FsIn) -> EnhancedOut {
     rt_gbuf = vec4<f32>(0.0);
     rt_aux = vec4<f32>(0.0);
@@ -149,13 +209,15 @@ fn enhanced_surface(in: FsIn) -> EnhancedOut {
     // the brightness for post.wgsl to read back; zero leaves the other mask codes untouched.
     let night_mark = select(0.0, 0.5 + night_glow * 0.39, enh.led.w > 0.001 && night_glow > 0.001);
     out.mask = vec4<f32>(select(min(mist, 0.49), 1.0, screen), select(max(max(led, puddle_weight.y * 0.49), night_mark), screen_code, screen), puddle_weight.x, coverage);
+    //RT cover_traced(in.world, coverage);
     //RT out.gbuf = rt_gbuf;
     //RT out.aux = rt_aux;
     return out;
 }
 
 @fragment
-fn fs_enhanced(in: FsIn) -> EnhancedOut {
+fn fs_enhanced(packed: EnhancedSceneInput) -> EnhancedOut {
+    let in = unpack_enhanced_varyings(packed);
     return enhanced_surface(in);
 }
 
@@ -167,7 +229,8 @@ struct EnhancedColorOut {
 };
 
 @fragment
-fn fs_enhanced_color(in: FsIn) -> EnhancedColorOut {
+fn fs_enhanced_color(packed: EnhancedSceneInput) -> EnhancedColorOut {
+    let in = unpack_enhanced_varyings(packed);
     let surface = enhanced_surface(in);
     return EnhancedColorOut(surface.color, surface.mask);
 }
@@ -190,6 +253,23 @@ fn display_level(t: vec3<f32>) -> vec3<f32> {
     let c = max(enh.debug.w, 1.0);
     let x = 0.18 * pow(tk / 0.18 + vec3<f32>(1e-7), vec3<f32>(1.0 / c));
     return x + 0.04 * smoothstep(vec3<f32>(0.0), vec3<f32>(0.08), x);
+}
+
+// A mirror's picture as the light it shows: it went through the tone curve and the metering when
+// it was drawn, both are undone here (the inverse of post.wgsl `natural_tone`), so that the
+// window's own pass leaves the street in the mirror as bright as the street beside it.
+fn mirror_level(t: vec3<f32>) -> vec3<f32> {
+    let peak = max(t.r, max(t.g, t.b));
+    let under = 0.66 - 0.34 * log(max(1.0 - max(peak - 0.66, 0.0) / 0.34, 0.05));
+    let y = t * (under / max(peak, 0.66));
+    let c = max(enh.glass_ext.y, 0.5);
+    let toe = 0.75 * max(c - 1.0, 0.0);
+    let e = log2(y / 0.18 + vec3<f32>(1e-7));
+    let eased = -2.0 * e / (vec3<f32>(c) + sqrt(max(vec3<f32>(c * c) + toe * e, vec3<f32>(0.0))));
+    let deep = -(e + vec3<f32>(toe)) / (c - toe);
+    let dark = select(eased, deep, e < vec3<f32>(toe - 2.0 * c));
+    let u = select(-dark, e / c, e > vec3<f32>(0.0));
+    return 0.18 * exp2(u) / max(enh.glass_ext.x, 1e-3);
 }
 
 // [matl_glow] (see MaterialExtra::glow): the material is its own light. `buv` is where its

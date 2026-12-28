@@ -10,13 +10,21 @@ Choose the mode in **Settings → Graphics → Graphics** (`graphics` in `settin
 
 | Mode | What it draws |
 | --- | --- |
-| **Vanilla** (`vanilla`) | as OMSI 2 draws it by default: sun shadows off, no ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
+| **Vanilla** (`vanilla`) | as OMSI 2 draws it by default, with a finer sky: sun shadows off, no ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
 | **Vanilla+** (`vanilla_plus`, default) | the same renderer with those extras |
 | **Enhanced** (`enhanced`) | openOMSI's physically based renderer |
 | **Enhanced + Real-Time Ray Tracing** | Enhanced with hardware ray tracing (the old name: Enhanced+) |
 
 `--enhanced` and `--enhanced-plus` choose a mode for one game from the command line. A settings
 file with `graphics=enhanced_plus` reads as Enhanced with ray tracing on.
+
+Vanilla and Vanilla+ show OMSI 2's own sky and cloud pictures, but light the clouds better than
+OMSI 2 (white in the sun, pink at sunset, frayed edges) and add stars on clear nights.
+
+Vanilla and Vanilla+ draw the sun's glow as OMSI 2 does with *Sun glow* on: a glow and a star
+round the sun, over the whole picture, while the sun is in sight. A building, a tree, a vehicle
+or an overcast sky hides it, and a cloud in front of the sun weakens it. It is on by default;
+**Settings → Graphics → Sun glow** (`sun_glow`) turns it off.
 
 **Sun shadows** (`shadows`) are a separate switch in every mode: they can be turned on in Vanilla
 or off in Enhanced, including with Real-Time Ray Tracing. The Low preset starts them off; the
@@ -32,11 +40,14 @@ Enhanced uses high-range lighting with energy-conserving diffuse light and GGX r
   sunset its colour, different every evening;
 - clouds lit by the sun at their own height, so they glow pink after sunset; high veils dim the
   sun, and a passing cumulus takes it away from the street;
+- daylight in the saloon that comes through the windows: each seat, wall and ceiling panel is lit
+  by what it sees of the panes on both sides and at both ends, in the sky's colour there, in both
+  sections of an articulated bus;
 - the moon where it really is, with its real phase; stars where the sky is dark enough; a city's
   lamps lighting its own haze and clouds;
 - contact-hardening sun shadows, aerial perspective and height fog;
 - automatic exposure like a camera, a glow only real highlights produce, and a photographic tone
-  curve with FXAA or SMAA (`post_aa`, see [Anti-aliasing](#anti-aliasing)).
+  curve with FXAA (`post_aa`).
 
 The bus's own screens (IBIS, ticket and HTML terminals, LCDs) dim at night as a real dashboard's
 do. Gauges and LED destination matrices are left as they are. A mod can mark a material as its
@@ -121,10 +132,35 @@ is shown; anything else reads *Custom*.
 | **Extra** | Enhanced | 4x MSAA, 512 mirrors, cloud shadows, glow of lights, street light Auto, full puddles |
 | **Max** | Enhanced | 16x anisotropic, 4096 shadows, every light casts shadows, mirrors as the picture, 2000 m view and 1500 m objects, street light On |
 | **Ultra** | Enhanced | Max plus Real-Time Ray Tracing |
-| **Photorealistic** | Enhanced | Ultra plus the ray-traced bounce light, the ground's relief, road dirt, lights in the rain, frosted windows, the sun's shadows and the smoke and spray in the mirrors, and scenery drawn farther |
 
 The video memory is left as it is. **Sun shadows** can be changed after any preset: Low starts
 with them off, the others with them on.
+
+**Set up my game** (Settings, Home and, in the game, Options → Graphics) chooses everything for you.
+It measures the computer for about a second, asks what matters most (*Beautiful*, *Balanced* or
+*Smooth*), what you drive with and how you like to drive, and shows what would change before
+anything does. The graphics are the highest step the computer is expected to hold at the frame rate
+of the look you picked, with room for rain, night and heavier maps; ray tracing
+only comes with *Beautiful*:
+
+| Look | Frame rate aimed at | The picture gets lighter during a drive under |
+| --- | --- | --- |
+| Beautiful | 45 fps | 30 fps |
+| Balanced | 60 fps | 45 fps |
+| Smooth | the screen's, at most 100 fps (60 on a phone) | 60 fps |
+
+These are aims, not promises: the map, the bus, the traffic and the weather all count.
+
+Where FSR 3 or MetalFX is available, the setup turns it on at *Quality* if that reaches a higher
+preset from Low or Medium, or ray tracing with *Beautiful*, and off again when it is no longer
+needed. It leaves DLSS, FSR 4 and FSR 1 as you chose them, and does nothing about upscaling in VR or
+on three screens. Upscaling starts with the next start of the game. The very first start of the game
+never turns it on.
+
+The next drive then checks the real frame rate, as *Optimise for my PC* does. **Restore my previous
+settings** beside it brings every setting back. Asked again later, it also goes by the frame rates
+of your last drives, so it learns what your computer really does on the maps you drive. The very first start of the game uses the same
+measurement with *Balanced*.
 
 **Optimise for my PC** measures your next drive for about a minute and adjusts the graphics to
 reach the frame rate you aim at (*Automatic* is the screen's rate, or 60 to 144 fps). Your
@@ -173,22 +209,12 @@ turns it off when the graphics card is the limit.
   roads and ground in Enhanced, wet roads included. Daylight is not changed.
 - **Traffic headlight brightness** (`traffic_headlights`, 0–200 %): other vehicles' headlamp
   glow and beams on the road, in every mode. Your bus and street lamps are not changed.
-- **Night brightness** (`night_brightness`): lifts the night in Enhanced.
+- **Night brightness** (`night_brightness`): lifts the night in Enhanced, on top of the 1.4 stops
+  it is always shown brighter than the eye would see it.
 - **Nightmap glow** (`nightmap_glow`, Off to 4): soft glow and blur around surfaces lit by a
   night map in the main view of Enhanced, like an exterior display, but not a light map or an
   LED panel's own glow. Off by default; mirrors, photos, off-screen pictures and headset eyes
   keep their original look.
-- **3D enhancement** (`enhance_3d`, Off to 2): a last pass over the lit picture, before its
-  glow and tone curve, guided by the depth prepass - what a neural renderer such as DLSS 5
-  adds to a finished frame, done with plain arithmetic on any graphics card (it is not an AI
-  model). Contact shadows where the shadow map is too coarse (a kerb's foot, a wheel arch),
-  green leaves glowing a little against a low sun, skin tones close by softened, and a touch
-  of local contrast that the depth keeps from making halos. The sky, the screens and LED
-  panels are left alone. It needs Enhanced with ambient occlusion (the depth prepass), and is
-  drawn in the window's own view only. The cost is about a millisecond at 1080p: a dedicated
-  card (GeForce, Radeon, Arc) marches 10 steps for the contact shadows (8 over 4K), Apple's
-  chips 8, an integrated chip (Intel UHD/Iris Xe, an AMD APU) or a phone 5, with a shorter
-  reach. Off by default; the Max, Ultra and Photorealistic presets set 0.5, 0.75 and 1.
 - **LED glow** (`led_glow`, 0–15): how bright an LED destination matrix's dots burn, with a halo.
 - **LED mip strength** (`led_mips`, 0–4): how sharp an LED matrix stays. 0 gives the sharpest
   dots and the worst shimmer; 4 is calm; 1.3 keeps the dots a couple of pixels across.
@@ -196,16 +222,27 @@ turns it off when the graphics card is the limit.
   on the road. Off, only the sun shadow map shades under a vehicle.
 - **Shadows cast by** (`shadow_casters`): every solid mesh, or only the `[shadow]` meshes as in
   OMSI 2.
+- **Shadow distance** (`shadow_distance`): the detailed shadows reach 140 m round the camera;
+  beyond, up to 700 m, the coarse far shadow map takes only what is 6 m across or more
+  (*Normal*). *Far* lets everything from 2 m (cars, trees, houses) cast there, *Farthest*
+  everything from 0.6 m (posts, people). The far map is drawn every fourth frame, so the cost
+  is small, and its shadows are softer, with texels of a third to two thirds of a metre.
 
 ## Rain, puddles and snow
 
 ### Rain quality
 
-| Rain quality | Drops on the glass | Spray | Falling streaks |
+| Rain quality | Drops on the glass (Enhanced) | Spray | Falling streaks |
 | --- | --- | --- | --- |
 | **High** (default) | painted 30 times a second | every vehicle | full |
 | **Medium** | 15 times a second | your bus only | half |
 | **Low** | OMSI 2's texture rain (from the next bus loaded) | none | a quarter |
+
+Vanilla and Vanilla+ use the bus's original texture rain at every rain quality,
+without procedural player-window masks or their scene refraction. Settled window snow
+and manual snow clearing remain available. Rain quality
+still controls spray and falling streaks. Reload the bus after changing the
+material's rain policy.
 
 Rain and snow stay outside your bus's bounding box. Heavy rain darkens the day enough for the
 saloon lights to matter.
@@ -246,7 +283,7 @@ weather's own road snow of OMSI 2 is used.
 
 ### Road dirt
 
-**Road dirt on the vehicles** (`procedural_dirt`, on by default, Enhanced and Enhanced+ only):
+**Road dirt on the vehicles** (`procedural_dirt`, on by default, Enhanced only):
 every bus, including stock, DLC and old mod buses, gathers road dirt where it would land, with
 no dirt texture of its own needed. It takes the place of the bus's own dirt overlay (OMSI's
 `Dirt_Norm` layer): with the setting on the overlay is hidden, off the overlay shows as in OMSI 2,
@@ -287,49 +324,19 @@ Upscaling** (`upscaler`):
 | **Standard (Catmull-Rom)** (`default`) | everywhere | at once, with the render scale |
 | **AMD FSR 1** (`fsr1`) | everywhere | at once; *FSR quality* and *FSR sharpness* |
 | **NVIDIA DLSS** (`dlss`) | Windows, NVIDIA RTX, DirectX 12 or Vulkan | next start |
+| **AMD FSR 4** (`fsr4`) | Windows, Radeon RX 6000 and newer and some Ryzen AI chips, DirectX 12 or Vulkan | next start |
 | **AMD FSR 3** (`fsr3`) | Windows, any card, DirectX 12 or Vulkan | next start |
 | **Apple MetalFX** (`metalfx`) | Mac with Apple silicon, macOS 13+ | next start |
-| **RotaSim TAA** (`taa`) | any card (not OpenGL) | next start |
 
-The temporal upscalers (DLSS, FSR 3, MetalFX, RotaSim TAA) use the last frames and take the place of the
+The temporal upscalers (DLSS, FSR 3 and 4, MetalFX) use the last frames and take the place of the
 anti-aliasing and the render scale. Set them with **Upscaling quality** (`upscale_quality`):
 *Native* (only smooths edges), *Quality*, *Balanced*, *Performance*, *Ultra performance*. They are
 not used with a headset or a triple screen. Where one cannot start, `game.log` says why and the
 picture is drawn without it.
 
-### RotaSim TAA
-
-RotaSim's own temporal anti-aliasing and upscaler, built in and running on any graphics card
-(Vulkan, DirectX 12 or Metal): each frame is drawn a fraction of a pixel aside and gathered with
-the last ones along the motion vectors. A reconstruction filter at the jittered position, a
-5-tap Catmull-Rom history and a colour-box clip in YCoCg keep it sharp and free of ghosts;
-moving things and the bus's glass take more of the new frame. At *Native* it is anti-aliasing
-only; below, it brings the smaller frames up to the window's size. Its cost is one
-full-screen pass at the window's size.
-
-## Anti-aliasing
-
-Without a temporal upscaler, the edges are smoothed after the tone curve (`post_aa`, Settings →
-Graphics → *Anti-aliasing*; it changes at once):
-
-- **FXAA** (`fxaa`): one pass that blurs along the edges it finds, the cheapest.
-- **SMAA** (`smaa`, the default): SMAA 1x at its High preset - the edges found by their contrast, their shape
-  (a straight line, a diagonal, a corner) read from SMAA's area texture, and each pixel blended
-  with its neighbour across the edge only. Sharper than FXAA (text and textures are left as they
-  are) for two more small passes, on any card. Its area and search textures are
-  the reference's (Jorge Jimenez et al., MIT licence).
-- **Off** (`off`).
-
-SMAA is the Enhanced picture's (Enhanced and Enhanced+); the Vanilla graphics keep FXAA.
-
-SMAA also runs with MSAA (`msaa`), smoothing what multisampling leaves - the edges of leaves,
-fences and overhead wires cut out of their textures, and the shading's own - while FXAA runs
-only without it; a temporal upscaler (DLSS, FSR 3, MetalFX, RotaSim TAA)
-smooths the edges itself, and then this setting does not apply.
-
 ### NVIDIA DLSS
 
-DLSS is offered only when NVIDIA's DLLs are beside `rotasim.exe`. They are not part of the
+DLSS is offered only when NVIDIA's DLLs are beside `openomsi.exe`. They are not part of the
 openOMSI download. On Windows with an RTX card:
 
 1. Open **Settings → Graphics**. Under **NVIDIA DLSS runtime (optional)**, read NVIDIA's licences
@@ -342,7 +349,31 @@ checks its SHA-256 and each DLL's NVIDIA signature, and installs only `sl.interp
 `sl.common.dll`, `sl.dlss.dll`, `nvngx_dlss.dll` and their licences. It then restarts to show
 DLSS. NVIDIA's runtime still checks the card and driver when it starts.
 
-### AMD FSR 3
+### AMD FSR 3 and FSR 4
+
+FSR 4 rebuilds the picture with a neural network: it is steadier and keeps more detail than FSR 3,
+and takes more of the graphics card's time for it. Choose FSR 3 when the frame rate matters more.
+
+FSR 4 is offered on the cards AMD lists: Radeon RX 6000 and newer, and the Radeon 880M, 890M and
+8000S of the Ryzen AI chips. AMD's runtime has the last word when the game starts: where FSR 4
+cannot run, FSR 3 takes its place. The frame rate's corner names the one that runs, and `game.log`
+gives its exact version (`FSR upscaling: 4.1.2 for 2560x1440`). A newer FSR 4 in AMD's driver is
+used by itself. FSR 3 stays FSR 3 on every card.
+
+With both FSR backends installed, **Automatic** follows the usual Radeon choice of
+[graphics API](#graphics-api). Frame generation needs DirectX 12.
+
+For a 60 fps target, start with *Quality*, set **Minimum frame rate** to 60 and leave
+**Lighten the picture when the card is slow** on. If the graphics card falls behind while
+driving, the game tries *Balanced* and then *Performance*. At *Balanced* it can try
+*Performance* directly. It measures the gain and restores quality when there is room.
+Only the 3D scene changes size. The HUD stays at the window resolution and the saved
+preset stays as chosen.
+
+These FSR steps are skipped with frame generation, a fixed-scale override or a CPU
+bottleneck. *Native* and *Ultra performance* remain manual choices. For a fixed FSR
+quality, turn off **Minimum frame rate**. A busy simulation can limit the frame rate
+even at the lowest resolution.
 
 The Windows x64 package includes AMD's four FidelityFX SDK 2.4.0 DLLs, which AMD's licence lists
 as MIT-licensed. FSR 3 is offered on any vendor's card where the runtime supports it.
@@ -352,8 +383,8 @@ as MIT-licensed. FSR 3 is offered on any vendor's card where the runtime support
 openOMSI's own source, DLSS and FSR integration included, is AGPLv3. NVIDIA's and AMD's
 binaries keep their own licences; installing NVIDIA's DLLs yourself gives you only the rights
 NVIDIA grants. Details: [Upscaler licensing](UPSCALER_THIRD_PARTY_LICENSING.md)
-and [NVIDIA DLL license scope](NVIDIA_DLL_LICENSE_SCOPE.md). DLSS and FSR 3 still need testing
-on more graphics cards; see [Testing DLSS and FSR 3](UPSCALING_TESTS.md).
+and [NVIDIA DLL license scope](NVIDIA_DLL_LICENSE_SCOPE.md). For the hardware test plan, see
+[Testing DLSS and FSR 3 and 4](UPSCALING_TESTS.md).
 
 ### Apple MetalFX
 
@@ -391,12 +422,12 @@ game asks for first. The others follow, so a machine without it still starts.
 | Mac, iPhone, iPad | always Metal |
 
 After a lost device on Vulkan, *Automatic* keeps to DirectX 12 on that machine until the next
-version, or until `~/.rotasim/vulkan-lost` is deleted.
+version, or until `~/.openomsi/vulkan-lost` is deleted.
 
 **ANGLE (DirectX 11)** (Windows) runs OpenGL ES through Google's ANGLE on the card's DirectX 11
 driver. It is for chips whose DirectX 12, Vulkan and OpenGL drivers are missing or broken (Intel
 HD Graphics 2000–4000, AMD Radeon HD 5000/6000). It is tried last, and only when `libEGL.dll` and
-`libGLESv2.dll` are beside `rotasim.exe`. The Windows x64 package ships them (there is no ARM64
+`libGLESv2.dll` are beside `openomsi.exe`. The Windows x64 package ships them (there is no ARM64
 build). With ANGLE the log names the adapter `ANGLE (…Direct3D11…)`.
 
 ## Memory and distances
@@ -408,7 +439,19 @@ build). With ANGLE the log names the adapter `ANGLE (…Direct3D11…)`.
 - **Compress textures on loading**: loose pictures compressed to BC1–BC3.
 - **DXT/BC textures stay compressed on the GPU**: off decodes them to RGBA, for a driver that
   mishandles block formats, at four to eight times the memory.
-- **View distance**: how far round the camera tiles stay loaded (1200 m by default).
+- **Far textures**: a compressed texture only tiles 400 m away or more use goes up without its
+  finest one or two levels (never under 256 texels a side or eight texels a metre of what it is
+  drawn on) and comes back whole as the bus nears or a camera zooms in on it, the idea of OMSI 2's
+  `_#low` copies. One the bus
+  has left 500 m behind for 20 seconds loses the same levels again. This does not
+  depend on how full the card is; a full card also takes from what is 150 m away or more, and gives
+  it back beside the bus or when there is room. `OMSI_NO_FAR_TEXTURES=1` turns it off.
+- **View distance**: how far round the camera tiles stay loaded (1200 m by default), as a
+  square of OMSI 2's neighbouring tiles: 9 at 300 m, 25 at 600 and 900 m, 49 at 1200 m, 225 at
+  2500 m. A tile left behind stays until it is a tile and a half beyond that, or until there are
+  more than 81 tiles in all (121, 225 and 289 at 1500, 2000 and 2500 m): then the farthest of
+  those left behind go first. While the game runs under 20 fps, or the card is nearly full, a ring
+  of tiles goes, and it comes back once there is room.
 - **Object distance** and **Small objects**: how far and how small objects are still drawn.
 
 ## Mirrors
@@ -446,7 +489,7 @@ its side).
 | `C` | show another mirror in it |
 
 Outside the editor the panels are only pictures; mouse and keys work as always. The layout is
-kept per bus in `~/.rotasim/mirror_hud.cfg`; mirror turns and fields of view per bus in
+kept per bus in `~/.openomsi/mirror_hud.cfg`; mirror turns and fields of view per bus in
 `mirrors.cfg`. **Settings → Camera → Mirror panels on the screen** gives a bus without a layout
 its first panels.
 
@@ -459,3 +502,11 @@ frame instead, at the cost of one mirror picture a frame per panel. Panels are n
 Three monitors as one wide view: [Triple screen](triple-screen.md). OpenXR headsets on
 Windows: [Virtual reality](VR.md). The settings for both are in
 [Launcher and settings](LAUNCHER.md#outside-views-head-tracking-triple-screen-vr).
+
+### Optional lightweight SSAO
+
+Set `ssao_cheap=1` in `settings.cfg` (with `ssao=1`) to use raster AO at one quarter of each screen dimension with eight samples. Set `ssao_cheap=0` (default) for the existing half-resolution, twelve-sample AO. The launcher and in-game Graphics menu expose **Lightweight ambient occlusion (SSAO)**, and graphics profiles retain the choice. Restart the game after changing the setting. The option does not enable AO by itself or override Vanilla, OpenGL, ray-traced lighting, or weak-GPU restrictions. `OMSI_SSAO_CHEAP=1` remains available for A/B runs. On supported Android devices, compatible complete sRGB ASTC/ETC2 KTX mip chains can remain compressed using the existing GPU texture compression setting; otherwise the RGBA path remains available.
+
+### Enhanced picture controls
+
+Options → Display and memory → Colour grading offers live colour grade strength (0% disables automatic white balance, colour tint and selective foliage/sky grading), saturation (0–200%), and contrast (50–150%). The tone mapping control selects Default (AgX unless overridden by `OMSI_TONEMAP`), Natural, AgX, or PBR Neutral. Defaults retain the Enhanced picture, and Vanilla and Vanilla+ are unaffected. `OMSI_GRADE=0` still forces the automatic grade off; manual saturation and contrast remain independent.

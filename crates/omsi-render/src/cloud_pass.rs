@@ -24,7 +24,7 @@ pub(crate) struct CloudView {
 /// take in turn).
 pub(crate) const TRACE_DIV: u32 = 4;
 /// Rounds of a picture drawn on its own (no history): traced and averaged in one frame.
-pub(crate) const STILL_ROUNDS: u32 = 8;
+pub(crate) const STILL_ROUNDS: u32 = 16;
 /// With an upscaler the clouds are traced from the window's size (#4306), but no more pixels
 /// than a 2560x1440 window's: their cost grew with every pixel of a 4K or 5K window.
 pub(crate) const TRACE_MAX_PIXELS: u64 = 2560 * 1440;
@@ -134,7 +134,11 @@ impl CloudPass {
             "cloud trace",
             &trace_pl,
             shader,
-            "fs_enhanced_cloud_trace",
+            if crate::gl_backend() {
+                "fs_enhanced_cloud_trace_gl"
+            } else {
+                "fs_enhanced_cloud_trace"
+            },
             &[target(TRACE_FORMAT, None), target(TRACE_DEPTH_FORMAT, None)],
         )
         .vs("vs_probe")
@@ -239,6 +243,7 @@ impl CloudPass {
         if self.targets.as_ref().is_some_and(|t| t.size == size) {
             return false;
         }
+        self.depth_bg = None;
         let make = |label: &str,
                     w: u32,
                     h: u32,

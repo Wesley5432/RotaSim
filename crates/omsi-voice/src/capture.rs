@@ -28,6 +28,10 @@ pub fn input_devices() -> Vec<String> {
         .unwrap_or_default()
 }
 
+fn device_name(d: &cpal::Device) -> Option<String> {
+    d.description().ok().map(|d| d.name().to_string())
+}
+
 /// Downmix to mono and bring a device's rate to 48 kHz (linear interpolation up, averaging
 /// down: speech needs no better).
 pub struct Converter {
@@ -88,7 +92,7 @@ pub struct Capture {
 
 fn build<T: SizedSample + Send + 'static>(
     device: &cpal::Device,
-    config: &cpal::StreamConfig,
+    config: cpal::StreamConfig,
     queue: Arc<Mutex<VecDeque<f32>>>,
 ) -> Result<cpal::Stream, cpal::Error>
 where
@@ -139,11 +143,11 @@ impl Capture {
         let queue = Arc::new(Mutex::new(VecDeque::new()));
         let q = queue.clone();
         let stream = match format {
-            SampleFormat::F32 => build::<f32>(&device, &config, q),
-            SampleFormat::I16 => build::<i16>(&device, &config, q),
-            SampleFormat::U16 => build::<u16>(&device, &config, q),
-            SampleFormat::I32 => build::<i32>(&device, &config, q),
-            SampleFormat::I8 => build::<i8>(&device, &config, q),
+            SampleFormat::F32 => build::<f32>(&device, config, q),
+            SampleFormat::I16 => build::<i16>(&device, config, q),
+            SampleFormat::U16 => build::<u16>(&device, config, q),
+            SampleFormat::I32 => build::<i32>(&device, config, q),
+            SampleFormat::I8 => build::<i8>(&device, config, q),
             other => {
                 return Err(format!(
                     "microphone {label}: sample format {other:?} is not supported"

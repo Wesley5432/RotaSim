@@ -15,20 +15,18 @@ A version is `MAJOR.MINOR.PATCH`, for example `1.2.17`.
 
 - Releases have no gaps. After `1.2.16` the next release is `1.2.17`, however many commits lie between.
 - A commit that already has a release keeps its version.
-- `PATCH` is never under the number in `VERSION_FLOOR` (when the file is there) for a commit
-  that is not yet a release: RotaSim's first release is `0.1.1`, with no earlier tag to count from.
 - `PATCH` restarts at `0` when `VERSION` changes: after `1.1.23`, the first release with `VERSION` set to `1.2` is `1.2.0`.
 - A build of a commit without a release shows the number the next release will get.
 - A pull request's test build shows `<version>-pr<number>`, for example `0.1.1313-pr1192`.
 
 You see the version in the launcher's side bar, in `game.log`, in crash reports and with
-`rotasim --version`.
+`openomsi --version`.
 
 ## Release channels
 
 | Channel | What it is | Who gets it |
 | --- | --- | --- |
-| **Stable** (default) | A beta that maintainers tested and promoted, or a release published straight to stable (the **channel** input of the Release workflow) | Everyone else. The updater, the start guard, the website's Download page, `releases/latest` and the README badge only see stable releases. |
+| **Stable** (default) | A beta that maintainers tested and promoted | Everyone else. The updater, the start guard, the website's Download page, `releases/latest` and the README badge only see stable releases. |
 | **Beta** | A build of `main` started by a maintainer, published as a GitHub pre-release | Testers |
 
 To switch channel:
@@ -42,9 +40,6 @@ The launcher looks for an update again at once.
   computer and is not marked as broken. **Choose a version…** also lists betas, marked *Beta*.
 - Back on Stable, an installed beta stays until a newer stable release comes out, or until you
   pick an older one in **Choose a version…**.
-- While no stable release exists at all, the Stable channel offers the newest beta instead of
-  failing: `releases/latest` names no pre-release, so without this nobody on the default
-  channel would ever update. As soon as a stable release exists, Stable respects it alone.
 - If your installed version is marked as broken, the updater can offer the current stable
   release even when it is older. With automatic updates on, it installs when the game is closed.
 
@@ -65,17 +60,39 @@ git commit -am "Version 1.2" && git push -u origin version-1.2
 `scripts/version.sh` prints the version of the checked-out commit. The build
 (`crates/omsi-platform/build.rs`) uses the same rule; CI passes the result in `OPENOMSI_VERSION`.
 
+### Check the traffic
+
+Before a beta that changes the AI traffic, compare it with the last release on a computer with
+OMSI 2 (CI cannot: the maps are OMSI 2's):
+
+```bash
+python3 scripts/traffic-gate.py --base <last release's openomsi> --new <this build's openomsi> \
+    --root "/path/to/OMSI 2" --out <new folder>
+```
+
+It drives both builds through Berlin-Spandau and Grundorf with the same seeds
+(`scripts/traffic-compare.py`) and ends with status 1 when cars stand longer, wait for each other
+in circles, brake hard, give up, drive into each other, run red lights or cover less road, by more
+than 10 % and by more than chance. Do not publish on a failure without knowing why. Runs already in
+`--out` are used again, so give every build a new folder.
+
 ### Publish a beta
 
-A push to `main` builds every platform but publishes nothing.
+A push to `main` runs the tests and builds Windows x64. When the last build of every platform is
+six hours old or more, or failed, the push builds them all. A schedule does the same for a last
+push that nothing followed, but GitHub starts it hours late. None of them publishes anything. A
+push waits for the build of the one before it, and only the newest waiting push is built.
 
 1. Open **Actions → Release → Run workflow** on GitHub and run it from `main`
-   (or `gh workflow run release.yml --ref main`). The **channel** input chooses where it
-   lands: `beta` (the default) or `stable` (everyone, at once; needs `only=all`).
+   (or `gh workflow run release.yml --ref main`).
 2. The workflow (`.github/workflows/release.yml`) works out the version with `scripts/version.sh`.
 3. It builds Windows x64 and ARM64, macOS (Apple silicon and Intel), Linux x64 and ARM64 and
    Android, and packs the dedicated server from the Linux and Windows builds.
-4. It creates the release `v<version>` on the chosen channel, tagged on that commit.
+   When a build of `main` already made this version of that commit, its files are published
+   instead (waiting for that build if it still runs), and nothing is built twice. Commits since
+   then that only change `CHANGELOG.md` or the documentation do not matter
+   (`scripts/release/find-build.sh`).
+4. It creates the pre-release `v<version>`, tagged on that commit.
 
 The release carries:
 
@@ -85,7 +102,7 @@ The release carries:
 | `openOMSI-<version>-windows-<arch>-setup.exe` | Windows installers (x64, ARM64), built with NSIS |
 | `openOMSI-<version>-windows-<arch>-innosetup.exe` | Optional Windows installers (x64, ARM64), built with Inno Setup |
 | `openOMSI-<version>-macos-<arch>.dmg` | macOS disk images (arm64, x64) |
-| `openOMSI-<version>-android-arm64.apk`, `RotaSim-android.apk` | Android |
+| `openOMSI-<version>-android-arm64.apk`, `openOMSI-android.apk` | Android |
 | `openOMSI-<version>-server-<os>-<arch>.zip` | Dedicated server: `linux-x64`, `linux-arm64`, `windows-x64`, `windows-arm64` |
 | `openOMSI-<version>-manifest.json`, `openOMSI-<version>-manifest.json.sig` | The signed manifest (see [Signed updates](#signed-updates)) |
 | `SHA256SUMS` | SHA-256 of every file above |
@@ -99,6 +116,13 @@ folder, so only one of them should be used on a computer.
 The workflow has an **only** input (`windows`, `macos`, `linux` or `android`) to release a beta
 of one platform, for a fix only that platform needs. Such a beta never gets the other
 platforms' files, so it cannot be promoted.
+
+For an Android correction between full versions, choose **only: android** and fill in
+**Android-only hotfix summary** (`android_hotfix_notes`). The first hotfix after 0.3.60
+appears on GitHub as **openOMSI 0.3.60a (Android)**. Its tag and app version use
+`0.3.60.1` so existing Beta updaters can order it between 0.3.60 and 0.3.61. Further
+hotfixes increment the fourth number. The next full release is still 0.3.61. The hotfix
+uses the release APK signing key and the usual signed update manifest.
 
 ### Promote a beta to stable
 
@@ -147,7 +171,7 @@ against the public key built into the programs (`UPDATE_KEY` in
 `crates/omsi-platform/src/updater/signed.rs`). Without the secret, or with a key that does not
 match, the release job stops before anything is published.
 
-The updater installs a release newer than itself only when:
+The updater installs a release from 0.3.60 on (the first signed one) only when:
 
 1. the manifest is there and its signature holds against the built-in key;
 2. it names that version and this platform's file, with the size and SHA-256 GitHub lists;
@@ -156,9 +180,9 @@ The updater installs a release newer than itself only when:
 
 Then the files are swapped in as before (the old ones set aside, put back on any failure, the
 new program's self-test first). This holds when the GitHub API cannot be reached too: the
-manifest is then fetched from github.com by its name. Going back to an older stable release
-(when the installed one is listed as broken) may take a release made before the manifests; it
-still needs GitHub's SHA-256.
+manifest is then fetched from github.com by its name. It holds as well when going back to an
+older stable release (when the installed one is listed as broken); one made before 0.3.60 has no
+manifest and needs GitHub's SHA-256.
 
 To make a new key pair (replacing the key means a release with the new public key first,
 signed with the old one):
@@ -170,27 +194,29 @@ openssl pkey -in update-signing-key.pem -pubout -outform DER | tail -c 32 | xxd 
 
 The second command prints the public key for `UPDATE_KEY`; the PEM file's text goes into the
 secret `OPENOMSI_UPDATE_SIGNING_KEY` (Settings, Secrets and variables, Actions). Keep the
-private key out of the repository. A secret pasted without its line breaks (for example
-from a phone) is normalized back to PEM by `scripts/release/write-signing-key.py`, and a
-manual release run checks the secret against `UPDATE_KEY` in a fast `signing-key` job, in
-parallel with the builds, so a missing or wrong key fails in about a minute instead of
-after every platform has built.
+private key out of the repository.
 
-Before any update replaces the program, the new one must pass `rotasim --self-test` (it
+Before any update replaces the program, the new one must pass `openomsi --self-test` (it
 starts, prints its version and exits). A release that cannot even load on a computer is
 refused there and never offered again.
 
 ## Pull request test builds
 
-Pull requests build Windows x64, macOS (Apple silicon), Linux x64 and Android, without
-publishing. The label `ci:all-platforms` builds all seven platforms from the next push or run.
+Pull requests run the tests on Linux and Windows and build Windows x64, without publishing.
+
+- macOS (Apple silicon), Linux x64 and Android are built too when the pull request changes the
+  dependencies, the build scripts or code of one system (`target_os`, `cfg(windows)`...).
+- The label `ci:all-platforms` builds all seven platforms: add it, then push or choose
+  **Re-run all jobs** on the *Release* run.
+- Every push to `main` runs the tests and builds Windows x64; the first one after six hours,
+  or after a build of all seven that failed, builds all seven.
 
 - `.github/workflows/pr_builds.yml` comments on the pull request with a download link per
   platform through [nightly.link](https://nightly.link) (no GitHub account needed), and
   updates the comment on every push. The files are kept for 14 days.
 - The version is `<version>-pr<number>`. The updater never offers a release to a test build,
   so it stays until you delete it.
-- The Android build is a separate app, *openOMSI PR #N* (`io.github.wesley5432.rotasim.pr`). It installs
+- The Android build is a separate app, *openOMSI PR #N* (`org.openomsi.game.pr`). It installs
   beside the release and shares its `openOMSI` folder.
 
 Build output never goes into the repository (`target/` and `dist/` are ignored).
@@ -226,8 +252,9 @@ See [Troubleshooting](TROUBLESHOOTING.md) for what players can do themselves.
 
 ## The website
 
-`.github/workflows/pages.yml` builds `site/` from the Markdown files in `docs/` and publishes
-it to GitHub Pages (https://openomsi.org/) whenever they change on `main`.
+The website (https://openomsi.org/) lives in its own repository, [openOMSI-Website](https://github.com/openOMSI-org/openOMSI-Website).
+It is built from the Markdown files in `docs/` here. `.github/workflows/website.yml` asks it to
+rebuild when `docs/` or the logos change on `main`, and on every release event.
 
 - A documentation change is one edit in `docs/`. The build splits long documents into
   chapters, makes the menu, the search index and the links, and fails on a broken link.

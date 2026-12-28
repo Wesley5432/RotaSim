@@ -47,14 +47,14 @@ impl Traffic {
         hof: Option<Arc<omsi_vehicle::Hof>>,
         pos: DVec3,
         heading: f64,
+        alone: bool,
     ) -> usize {
         let mut host = omsi_sim::VehicleHost::new(omsi_sim::SimClock::default());
         host.remote_sound_triggers = true;
         host.font_lib = Some(world.fonts.clone());
         host.hof = hof;
-        if let Some((_, wind, street)) = &self.script_environment {
-            host.wind = *wind;
-            host.street_cond = *street;
+        if let Some(environment) = &self.script_environment {
+            environment.apply_road(&mut host);
         }
         crate::lan_world::apply_ai_context(&mut host, context);
         let scheme = scheme.filter(|i| *i < ty.paint_schemes.len());
@@ -63,7 +63,12 @@ impl Traffic {
         // (the host's poses say where it stands; nothing here pulls it onto the ground)
         vehicle.ground = None;
         vehicle.apply_paint_vars(scheme);
-        let trailers = self.attach_trailers(&mut vehicle, scheme);
+        // (`alone`: a further car of a train, whose neighbours are cars of their own here)
+        let trailers = if alone {
+            Vec::new()
+        } else {
+            self.attach_trailers(&mut vehicle, scheme)
+        };
         if !ty.model.text_textures.is_empty() {
             vehicle.init_text_textures(&mut world.fonts.lock(), &|p| {
                 omsi_texture::decode_file(p)
@@ -87,20 +92,28 @@ impl Traffic {
             stopped: 0.0,
             lead_car: None,
             ignore_lead: None,
+            ignoring: false,
+            red_halted: None,
+            headway_own: None,
+            jam_warn: 0.0,
             crawl: 0.0,
             progress: (0.0, 0.0),
             bus: (context.active > 0.5).then(|| Box::new(BusService::new(Vec::new()))),
             half_width,
             yielding: false,
             exit_wait: false,
+            sign_halted: None,
             light_hold: false,
             since_player_at_light: f32::MAX,
             reserved: Vec::new(),
             amber: None,
             passing: None,
             gone: false,
+            given: false,
             fresh: 0.0,
             merge_after: None,
+            letting_bus: None,
+            letting_in: None,
             holding: None,
             why: ("", 0.0),
             held: false,
@@ -130,6 +143,10 @@ impl Traffic {
             courtesy: false,
             horn: Default::default(),
             make_way: None,
+            double_park: None,
+            police: None,
+            horn_room: None,
+            recovery: Default::default(),
             park: None,
             guard: Default::default(),
         });

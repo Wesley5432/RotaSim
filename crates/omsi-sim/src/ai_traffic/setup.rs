@@ -36,6 +36,7 @@ impl TrafficSim {
     pub fn set_lan_seed(&mut self, seed: u64) {
         self.rng = seed | 1;
         self.scheme_salt = seed;
+        self.mood = Default::default();
         self.scheme_sets
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -62,10 +63,11 @@ impl TrafficSim {
                     .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
                         (h ^ b as u64).wrapping_mul(0x0100_0000_01b3)
                     });
-                spread_schemes(
-                    ty.paint_schemes.len(),
-                    omsi_script::mix_seed(self.scheme_salt ^ fnv),
-                )
+                let drawn = ty.traffic_schemes();
+                spread_schemes(drawn.len(), omsi_script::mix_seed(self.scheme_salt ^ fnv))
+                    .into_iter()
+                    .map(|i| drawn[i])
+                    .collect()
             })
             .clone()
     }
@@ -137,15 +139,20 @@ impl TrafficSim {
             parked_waiting: Vec::new(),
             drive_through_parked: false,
             yield_out_lane_change: omsi_cfg::flags::OMSI_AI_YIELD_OUT_CHANGE.is_set(),
+            laws: Default::default(),
             lane_tiles: lane_tiles.into_iter().collect(),
             lanes_generation: 0,
             types,
             groups,
             group_curves,
+            extended: Vec::new(),
             group_uvg,
             uvg_defaults: Arc::new(uvg_defaults),
             cars: Vec::new(),
+            trolley_wires: None,
             dormant: Vec::new(),
+            dormant_age: HashMap::new(),
+            dormant_stuck: HashMap::new(),
             dormant_time: 0.0,
             lane_weight_sums: (0, Vec::new()),
             // the session's own traffic (as the scripts' `random`, see
@@ -161,8 +168,9 @@ impl TrafficSim {
             player_livery: None,
             target,
             lights_only: false,
-            spawn_radius: 400.0,
+            spawn_radius: BASE_SPAWN_RADIUS,
             time: 0.0,
+            time_rest: 0.0,
             camera: None,
             lights,
             controller_of_object,
@@ -176,6 +184,7 @@ impl TrafficSim {
             day_time: 0.0,
             time_scale: 1.0,
             weekday: 0,
+            holidays: (false, false),
             night: false,
             daylight: None,
             next_id: 1,
@@ -185,13 +194,23 @@ impl TrafficSim {
             first_yield: None,
             first_passer: None,
             density_curve,
+            player_density_curve: Vec::new(),
             unsched_factor,
+            varied_days: false,
+            mood: crate::day_mood::DayMood::of_session(),
+            wet: false,
             max_scheduled,
-            timed_waits_only: false,
+            early_waits: Default::default(),
+            queue_styles: false,
             reaction_factor: 1.0,
             honk_factor: 1.0,
+            recklessness: 0.0,
+            overtaking: Default::default(),
+            drivers_greet: false,
             no_timetable_buses: false,
             viewer: None,
+            aboard: None,
+            road_ended: None,
             occluders: None,
             walkers: Vec::new(),
             people: Vec::new(),
@@ -211,12 +230,19 @@ impl TrafficSim {
             player_turn: 0.0,
             player_blinker: 0,
             player_rail: None,
+            player_tail: Vec::new(),
             blocks: Default::default(),
             switch_board: Default::default(),
             player_signal_age: f32::MAX,
             player_signalling: 0.0,
             player_beam_on: 0.0,
+            thanks: Default::default(),
             player_waved: 0.0,
+            double_parking: 0.0,
+            police: Default::default(),
+            horns: Default::default(),
+            horn_heard: 0,
+            honks_now: Vec::new(),
             way_users: Vec::new(),
             others: Vec::new(),
             other_blinkers: HashMap::new(),
@@ -245,6 +271,7 @@ impl TrafficSim {
             step_scripts: true,
             frame_alpha: 1.0,
             poses: Default::default(),
+            replayed: Default::default(),
             change_claims: Vec::new(),
             scenery_probe: None,
             others_now: Vec::new(),

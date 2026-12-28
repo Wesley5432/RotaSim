@@ -1,17 +1,17 @@
 # Command line
 
-Every command-line flag of the game program (`openomsi`, `rotasim.exe`), and the developer tools
+Every command-line flag of the game program (`openomsi`, `openomsi.exe`), and the developer tools
 inside the game window. You need this for shortcuts that skip the launcher, scripted test runs,
-offscreen screenshots and dedicated servers. For everyday play the launcher does all of it.
+offscreen screenshots and LAN sessions. For everyday play the launcher does all of it.
 
 ## How the game starts
 
 | Command | What happens |
 | --- | --- |
 | `openomsi` | opens the launcher |
-| `rotasim --menu` | the in-game start menu instead of the launcher |
-| `rotasim --map … --bus …` (any flags) | starts a drive with what the flags say |
-| `rotasim --no-menu …` | starts a drive with neither launcher nor menu; the command line defines everything |
+| `openomsi --menu` | the in-game start menu instead of the launcher |
+| `openomsi --map … --bus …` (any flags) | starts a drive with what the flags say |
+| `openomsi --no-menu …` | starts a drive with neither launcher nor menu; the command line defines everything |
 
 The in-game start menu asks for map, vehicle, time, traffic, passengers, timetable, weather and
 date. Arrow keys change values, `Enter` starts, `Esc` quits.
@@ -21,7 +21,7 @@ The launcher starts the game with a full command line; **Drive → Show the comm
 Example:
 
 ```bash
-rotasim --root "/path/to/OMSI 2" --map maps/Grundorf/global.cfg \
+openomsi --root "/path/to/OMSI 2" --map maps/Grundorf/global.cfg \
   --bus Vehicles/MAN_SD200/MAN_SD80.bus --time 07:30 --date 1989-01-15 \
   --traffic 40 --schedule --line 76 --tour 1 --passengers --autostart
 ```
@@ -58,7 +58,7 @@ rotasim --root "/path/to/OMSI 2" --map maps/Grundorf/global.cfg \
 | `--plate "B-AB 1234"` | the number plate |
 | `--number <n>` | the fleet number from its `[number]` list |
 | `--hof <name>` | the depot file (default: the map's depot group) |
-| `--depot <bus>` | a bus of your depot (`~/.rotasim/depot.json`): its wear is restored and saved at the end |
+| `--depot <bus>` | a bus of your depot (`~/.openomsi/depot.json`): its wear is restored and saved at the end |
 | `--driver <file.odr>` | the driver's personnel file, e.g. `Drivers/OMSI-Fan.odr`; the run is added to it |
 | `--autostart` | put the bus into service, as `Shift+U` does. With `--situation` it only types the next trips into the IBIS |
 | `--comfortable-cabin-on-start` | the cabin at 22 °C at the start (saved situations keep their own) |
@@ -117,8 +117,7 @@ Details in [Playing together](MULTIPLAYER.md) and [Dedicated server](SERVER.md).
 | `--lan-ws-fallback <url>` | a gateway to try when a direct UDP join gets no answer |
 | `--allow-server-fleet` | allow the server's own bus or repaint downloads for this run |
 | `--session-buses <list>` | when hosting: the buses allowed, separated by `;` (folders or `.bus` files). Empty: every bus |
-| `--server <server.cfg>` | dedicated server: no window, no sound, no graphics card. A missing file is written with defaults |
-| `--server-map <map>` | the server's map instead of `server.cfg`'s `map` |
+| `--server <server.cfg>` | the dedicated server, a program of its own now ([openomsi-server and its launcher](DEDICATED-SERVER.md)): starts it where it lies beside the game, with `--root`, `--server-map <map>` and `--list-maps`, else says where to get it and ends |
 | `--list-maps` | print the installed maps, one a line, and end |
 | `--pack-map <map> --pack-to <folder or .zip>` | pack a map with everything it uses for a server, and end |
 
@@ -137,20 +136,21 @@ These render to a file instead of opening a window, for tests and screenshots.
 | `--click x,y[,dx,dy]` | press (and drag) the cockpit switch at that pixel, and report it | |
 | `--look yaw,pitch` | turn the head or the outside camera by these degrees | |
 | `--exit-after <seconds>` | window mode: quit after this long | |
-| `--export-glb <bus.glb>` | write the vehicle (with `--bus`, `--paint`) as glTF, and end | |
+| `--export-glb <bus.glb>` | write the vehicle (with `--bus`, `--paint`) as glTF, and end; refused for a protected (payware) vehicle | |
 
 Example:
 
 ```bash
-rotasim --offscreen shot.png --bus Vehicles/MAN_SD200/MAN_SD80.bus --drive 10 --snapshots 4,8
+openomsi --offscreen shot.png --bus Vehicles/MAN_SD200/MAN_SD80.bus --drive 10 --snapshots 4,8
 ```
 
 ## Tools
 
 | Command | What it does |
 | --- | --- |
-| `rotasim --check <file or folder> [--root <folder>] [--deep]` | load content as the game does and print every warning as JSON (see below) |
-| `rotasim --export-diagnostics <file.zip>` | write a support package and end, without starting the game |
+| `openomsi --check <file or folder> [--root <folder>] [--deep]` | load content as the game does and print every warning as JSON (see below) |
+| `openomsi --probe` | measure this computer in about a second (processor, memory, graphics card, screen) and print it as one JSON line; the launcher's *Set up my game* uses it |
+| `openomsi --export-diagnostics <file.zip>` | write a support package and end, without starting the game |
 
 ### Checking content
 
@@ -168,8 +168,8 @@ window opens. The launcher's **Model test** uses the same check (see
 The launcher's data side runs from a terminal too:
 
 ```bash
-rotasim-launcher --cli lines '{"map":"maps/Grundorf/global.cfg","date":"1989-05-30"}'
-rotasim-launcher --cli install '{"path":"/path/to/mod.7z","mode":"auto"}'
+openomsi-launcher --cli lines '{"map":"maps/Grundorf/global.cfg","date":"1989-05-30"}'
+openomsi-launcher --cli install '{"path":"/path/to/mod.7z","mode":"auto"}'
 ```
 
 Its commands: `config`, `maps`, `vehicles`, `weather`, `lines`, `ibis`, `profiles`, `profile`,
@@ -189,7 +189,7 @@ works the panel where it is over it, and the cab everywhere else.
 
 | Page | What it does |
 | --- | --- |
-| **Variables** | search the bus's script variables (`$` first: string variables) with their values. A click puts one on the watch list, kept per bus in `~/.rotasim/devtools/<bus file>.watch`. **Set** a watched variable once, or **Hold** it every frame until *Let go* or the panel closes |
+| **Variables** | search the bus's script variables (`$` first: string variables) with their values. A click puts one on the watch list, kept per bus in `~/.openomsi/devtools/<bus file>.watch`. **Set** a watched variable once, or **Hold** it every frame until *Let go* or the panel closes |
 | **Overlays** | draw over the picture: paths and their points (entries, exits), seats and standing places, bounding boxes, axles and wheels, interior lights with their variables, ticket and stamper points, mirrors, centre of gravity, views; for every part of an articulated bus |
 | **Mirrors** | move, turn and widen each mirror while you look. *Copy the block* copies its `[add_camera_reflexion_2]` block to paste into the `.bus` (also shown and logged) |
 | **Files** | changed bus files are read again within a second while the panel is open (or on its button) |
@@ -224,8 +224,11 @@ close the game, it writes a summary: frame-time percentiles and the number of fr
 33.3, 50 and 100 ms, counted from 15 s after the map loaded. `OMSI_PROFILE_JSON=<file>` also
 writes the summary to a file.
 
+Set `OMSI_SEED=n` for runs you want to compare: it repeats the draws of the traffic and the
+passengers. Leave *Quiet and busy days* (`ai_varied_days`) off, or on in both runs.
+
 ```bash
-OMSI_PROFILE=1 rotasim --map maps/Grundorf/global.cfg --bus Vehicles/MAN_SD200/MAN_SD80.bus --exit-after 120
+OMSI_PROFILE=1 openomsi --map maps/Grundorf/global.cfg --bus Vehicles/MAN_SD200/MAN_SD80.bus --exit-after 120
 ```
 
 ## Environment variables
@@ -237,6 +240,7 @@ never need one. A few that matter outside testing:
 | --- | --- |
 | `OMSI_ROOT` | the OMSI 2 folder |
 | `OMSI_CONTENT` | another content folder |
+| `OMSI_USER_DIR` | another settings folder (instead of `~/.openomsi`) |
 | `OMSI_CONTENT_ZIP` | archives read in place, separated like `PATH` |
 | `OMSI_NO_UPDATE=1` | no update checks |
 | `OMSI_NO_PRESENCE=1` | not counted on the website's "playing now" |

@@ -311,6 +311,9 @@ impl CustomWeather {
             snow_on_road: c.snow_on_road,
 
             decorative_clouds: false,
+            // (a weather set by hand has no thunderstorm of its own to name)
+            storm: None,
+            own: false,
         }
     }
 }

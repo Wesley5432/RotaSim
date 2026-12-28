@@ -64,8 +64,8 @@ A plugin switched off is left out of the next game. Its files and settings stay.
 
 | File | Contents |
 | --- | --- |
-| `~/.rotasim/plugins-off.txt` | the plugins switched off, one per line, in lower case |
-| `~/.rotasim/plugins-status.json` | what the last game did with each plugin |
+| `~/.openomsi/plugins-off.txt` | the plugins switched off, one per line, in lower case |
+| `~/.openomsi/plugins-status.json` | what the last game did with each plugin |
 | `<data folder>/settings.schema.json` | the settings a plugin declared |
 | `<data folder>/settings.json` | the values the player chose |
 
@@ -501,7 +501,7 @@ The player allows hosts in the in-game options (Plugins page, up to 3 entries) a
 
 ### The telemetry file
 
-A program that only wants to follow the player's bus (a fleet map, an in-vehicle terminal, a stream overlay) can read `~/.rotasim/telemetry.json` instead of being a plugin. On Windows it is `%USERPROFILE%\.openomsi\telemetry.json`.
+A program that only wants to follow the player's bus (a fleet map, an in-vehicle terminal, a stream overlay) can read `~/.openomsi/telemetry.json` instead of being a plugin. On Windows it is `%USERPROFILE%\.openomsi\telemetry.json`.
 
 1. Create the file once, empty.
 2. The game fills it from then on, about twice a second. It replaces the whole file each time, so a reader never sees half of it.
@@ -614,7 +614,7 @@ scripts/ibis.oop
 
 The scripts start when the vehicle becomes the player's and stop when the player changes to another vehicle or none. They see the same `omsi.*` API as any plugin, and `omsi.var` reads their own bus. In the log they are named `vehicle:<file>`.
 
-A vehicle is content from anywhere, so its scripts get only these permissions: `ui`, `storage`, `vehicle_write` and `audio`. The world, the traffic, the camera, the LAN, UDP, WebSocket feeds and native programs are only for the player's own plugins. An `.oop` that declares more keeps only these four.
+A vehicle is content from anywhere, so its scripts get only these permissions: `ui`, `storage`, `vehicle_write`, `audio` and `duty` (picking the player's own trip, so a bus's terminal can start one). The world, the traffic, the camera, the LAN, UDP, WebSocket feeds and native programs are only for the player's own plugins. An `.oop` that declares more keeps only these five.
 
 OMSI 2 ignores the keyword and runs the vehicle's `.osc` scripts as always. A vehicle can have both.
 
@@ -630,7 +630,8 @@ Scenery objects can also have Lua scripts, named with `[lua_script]` in the `.sc
 | `storage` | `omsi.storage` and `omsi.files` |
 | `vehicle_write` | driving the player's bus: variables, triggers, doors, IBIS |
 | `traffic_write` | changing AI traffic, people and other vehicles |
-| `world_write` | time, weather, duty, teleport, game commands, the navigator's destination |
+| `world_write` | time, weather, duty, teleport, game commands |
+| `duty` | picking the player's trip and next stop (`duty.start`, `duty.skip_to`); part of `world_write` |
 | `camera` | moving the camera |
 | `audio` | playing sounds |
 | `network_local` | `omsi.send` (UDP to this computer) |
@@ -682,7 +683,7 @@ A Lua plugin gets Lua 5.4 with the safe libraries only: `string`, `table`, `math
 
 **Esc** also denies; **Enter** never approves. The game and other plugins keep running while the window waits. Reloading or unloading the plugin cancels the request. The window is translated into every interface language; plugin names, paths and arguments are shown literally.
 
-**What "Always allow" binds to.** The approval is saved in `~/.rotasim/plugin-process-permissions.json`. It covers the plugin's entry file, its folder's executable content (Lua modules, native `.dll`, `.so`, `.dylib` libraries and, for a folder plugin, the other package files) and the helper, each by SHA-256. Changing any of these, or moving the plugin, asks again. Saved data (`*.save.lua`, non-executable files in `data/` or `*.data/`) is not included, so `omsi.save()`, `omsi.storage` and `omsi.files` do not invalidate it. For a one-file plugin in the top-level `plugins` folder, sibling Lua files are included because `require` can load them; use a folder plugin to keep them apart. To revoke an approval, close the game and remove it from that file.
+**What "Always allow" binds to.** The approval is saved in `~/.openomsi/plugin-process-permissions.json`. It covers the plugin's entry file, its folder's executable content (Lua modules, native `.dll`, `.so`, `.dylib` libraries and, for a folder plugin, the other package files) and the helper, each by SHA-256. Changing any of these, or moving the plugin, asks again. Saved data (`*.save.lua`, non-executable files in `data/` or `*.data/`) is not included, so `omsi.save()`, `omsi.storage` and `omsi.files` do not invalidate it. For a one-file plugin in the top-level `plugins` folder, sibling Lua files are included because `require` can load them; use a folder plugin to keep them apart. To revoke an approval, close the game and remove it from that file.
 
 **Deny** blocks every helper of that plugin for the rest of the session, even if the helper's name, content or arguments change.
 
@@ -742,7 +743,7 @@ Only the player gives it, in one of two places:
 
 The consent is bound to the plugin's code. It covers the entry file and, for a folder plugin, the code in its folder (Lua modules, native libraries, package files), as a SHA-256 fingerprint. A plugin whose code changes, an update from the catalog included, asks again. For a one-file plugin in the top-level plugins folder the fingerprint covers the other Lua files there too, because `require` can load them: put a plugin that asks for full access in a folder of its own.
 
-"Always allow" is kept in `~/.rotasim/native-plugins.txt`, never in the plugins folder, which downloads and catalog installs write into. A line names the plugin and the fingerprint of the code that was allowed:
+"Always allow" is kept in `~/.openomsi/native-plugins.txt`, never in the plugins folder, which downloads and catalog installs write into. A line names the plugin and the fingerprint of the code that was allowed:
 
 ```text
 # Plugins with full access to this computer ...
@@ -1267,9 +1268,9 @@ Plugins that only work with paid add-ons are fine; say so in the description.
 
 ## Debugging
 
-- **Watch `game.log`** (in `~/.rotasim/`) while you work. Every `omsi.log` and `print` line and every error is there, tagged `[lua <name>]`. `omsi.warn`, `omsi.error` and `omsi.debug` write at other levels; debug lines show with `RUST_LOG=debug`.
+- **Watch `game.log`** (in `~/.openomsi/`) while you work. Every `omsi.log` and `print` line and every error is there, tagged `[lua <name>]`. `omsi.warn`, `omsi.error` and `omsi.debug` write at other levels; debug lines show with `RUST_LOG=debug`.
 - **Save to reload.** The game reloads a changed plugin within a second and says "Lua plugin <name> reloaded". The Development Tools' **Live** switch does the same for a project.
-- **Check the status.** `~/.rotasim/plugins-status.json` and the launcher's **Plugins** page show whether each plugin loaded, failed (with the error) or was switched off.
+- **Check the status.** `~/.openomsi/plugins-status.json` and the launcher's **Plugins** page show whether each plugin loaded, failed (with the error) or was switched off.
 - **Find variable names.** The bus's `.osc` scripts list them, and so does `omsi.vars()`. The environment variable `OMSI_WATCH_VARS=Velocity,throttle` logs every change of those variables (see [Environment variables](DEBUG_FLAGS.md)).
 - **Catch expected errors** with `pcall`. A wrong argument is an error that names the function and the argument.
 - **Test for features** with `omsi.game.has("weather.set")` and `omsi.ui.version` when a plugin should run on older versions too.
@@ -1293,6 +1294,4 @@ Complete plugins to start from. Each one runs in the game's tests against a stan
 | [`telemetry_hud.lua`](examples/plugins/telemetry_hud.lua) | a HUD with speed chart, gear, rpm, fuel, passengers, speed limit and the light ahead; a red-light warning; the values as JSON over UDP |
 | [`passenger_log.lua`](examples/plugins/passenger_log.lua) | every boarding passenger in `game.log`: age, stops, the ticket they will ask for |
 | [`reduced_tickets.lua`](examples/plugins/reduced_tickets.lua) | every adult asks for the reduced fare |
-| [`modos_de_jogo/`](examples/plugins/modos_de_jogo/README.md) | new ways to play, chosen from the pause menu: an app driver mode (ride offers, pick-up and drop-off beacons, comfort rating, surge pricing, tips) and a trucker mode (a freight board, loading with the parking brake, cargo weight felt by the vehicle, fragile and dangerous loads, deadlines, speed cameras, a tachograph); a folder plugin split into modules with `require`, 3D beacons and lights, storage shared by both modes; in multiplayer, `omsi.lan.send` messages for a shared ride market decided by whoever offered the ride, convoys and a ranking; a phone in the navigator frame (`map` element with `overlay` cards) that leads the navigator to the pick-up or the load with `omsi.map.navigate` |
-| [`economia/`](examples/plugins/economia/README.md) | the official economy: one ledger and wallet for every transport mode — fare per boarding passenger and running cost per km for bus, trolleybus, tram, train and metro (the vehicle's mode from `omsi.vehicle_transport`), a bonus for a trip done well, late, fuel, repair and crash costs, and the app-driver and trucker earnings of `modos_de_jogo` arriving by plugin message, all kept in storage with a per-mode history panel |
 | [`weather_controller.lua`](examples/plugins/weather_controller.lua) | weather files as tabs, sliders for temperature, visibility and rain, snow cover, clock buttons, a day cycle |

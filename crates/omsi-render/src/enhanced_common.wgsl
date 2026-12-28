@@ -76,6 +76,8 @@ struct Enhanced {
     vol_fog: vec4<f32>,
     vol_fog2: vec4<f32>,
     precip_ext: vec4<f32>,
+    // (glass_ext: what the window's post pass does to the pre-exposed light, which a mirror's
+    // picture has in it already: x its factor, y the tone curve's contrast)
     glass_ext: vec4<f32>,
     // (pbr_ext: x the share of the sun's light that still comes as a beam - the rest the
     // clouds scatter, `sun_scattered` - y 1 when x is set)
@@ -177,7 +179,7 @@ fn hg_phase(c: f32, g: f32) -> f32 {
 // Optical depth of an exponentially thinning layer (extinction sigma at height 0, falling
 // off with k per metre) along a straight path of length dist from height h0 to h1.
 fn layer_depth(sigma: f32, k: f32, h0: f32, h1: f32, dist: f32) -> f32 {
-    if (sigma <= 0.0) {
+    if (sigma <= 0.0 || dist <= 0.0) {
         return 0.0;
     }
     let a = max(h0, 0.0);
@@ -201,10 +203,10 @@ fn air_of(dir: vec3<f32>, dist: f32, h0: f32, h1: f32, clear: f32) -> vec4<f32> 
     let tau_fog = layer_depth(enh.fog.x, enh.fog.y, h0, h1, dist);
     let tau_air = layer_depth(enh.fog.w * clear, 1.0 / 1500.0, h0, h1, dist);
     let tau = tau_fog + tau_air;
-    let t = exp(-tau);
     if (tau < 1e-5) {
         return vec4<f32>(0.0, 0.0, 0.0, 1.0);
     }
+    let t = exp(-tau);
     // clear air takes on the sky's own colour at the horizon in this direction (which
     // already holds the glow round the sun); a weather fog glows with the light around it
     // and brighter towards the sun

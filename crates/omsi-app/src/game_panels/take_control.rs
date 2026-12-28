@@ -14,30 +14,31 @@ pub(crate) fn panel(name: &str, pal: Palette) -> Panel {
         236,
         pal,
         vec![
-            title("Take control of this bus?"),
+            title(&omsi_ui::tr("Take control of this bus?")),
             note(name, pal),
             grow_row(vec![
-                button("yes", "Yes", Some("check")),
-                button("no", "Cancel", Some("close")),
+                button("yes", &omsi_ui::tr("Yes"), Some("check")),
+                button("no", &omsi_ui::tr("Cancel"), Some("close")),
             ]),
         ],
     )
 }
 
-/// (the `[boundingbox]`, as the collisions take it)
-pub(crate) fn bus_under_cursor(app: &crate::App) -> Option<u64> {
+/// The AI vehicle under the cursor, the nearest the ray meets (the `[boundingbox]`, as the
+/// collisions take it), and whether it is a timetable bus.
+pub(crate) fn vehicle_under_cursor(app: &crate::App) -> Option<(u64, bool)> {
     let (o, d, _) = app.cursor_ray_now()?;
     let d = d.as_dvec3();
     let t = app.session.traffic.as_ref()?;
-    let mut best: Option<(u64, f64)> = None;
-    for c in t.cars.iter().filter(|c| !c.gone && c.is_bus()) {
+    let mut best: Option<(u64, bool, f64)> = None;
+    for c in t.cars.iter().filter(|c| !c.gone) {
         for b in omsi_sim::ai_traffic::model::vehicle_bodies(&c.vehicle) {
-            if let Some(hit) = ray_box(&b, o, d).filter(|h| best.is_none_or(|x| *h < x.1)) {
-                best = Some((c.id, hit));
+            if let Some(hit) = ray_box(&b, o, d).filter(|h| best.is_none_or(|x| *h < x.2)) {
+                best = Some((c.id, c.is_bus(), hit));
             }
         }
     }
-    best.map(|b| b.0)
+    best.map(|b| (b.0, b.1))
 }
 
 fn ray_box(b: &omsi_sim::collision::Obb, o: glam::DVec3, d: glam::DVec3) -> Option<f64> {
@@ -179,9 +180,10 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
     let c = app
         .session
         .traffic
-        .as_ref()
-        .and_then(|t| t.cars.iter().find(|c| c.id == id))
+        .as_mut()
+        .and_then(|t| t.cars.iter_mut().find(|c| c.id == id))
         .ok_or_else(|| anyhow::anyhow!("the bus has left"))?;
+    c.prepare_for_player();
     let v = &c.vehicle;
     let bus = omsi_lan::game::content_relative(&v.ty.def.path, &app.args.root);
     let paint = v
@@ -205,29 +207,7 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
         paint,
         hof,
     );
-    let p = &v.ty.program;
-    args.situation_vars = p
-        .var_names
-        .iter()
-        .enumerate()
-        .map(|(i, n)| {
-            (
-                n.clone(),
-                v.state.vars.get(i).copied().unwrap_or(0.0) as f32,
-            )
-        })
-        .collect();
-    args.situation_strvars = p
-        .str_var_names
-        .iter()
-        .enumerate()
-        .map(|(i, n)| {
-            (
-                n.clone(),
-                v.state.str_vars.get(i).cloned().unwrap_or_default(),
-            )
-        })
-        .collect();
+    as_it_is(&mut args, v);
     let tour = app
         .session
         .schedule
@@ -270,6 +250,10 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
         speed * 3.6
     );
     app.session.placed.push(q);
+    if let Some((_, depot)) = app.session.depot_given.take_if(|g| g.0 == id) {
+        app.record_depot_bus();
+        app.args.depot = Some(depot);
+    }
     app.take_placed(app.session.placed.len() - 1);
     let Some((line, tour, trip)) = tour else {
         app.service_msg = Some((omsi_ui::tr("You have control of the bus").into_owned(), 4.0));
@@ -296,6 +280,14 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
         .unwrap_or(0);
     crate::game_lists::start_duty_at(app, &line, &tour, pos, chosen);
     Ok(())
+}
+
+/// `args` place `v` again just as it is: its scripts, its coupled cars, its odometer, its dirt.
+fn as_it_is(args: &mut crate::cli::Args, v: &omsi_sim::VehicleInstance) {
+    (args.situation_vars, args.situation_strvars) = v.script_state();
+    args.situation_cars = v.car_states();
+    args.situation_odometer_km = Some(v.odometer_km());
+    args.dirt = Some(v.dirt);
 }
 
 #[cfg(test)]

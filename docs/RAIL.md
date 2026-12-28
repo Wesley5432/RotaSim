@@ -200,7 +200,7 @@ name.
 
 ### With Realistic road physics
 
-With **Realistic road physics** on (see [below](#realistic-road-physics)):
+With the realistic road model (developer flag only, see [below](#realistic-road-physics)):
 
 * A raised pantograph rises until its head meets the contact wire and stops there. The head's
   travel is measured on the model.
@@ -377,15 +377,12 @@ breaks: the log says so and the brakes come on.
 
 ## Realistic road physics
 
-**Realistic road physics** is on by default: a bus corners on slip-angle tyres like a
-heavy bus - progressive understeer, no sudden slide when the grip runs out - instead of
-OMSI 2's rule that the body follows its wheels exactly until the grip is passed. Turn it
-off in the launcher under **Settings → Gameplay → Simulation**, or in the game's options
-window, to get OMSI 2's own physics back. It is stored as `realistic_road_physics` in
-`settings.cfg`; files older than version 6 carried the old off default for everybody and
-are read as on once, after which turning it off again keeps it off.
+Buses use OMSI 2's own physics. The **Realistic road physics** setting is withdrawn for now (it
+drove far from OMSI 2 on ice and snow): the launcher and the game's options no longer offer it,
+and a `realistic_road_physics=1` left in `settings.cfg` by an older build is ignored. The model
+stays for development only, behind the developer flag `OMSI_REALISTIC_ROAD=1`.
 
-With it on, everything comes from the vehicle's own file and the map:
+With the flag, everything comes from the vehicle's own file and the map:
 
 * **Wind.** The weather's wind acts on the bus: a crosswind leans and pushes it, a headwind
   slows it. Air density other than 1.2 kg/m³ counts too. Drag the vehicle's scripts already apply
@@ -396,8 +393,20 @@ With it on, everything comes from the vehicle's own file and the map:
 * **Road roughness** by surface after ISO 8608. Cobbles, gravel, grass and the joints of an old
   concrete-slab road shake the bus. The rear axle drives over what the front axle drove over.
 * **Slip-angle tyres.** Side forces come from the slip angle (relaxation length 0.9 tyre radii,
-  cornering stiffness 9 per radian of load - a radial bus tyre's 8-10, not a car tyre's -
-  friction ellipse with the longitudinal force), instead of OMSI's "follows its wheels" rule.
+  cornering stiffness 14 per radian of load, friction ellipse with the longitudinal force),
+  instead of OMSI's "follows its wheels" rule.
+* **Sliding wheels.** A locked or spinning wheel rubs mu N against the way it slides, along and
+  across together, and its own turning takes the same force back. A rear axle locked on ice
+  swaps ends at the rate a single-track model with the same data gives, not faster.
+* **Braked tyres that stand.** A braked tyre that stands holds on to its point of the road on the
+  spring of its tread (twice as stiff along the tyre as across) and slides only beyond its grip, so
+  a parked bus neither creeps nor turns with its wheels turned. With the setting off, a braked bus
+  that stands is held as a whole, as in OMSI 2.
+* **The joint of an articulated bus.** The rear section, a rigid body of its own in both models,
+  is held at the front by a ball joint that acts on both sections alike, its roll the front's and
+  its angles within `[coupling_front_character]`. (Omsi.exe sets the rear section at the coupling
+  after its own step and hands the front the force one simulation step late, which makes the bus
+  shake under full braking.)
 
 For rail vehicles the same setting turns on the pantograph contact and the body on its springs
 (see [Pantographs](#with-realistic-road-physics)).

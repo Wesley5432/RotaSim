@@ -7,7 +7,7 @@ mod auxiliary;
 mod fallbacks;
 mod open;
 mod timers;
-mod upscaler_device;
+pub(crate) mod upscaler_device;
 pub use auxiliary::with_auxiliary_renderer;
 pub(crate) use auxiliary::{
     AdapterBool, auxiliary_context, update_ceiling, with_auxiliary_context,
@@ -34,6 +34,10 @@ pub(crate) static CEILING: std::sync::Mutex<Option<crate::gpu_memory::Ceiling>> 
 
 pub fn ceiling() -> Option<crate::gpu_memory::Ceiling> {
     update_ceiling(|c| *c)
+}
+
+pub fn gpu_error_count() -> u64 {
+    crate::pipelines::errors::GPU_ERRORS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// The device runs on OpenGL (set in `Renderer::new`).
@@ -767,3 +771,6 @@ impl TrackedTexture for wgpu::Device {
         self.create_texture(d)
     }
 }
+
+mod shadow_budget;
+pub(crate) use shadow_budget::ShadowBudget;
