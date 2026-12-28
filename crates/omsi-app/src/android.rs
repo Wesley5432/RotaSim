@@ -29,7 +29,7 @@ fn android_main(app: AndroidApp) {
     crate::view_sync::install_sim_decoder();
     crate::startup::install_scene_settings();
     // an error is also written where a person finds it without a computer:
-    // openOMSI/crash.log (or Android/data/org.openomsi.game/files/crash.log)
+    // openOMSI/crash.log (or Android/data/io.github.wesley5432.rotasim/files/crash.log)
     let crash_files: Vec<PathBuf> = [Some(PathBuf::from(SHARED)), app.external_data_path()].into_iter().flatten().map(|d| d.join("crash.log")).collect();
     std::panic::set_hook(Box::new(move |info| {
         // (one the renderer catches - a graphics interface it cannot open, the next one is
@@ -43,13 +43,11 @@ fn android_main(app: AndroidApp) {
         let text = format!("the game stopped on an error (build {BUILD}): {info}\n{backtrace}");
         log::error!("{text}");
         omsi_platform::diagnostics::panicked(omsi_platform::diagnostics::panic_report(info, &backtrace));
-        // (the content folder, once it is chosen: the Google Play build's is not SHARED)
-        let content = omsi_cfg::flags::OMSI_CONTENT.live_os().map(|d| PathBuf::from(d).join("crash.log"));
-        for f in crash_files.iter().chain(&content) {
+        for f in &crash_files {
             let _ = std::fs::write(f, &text);
         }
     }));
-    log::info!("openOMSI {VERSION} for Android, build {BUILD}");
+    log::info!("RotaSim {VERSION} for Android, build {BUILD}");
     log::info!("device: {} {} (Android {}, API {})", prop("ro.product.manufacturer"), prop("ro.product.model"), prop("ro.build.version.release"), prop("ro.build.version.sdk"));
     // the Java activity (OmsiActivity) for the calls into it: ndk_context's context is the
     // Application, which has none of the activity's methods
@@ -82,22 +80,15 @@ fn android_main(app: AndroidApp) {
     rescue_update();
     // the content folder (mods, archives, screenshots): on the shared storage when the
     // app may write there, else in the app's own folder on it
-    // (Google Play refuses a game access to all files: its build keeps to the app's own folder
-    // in Android/data, which a computer reaches over USB and the Files app through FilesProvider; Android/media
-    // is policed by the media provider)
-    let shared = if omsi_platform::updater::STORE_BUILD { content_folder().unwrap_or_default() } else { PathBuf::from(SHARED) };
+    let shared = PathBuf::from(SHARED);
     let content = if std::fs::create_dir_all(&shared).is_ok() && is_writable(&shared) {
         shared
     } else {
-        log::warn!("{} cannot be written (no access to the storage yet): the content folder is the app's own", shared.display());
+        log::warn!("{SHARED} cannot be written (no access to the storage yet): the content folder is the app's own");
         app.external_data_path().unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()))
     };
     unsafe { std::env::set_var("OMSI_CONTENT", &content) };
-    let legacy = content.to_string_lossy().contains("/Android/media/");
-    if legacy {
-        log::warn!("content in {} (Play install from before the move): {}", content.display(), MOVE_TO_DATA.trim());
-    }
-    let _ = std::fs::write(content.join("README.txt"), if legacy { format!("{README}\n{MOVE_TO_DATA}") } else { README.to_string() });
+    let _ = std::fs::write(content.join("README.txt"), README);
     // (beside the start, not before it: a folder read and a file written for each of the
     // content folder's folders, on a slow card storage while the screen stayed empty)
     {
@@ -202,7 +193,7 @@ fn init_log() {
     let _ = std::fs::rename(&now, &prev);
     let file = std::fs::File::create(&now).ok();
     let logger = TeeLogger {
-        system: android_logger::AndroidLogger::new(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("openOMSI")),
+        system: android_logger::AndroidLogger::new(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("RotaSim")),
         file: std::sync::Mutex::new(file),
     };
     if log::set_boxed_logger(Box::new(logger)).is_ok() {
@@ -246,7 +237,7 @@ impl log::Log for TeeLogger {
 
 /// A system property (`ro.product.model` ...), for the log's first lines.
 #[rustfmt::skip]
-pub(crate) fn prop(name: &str) -> String {
+fn prop(name: &str) -> String {
     unsafe extern "C" {
         fn __system_property_get(name: *const std::ffi::c_char, value: *mut std::ffi::c_char) -> i32;
     }
@@ -256,17 +247,6 @@ pub(crate) fn prop(name: &str) -> String {
         return String::new();
     }
     unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) }.to_string_lossy().into_owned()
-}
-
-/// The phone's heat (see `omsi_platform::heat`) and whether the battery saver is on.
-#[rustfmt::skip]
-pub(crate) fn thermal() -> (&'static str, bool) {
-    let saver = with_activity(|env, activity| {
-        let service = env.new_string("power")?;
-        let power = env.call_method(activity, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &[(&service).into()])?.l()?;
-        env.call_method(&power, "isPowerSaveMode", "()Z", &[])?.z()
-    }).unwrap_or(false);
-    (omsi_platform::heat::status(), saver)
 }
 
 /// When the app's previous run closed while a drive was going (a game started from the
@@ -341,7 +321,7 @@ pub(crate) fn hide_content_from_gallery() {
 }
 
 fn is_writable(dir: &Path) -> bool {
-    let probe = dir.join(".openomsi-write-test");
+    let probe = dir.join(".rotasim-write-test");
     let ok = std::fs::write(&probe, b"x").is_ok();
     let _ = std::fs::remove_file(&probe);
     ok
@@ -355,12 +335,6 @@ Mods: copy them into openOMSI/Mods (they are installed when the launcher opens),
 a folder or a .zip, .7z or .rar from the launcher's Mods page. Screenshots are written to openOMSI/Screenshots.\n\
 The folders here hold a .nomedia file so that the gallery leaves the game's textures alone:\n\
 they are not photos - deleting them breaks buses and maps.\n";
-
-/// For a Play install from before its folder moved to Android/data (`OmsiActivity.contentFolder`).
-const MOVE_TO_DATA: &str = "This folder is the one openOMSI used before it moved to Android/data/org.openomsi.game/files.\n\
-It is still read while that folder's OMSI 2 has no map, but Android may refuse the game some textures here.\n\
-To move: from a computer over USB, copy everything in this folder into Android/data/org.openomsi.game/files,\n\
-start openOMSI once to check the maps are there, then delete this folder.\n";
 
 /// The launcher page, or the game in the window under it.
 struct Shell {
@@ -379,7 +353,7 @@ impl Shell {
             return;
         }
         self.prepared = true;
-        if let Err(e) = prepare(Args::parse_from(["openomsi"]), true) {
+        if let Err(e) = prepare(Args::parse_from(["rotasim"]), true) {
             log::error!("{e:#}");
         }
         if let Some(content) = crate::startup::content_dir() {
@@ -405,10 +379,6 @@ impl Shell {
             // (the launcher page over the window again)
             crate::android_launcher::session_ended();
             self.spare = window;
-            return;
-        }
-        // (an OMSI_AUTOSTART duty waits for the page, which would otherwise come up over it)
-        if omsi_cfg::flags::OMSI_AUTOSTART.is_set() && !crate::android_launcher::page_ready() {
             return;
         }
         let Some(line) = omsi_launcher_lib::take_in_process_launch() else { return };
@@ -441,19 +411,18 @@ impl Shell {
             log::warn!("the last run closed in the middle of a drive: this one starts with safer graphics{}", if vulkan { " on OpenGL" } else { "" });
         }
         log::info!("starting the game: {}", line.join(" "));
-        let argv: Vec<String> = std::iter::once("openomsi".to_string()).chain(line).collect();
+        let argv: Vec<String> = std::iter::once("rotasim".to_string()).chain(line).collect();
         let args = match Args::try_parse_from(&argv) {
             Ok(a) => a,
             Err(e) => {
                 log::error!("the launcher's command line: {e}");
-                crate::android_launcher::session_ended();
                 return;
             }
         };
         // (before the map is read, which takes the most memory of the whole start)
         crate::android_launcher::preview_rests(true);
         let game = prepare(args, false).and_then(|p| match p {
-            Some(args) => make_app(args),
+            Some((args, server)) => make_app(args, server),
             None => Ok(None),
         });
         let mut app = match game {
@@ -463,14 +432,12 @@ impl Shell {
                     log::error!("the game could not start: {e:#}");
                 }
                 crate::android_launcher::preview_rests(false);
-                crate::android_launcher::session_ended();
                 return;
             }
         };
         let window = self.spare.take();
         app.create_window(event_loop, window);
         self.game = Some(Box::new(app));
-        crate::android_launcher::launched();
     }
 }
 
@@ -487,9 +454,8 @@ impl ApplicationHandler for Shell {
 
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         // (the system may end an app in the background without a word: see
-        // `previous_run_crash`, and the bus whose preview is being read)
+        // `previous_run_crash`)
         log::info!("app in the background");
-        crate::launcher::showroom::clear_placing_mark();
         if let Some(g) = self.game.as_mut() {
             g.suspended(event_loop);
         }
@@ -528,7 +494,8 @@ impl ApplicationHandler for Shell {
     }
 
     fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
-        crate::memory::system_short_of_memory(self.game.as_deref());
+        log::warn!("the system is short of memory");
+        crate::memory::release_free_memory();
     }
 
     fn exiting(&mut self, event_loop: &ActiveEventLoop) {
@@ -612,7 +579,7 @@ fn tilt_thread() {
     // the sensor live as long as the thread (the program)
     unsafe {
         let looper = ALooper_prepare(0);
-        let manager = ASensorManager_getInstanceForPackage(c"org.openomsi.game".as_ptr());
+        let manager = ASensorManager_getInstanceForPackage(c"org.rotasim.game".as_ptr());
         if manager.is_null() {
             log::warn!("tilt steering: no sensor manager");
             return;
@@ -726,6 +693,17 @@ pub(crate) fn safe_insets() -> (f32, f32, f32, f32) {
     crate::platform::unpack_insets(packed)
 }
 
+/// RotaSim: how hot the phone is: Android's thermal status (0 none .. 6 shutdown, at least 1
+/// in battery saver) and how near it is to throttling hard in 10 s (1 = there; None where
+/// the system cannot say). None when Java is out of reach.
+#[rustfmt::skip]
+pub(crate) fn thermal() -> Option<(i32, Option<f32>)> {
+    let status = with_activity(|env, activity| env.call_method(activity, "thermalStatus", "()I", &[])?.i())?;
+    let headroom = with_activity(|env, activity| env.call_method(activity, "thermalHeadroom", "()F", &[])?.f())
+        .filter(|h| h.is_finite());
+    (status >= 0).then_some((status, headroom))
+}
+
 /// Ask for the microphone (voice chat) if it is not allowed yet.
 #[rustfmt::skip]
 pub(crate) fn request_microphone() {
@@ -760,15 +738,6 @@ fn with_activity<R>(f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> 
     }
     std::mem::forget(activity);
     r.ok()
-}
-
-#[rustfmt::skip]
-fn content_folder() -> Option<PathBuf> {
-    let dir = with_activity(|env, activity| {
-        let s: jni::objects::JString = env.call_method(activity, "contentFolder", "()Ljava/lang/String;", &[])?.l()?.into();
-        Ok(String::from(env.get_string(&s)?))
-    })?;
-    (!dir.is_empty()).then(|| PathBuf::from(dir))
 }
 
 /// Hand the downloaded APK to the system's package installer (`OmsiActivity.installApk`):
@@ -828,7 +797,7 @@ pub(crate) fn set_clipboard(text: &str) -> bool {
         if manager.is_null() {
             return Err(jni::errors::Error::NullPtr("ClipboardManager"));
         }
-        let label = env.new_string("openOMSI")?;
+        let label = env.new_string("RotaSim")?;
         let s = env.new_string(&t)?;
         let clip = env
             .call_static_method(

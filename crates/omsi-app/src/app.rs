@@ -1109,7 +1109,7 @@ impl App {
                 );
                 self.service_msg = Some(("The graphics driver reset the card: the game started again with lighter graphics for this drive. Settings → Graphics keeps yours for the next start.".into(), 12.0));
             } else if crate::gpu_lost::remembered() {
-                self.service_msg = Some(("These graphics settings made the driver reset the card in two drives: lighter graphics until one of them is changed in Settings → Graphics.".into(), 12.0));
+                self.service_msg = Some(("These graphics settings made the driver reset the card in two drives: lighter graphics for a few starts, then yours are tried again (or change one in Settings → Graphics).".into(), 12.0));
             }
             omsi_lan::game::drive_started(
                 &self.args.lan_config(),

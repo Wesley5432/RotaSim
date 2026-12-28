@@ -66,7 +66,7 @@ pub extern "C" fn openomsi_ios_main() {
         }
     }));
     init_log();
-    log::info!("openOMSI {VERSION} for iOS, build {BUILD}");
+    log::info!("RotaSim {VERSION} for iOS, build {BUILD}");
     log::info!("home {}, content {}", home.display(), content.display());
     let _ = std::fs::write(content.join("README.txt"), README);
     // `openOMSI/env.txt`: the OMSI_* switches a computer takes from its environment, one
@@ -209,14 +209,13 @@ struct Shell {
 #[rustfmt::skip]
 fn new_window(event_loop: &ActiveEventLoop) -> Option<Arc<Window>> {
     let attrs = Window::default_attributes()
-        .with_title("openOMSI")
+        .with_title("RotaSim")
         // (the game's own controls reach the edges: the system's swipes there wait for a
         // second swipe, and the home bar keeps out of the picture)
         .with_prefers_home_indicator_hidden(true)
         .with_prefers_status_bar_hidden(true)
         .with_preferred_screen_edges_deferring_system_gestures(winit::platform::ios::ScreenEdge::ALL)
-        // (a drive is across on an iPad too: the cab and the touch controls are laid out so)
-        .with_valid_orientations(ValidOrientations::Landscape);
+        .with_valid_orientations(if crate::apple::is_phone() { ValidOrientations::Landscape } else { ValidOrientations::LandscapeAndPortrait });
     let window = match event_loop.create_window(attrs) {
         Ok(w) => Arc::new(w),
         Err(e) => {
@@ -254,9 +253,7 @@ impl Shell {
         }
         let Some(line) = omsi_launcher_lib::take_in_process_launch() else { return };
         log::info!("starting the game: {}", line.join(" "));
-        // (here as well: `OMSI_AUTOSTART` does not come through the launcher)
-        crate::apple_bridge::game_starting();
-        let mut argv: Vec<String> = std::iter::once("openomsi".to_string()).chain(line).collect();
+        let mut argv: Vec<String> = std::iter::once("rotasim".to_string()).chain(line).collect();
         // (`OMSI_APPLE_EXIT_AFTER=secs`: the session ends by itself, for checking the way back
         // to the launcher without a person at it)
         if let Ok(s) = std::env::var("OMSI_APPLE_EXIT_AFTER") {
@@ -271,7 +268,7 @@ impl Shell {
             }
         };
         let game = prepare(args, false).and_then(|p| match p {
-            Some(args) => make_app(args),
+            Some((args, server)) => make_app(args, server),
             None => Ok(None),
         });
         let mut app = match game {
@@ -344,12 +341,30 @@ impl ApplicationHandler for Shell {
     }
 
     fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
-        crate::memory::system_short_of_memory(self.game.as_deref());
+        log::warn!("the system is short of memory");
+        crate::memory::release_free_memory();
     }
 
     fn exiting(&mut self, event_loop: &ActiveEventLoop) {
         if let Some(g) = self.game.as_mut() {
             g.exiting(event_loop);
         }
+    }
+}
+
+/// RotaSim: how hot the iPhone or iPad is: `NSProcessInfo.thermalState` (0 nominal, 1 fair,
+/// 2 serious, 3 critical) and whether Low Power Mode is on.
+pub(crate) fn thermal() -> Option<(isize, bool)> {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+    let class = AnyClass::get(c"NSProcessInfo")?;
+    // SAFETY: +[NSProcessInfo processInfo] returns the process's shared object (never nil),
+    // and its thermalState (NSInteger) and isLowPowerModeEnabled (BOOL) take no arguments
+    unsafe {
+        let info: *mut AnyObject = msg_send![class, processInfo];
+        let info = info.as_ref()?;
+        let state: isize = msg_send![info, thermalState];
+        let low: bool = msg_send![info, isLowPowerModeEnabled];
+        Some((state, low))
     }
 }

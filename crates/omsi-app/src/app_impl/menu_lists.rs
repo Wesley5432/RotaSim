@@ -6,6 +6,9 @@ use super::*;
 impl App {
     /// Show one of the menu's lists in the chooser (see `game_lists`).
     pub(crate) fn open_list(&mut self, kind: crate::game_lists::ListKind) {
+        if matches!(kind, crate::game_lists::ListKind::GraphicsConfirm(_)) {
+            crate::game_lists::arm_graphics_confirmation(self);
+        }
         crate::game_lists::forget_page_titles(self);
         // (a search belongs to its list; `chooser_pick` has taken the kind when it goes on)
         if self.menus.list_kind.as_ref().is_some_and(|k| *k != kind) {
@@ -55,17 +58,11 @@ impl App {
         } else {
             0
         });
-        if let Some(k) = crate::game_lists::place_list::start(self) {
-            self.menus.chooser = Some(k);
-        }
     }
 
     /// Left or Right on line `k` of a list, or a click on the arrows round its value: its
     /// setting one step down (`-`) or up (`+`), see `game_lists::ADJUST`; other lines stay.
     pub(crate) fn chooser_adjust(&mut self, k: usize, dir: &str) {
-        if crate::game_lists::place_list::fold(self, k, dir == "+") {
-            return;
-        }
         let Some(action) = self
             .menus
             .admin_list
@@ -457,17 +454,6 @@ impl App {
             KeyCode::Enter | KeyCode::NumpadEnter => {
                 if let Some(t) = self.menus.menu_edit.take() {
                     crate::platform::text_input(self.window.as_deref(), false);
-                    // (the plate typed for a vehicle being placed: it is placed now, #3003)
-                    if let Some(crate::game_lists::ListKind::PlacePlate(bus, paint, hof)) =
-                        self.menus.list_kind.clone()
-                    {
-                        // (the list goes, as when one of its lines is picked)
-                        self.menus.admin_list = None;
-                        self.menus.list_kind = None;
-                        self.menus.chooser = None;
-                        crate::game_lists::place_plate::place(self, &bus, &paint, &hof, &t);
-                        return;
-                    }
                     if matches!(
                         self.menus.list_kind,
                         Some(crate::game_lists::ListKind::SaveSlots)
@@ -480,7 +466,6 @@ impl App {
                     } else {
                         crate::game_lists::set_route_by_hand(self, &t);
                     }
-                    self.close_list();
                     self.close_game_menu();
                 }
                 return;
@@ -524,9 +509,7 @@ impl App {
         if !matches!(
             self.menus.list_kind,
             Some(
-                crate::game_lists::ListKind::RouteNumbers
-                    | crate::game_lists::ListKind::SaveSlots
-                    | crate::game_lists::ListKind::PlacePlate(..)
+                crate::game_lists::ListKind::RouteNumbers | crate::game_lists::ListKind::SaveSlots
             )
         ) || self.menus.menu_edit.is_none()
         {
@@ -591,7 +574,6 @@ impl App {
                 let t = self.clock.time;
                 let day_start = t - t.rem_euclid(86400.0);
                 self.shift_clock(day_start + (h * 3600 + m * 60 + sec) as f64 - t);
-                crate::admin::waiting_people_for_the_time(self);
                 self.service_msg = Some((
                     omsi_ui::i18n::tr_fill(
                         "Clock: {time}",
@@ -644,7 +626,6 @@ impl App {
     pub(crate) fn close_list(&mut self) {
         self.shell.clear_bus_preview();
         self.shell.ui.dismiss_popups();
-        self.menus.graphics_popup = None;
         // A programmatic close cannot silently keep an unconfirmed graphics preview.
         if self.menus.graphics_before.is_some() {
             crate::game_lists::cancel_graphics_changes(self);
@@ -862,7 +843,6 @@ impl App {
                 Some(
                     crate::game_lists::ListKind::RouteNumbers
                         | crate::game_lists::ListKind::SaveSlots
-                        | crate::game_lists::ListKind::PlacePlate(..)
                 )
             ) {
                 self.route_edit_key(code);
@@ -922,7 +902,25 @@ impl App {
                 }
             }
             KeyCode::Escape if self.menus.graphics_before.is_some() => {
-                crate::game_lists::open_graphics_popup(self);
+                let kind = self.menus.list_kind.clone();
+                match kind {
+                    Some(crate::game_lists::ListKind::GraphicsConfirm(tab)) => {
+                        crate::game_lists::cancel_graphics_changes(self);
+                        self.open_list(crate::game_lists::ListKind::Options(tab));
+                    }
+                    Some(crate::game_lists::ListKind::Options(tab)) => {
+                        self.open_list(crate::game_lists::ListKind::GraphicsConfirm(tab));
+                    }
+                    _ => {
+                        self.open_list(crate::game_lists::ListKind::GraphicsConfirm(
+                            crate::game_lists::tab_of(
+                                self,
+                                crate::game_lists::ListKind::Options(0),
+                                "Graphics",
+                            ),
+                        ));
+                    }
+                }
             }
             KeyCode::Escape => {
                 if self.menus.tours_list() {
@@ -931,7 +929,6 @@ impl App {
                     self.menus.chooser = None;
                     self.menus.admin_list = None;
                     self.menus.list_kind = None;
-                    self.forget_search();
                 }
             }
             KeyCode::ArrowUp | KeyCode::KeyW => {
@@ -1020,7 +1017,7 @@ impl App {
     }
 
     /// The drop-down's chosen entry is in view.
-    pub(crate) fn dd_reveal(&mut self) {
+    fn dd_reveal(&mut self) {
         let rows = self.ui.as_ref().map(|u| u.dd_rows).unwrap_or(8).max(1);
         if let Some(d) = self.menus.dropdown.as_mut() {
             if d.sel < d.top {
@@ -1162,7 +1159,6 @@ impl App {
             let Some((_, action)) = list.get(k).cloned() else {
                 return;
             };
-            crate::game_lists::place_list::remember(self, &kind, k, &action);
             match crate::game_lists::run(self, &kind, &action) {
                 Some(next) => {
                     let keep = next == kind;

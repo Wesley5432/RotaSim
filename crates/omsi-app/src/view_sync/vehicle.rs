@@ -83,7 +83,7 @@ pub fn sync_vehicle_part(
             part.text_textures[i].pending.take(),
         ) {
             let d = &part.text_textures[i].def;
-            renderer.update_texture_mips_rebound(
+            renderer.update_texture_mips(
                 scene,
                 *tex,
                 &Image {
@@ -135,11 +135,7 @@ fn upload_script_texture(
     };
     if !st.mipmaps {
         renderer.update_texture(scene, tex, &img);
-    } else if if st.page {
-        renderer.update_page_texture(scene, tex, &img)
-    } else {
-        renderer.update_texture_mips(scene, tex, &img)
-    } {
+    } else if renderer.update_texture_mips(scene, tex, &img) {
         rebound.push(tex);
     }
     n
@@ -331,26 +327,16 @@ pub(crate) fn sync_materials(
             if freetex_key_is(f.current.as_deref(), current, None) {
                 continue;
             }
+            changed = true;
             let name = current.to_ascii_lowercase();
-            if f.waits_for(&name) {
-                continue;
-            }
             if !f.pictures.contains_key(&name) {
+                let dirs: Vec<&Path> = f.dirs.iter().map(|p| p.as_path()).collect();
                 let found = if let Some(remote) = f.remote {
                     remote
                 } else if current.is_empty() {
                     None
                 } else {
-                    let current = current.to_owned();
-                    let (wanted, folders) = (current.clone(), f.dirs.clone());
-                    if f.read_ahead(&name, move || {
-                        let dirs: Vec<&Path> = folders.iter().map(|p| p.as_path()).collect();
-                        find_vehicle_freetex(&wanted, &dirs)
-                    }) {
-                        continue;
-                    }
-                    let dirs: Vec<&Path> = f.dirs.iter().map(|p| p.as_path()).collect();
-                    let resolved = find_vehicle_freetex(&current, &dirs);
+                    let resolved = find_vehicle_freetex(current, &dirs);
                     if resolved.is_none() {
                         log::warn!(
                             "vehicle [matl_freetex] '{}' = {:?}: texture not found",
@@ -362,7 +348,6 @@ pub(crate) fn sync_materials(
                 };
                 f.pictures.insert(name.clone(), found);
             }
-            changed = true;
             f.image = f.pictures.get(&name).copied().flatten();
             f.current = Some(name);
         }
@@ -580,34 +565,30 @@ pub fn sync_vehicle_textures(
         |li| interior_lamp_on(&vehicle.ty, li, |n| vehicle.var(n)),
         render,
     );
-    let _ = vehicle.update_text_textures();
-    let mut rebound = Vec::new();
-    for (i, text) in vehicle.text_textures.iter_mut().enumerate() {
-        if text.pending.is_none() {
-            continue;
-        }
-        let Some(Some(tex)) = render.text_textures.get(i) else {
-            text.pending = None;
-            continue;
-        };
-        if let Some(img) = text.pending.take() {
-            let d = &text.def;
-            let img = Image {
-                width: d.width.max(1) as u32,
-                height: d.height.max(1) as u32,
-                rgba: img,
-                has_alpha: true,
-            };
-            if renderer.update_texture_mips(scene, *tex, &img) {
-                rebound.push(*tex);
-            }
+    for i in vehicle.update_text_textures() {
+        if let (Some(Some(tex)), Some(img)) = (
+            render.text_textures.get(i),
+            vehicle.text_textures[i].pending.take(),
+        ) {
+            let d = &vehicle.text_textures[i].def;
+            renderer.update_texture_mips(
+                scene,
+                *tex,
+                &Image {
+                    width: d.width.max(1) as u32,
+                    height: d.height.max(1) as u32,
+                    rgba: img,
+                    has_alpha: true,
+                },
+            );
         }
     }
+    let mut rebound = Vec::new();
     for (i, st) in vehicle.host.script_textures.iter_mut().enumerate() {
         // (far away what the scripts redraw goes up every half second: `displays_far`)
         if !render.displays_far {
             if let Some(Some(tex)) = render.script_textures.get(i) {
-                if *budget == 0 || !st.has_pending_upload() {
+                if *budget == 0 {
                     continue;
                 }
                 *budget = budget.saturating_sub(upload_script_texture(

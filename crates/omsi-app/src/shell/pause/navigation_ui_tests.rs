@@ -34,7 +34,6 @@ fn view(rail: &[MenuLine]) -> PauseView<'_> {
             driver: "Driver".into(),
         },
         online: Default::default(),
-        graphics_popup: None,
     }
 }
 

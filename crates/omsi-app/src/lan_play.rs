@@ -63,14 +63,13 @@ pub(crate) fn publish_vehicles(root: PathBuf, only: Vec<String>) {
 /// instead, and the tag stays visible across the map.
 pub(crate) fn name_tags(
     game: &LanGame,
-    session: Option<&omsi_net::LanSession>,
     cam: &omsi_render::Camera,
     width: f32,
     height: f32,
     rig: Option<&omsi_render::TripleScreen>,
     speaks: &dyn Fn(&str, u32) -> bool,
     on_radio: &dyn Fn(&str, u32) -> bool,
-) -> Vec<((f32, f32), String, String, f32, bool)> {
+) -> Vec<((f32, f32), String, String, f32)> {
     let views: Vec<_> = if let Some(rig) = rig {
         rig.views(cam, width as u32, height as u32)
             .iter()
@@ -87,19 +86,6 @@ pub(crate) fn name_tags(
             width,
         )]
     };
-    let project = |p: DVec3| {
-        views.iter().find_map(|(vp, offset, panel_width)| {
-            let c = *vp * (p - cam.position).as_vec3().extend(1.0);
-            if c.w <= 0.1 {
-                return None;
-            }
-            let (x, y) = (c.x / c.w, c.y / c.w);
-            let limit = if rig.is_some() { 1.0 } else { 1.2 };
-            (x.abs() <= limit && y.abs() <= 1.2)
-                .then_some((offset + (x + 1.0) * 0.5 * panel_width, y))
-        })
-    };
-
     let mut tags = Vec::new();
     for r in game
         .remotes
@@ -126,7 +112,16 @@ pub(crate) fn name_tags(
         if d > 450.0 && !radio {
             continue;
         }
-        let Some((screen_x, y)) = project(p) else {
+        let Some((screen_x, y)) = views.iter().find_map(|(vp, offset, panel_width)| {
+            let c = *vp * (p - cam.position).as_vec3().extend(1.0);
+            if c.w <= 0.1 {
+                return None;
+            }
+            let (x, y) = (c.x / c.w, c.y / c.w);
+            let limit = if rig.is_some() { 1.0 } else { 1.2 };
+            (x.abs() <= limit && y.abs() <= 1.2)
+                .then_some((offset + (x + 1.0) * 0.5 * panel_width, y))
+        }) else {
             continue;
         };
         let speaking = !radio && speaks(&r.name, r.last.id);
@@ -143,14 +138,7 @@ pub(crate) fn name_tags(
         } else {
             (1.0 - ((d as f32 - 300.0) / 150.0)).clamp(0.0, 1.0)
         };
-        let verified = session.is_some_and(|lan| lan.official_player(r.last.id, &r.name));
-        tags.push((
-            (screen_x, (1.0 - y) * 0.5 * height),
-            name,
-            sub,
-            alpha,
-            verified,
-        ));
+        tags.push(((screen_x, (1.0 - y) * 0.5 * height), name, sub, alpha));
     }
     tags
 }
@@ -163,7 +151,7 @@ mod tests {
     #[test]
     fn a_hosts_natural_weather_or_cycle_is_taken_without_a_file() {
         use clap::Parser;
-        let full = crate::cli::Args::parse_from(["openomsi"]);
+        let full = crate::cli::Args::parse_from(["rotasim"]);
         let args = full.lan_config();
         let host = AppLanHost {
             args: &full,

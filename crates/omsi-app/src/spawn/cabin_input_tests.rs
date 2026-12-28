@@ -1,6 +1,6 @@
 use super::*;
 
-pub(crate) fn player() -> Player {
+fn player() -> Player {
     // A bounded control, like an authored door with physical end stops.
     let mut vehicle = crate::schedule::tests::script_test_vehicle(
         "{trigger:knob_drag}\n(L.L.value) (L.S.mouse_y) 100 / + 0 max 1 min (S.L.value)\n{end}\n\
@@ -88,7 +88,7 @@ fn desktop_click_keeps_endpoint_fallback_and_precise_cancel_stops_it() {
 #[test]
 fn desktop_escape_finishes_pending_drag_and_keeps_endpoint_fallback() {
     use clap::Parser;
-    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    let mut app = crate::assemble_app(crate::Args::parse_from(["rotasim"]), Default::default());
     app.player = Some(player());
     app.input.dragging = true;
     app.input.drag_delta = (0.0, 0.5);
@@ -116,7 +116,7 @@ fn automatically_moving_control() -> Player {
 #[test]
 fn desktop_escape_preserves_an_auto_drag_until_it_finishes() {
     use clap::Parser;
-    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    let mut app = crate::assemble_app(crate::Args::parse_from(["rotasim"]), Default::default());
     app.player = Some(automatically_moving_control());
     app.open_game_menu();
     assert!(app.player.as_ref().unwrap().auto_drag.is_some());

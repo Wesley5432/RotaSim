@@ -74,10 +74,7 @@ impl App {
     }
 
     fn hover_now(&mut self) {
-        if self.xr.vr_nav_edit.is_some()
-            || self.input.cursor_hidden.is_some()
-            || self.trip_report_shown()
-        {
+        if self.xr.vr_nav_edit.is_some() || self.input.cursor_hidden.is_some() {
             self.menus.hover = None;
             self.menus.hover_part = None;
             self.menus.hover_hand = false;
@@ -138,15 +135,10 @@ impl App {
             (Some(found.clone()), true)
         } else if let (Some(w), Some((o, d, spread))) = (self.world.as_ref(), self.cursor_ray_now())
         {
-            // Only a scenery hit needs a second ray through the entire bus for occlusion.
+            let blocked = self.player.as_ref().and_then(|p| p.opaque_body_hit(o, d));
             if let Some(hit) = w
                 .scenery_object_hit(o, d, crate::input_script::SCENERY_OBJECT_REACH, spread)
-                .filter(|h| {
-                    self.player
-                        .as_ref()
-                        .and_then(|p| p.opaque_body_hit(o, d))
-                        .is_none_or(|t| t >= h.t)
-                })
+                .filter(|h| blocked.map_or(true, |t| t >= h.t))
             {
                 (Some((hit.event, true)), true)
             } else {
@@ -239,12 +231,15 @@ impl App {
     pub(crate) fn set_cursor_kind(&mut self, kind: u8) {
         if kind != self.input.cursor_kind {
             self.input.cursor_kind = kind;
-            // (the mouse steering's blank cursor stays until the cursor is let go: shown then)
-            if self.input.mouse_grab.blanked {
-                return;
-            }
             if let Some(w) = self.window.as_ref() {
-                w.set_cursor(cursor_icon(kind));
+                w.set_cursor(match kind {
+                    5 => winit::window::CursorIcon::Grabbing,
+                    4 => winit::window::CursorIcon::NsResize,
+                    3 => winit::window::CursorIcon::Move,
+                    2 => winit::window::CursorIcon::Crosshair,
+                    1 => winit::window::CursorIcon::Pointer,
+                    _ => winit::window::CursorIcon::Default,
+                });
             }
         }
     }
@@ -274,18 +269,6 @@ impl App {
                 .enumerate()
                 .any(|(i, r)| inside(r) && !self.menu_item_off(i + u.menu_start));
         if clickable { 1 } else { 0 }
-    }
-}
-
-/// The system cursor for a cursor `kind` (`App::set_cursor_kind`).
-pub(crate) fn cursor_icon(kind: u8) -> winit::window::CursorIcon {
-    match kind {
-        5 => winit::window::CursorIcon::Grabbing,
-        4 => winit::window::CursorIcon::NsResize,
-        3 => winit::window::CursorIcon::Move,
-        2 => winit::window::CursorIcon::Crosshair,
-        1 => winit::window::CursorIcon::Pointer,
-        _ => winit::window::CursorIcon::Default,
     }
 }
 

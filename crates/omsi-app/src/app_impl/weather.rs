@@ -183,7 +183,7 @@ impl App {
         if share {
             // (a host: the others take it up with its next clock message)
             if let (Some(l), Some(f)) = (self.net.lan.as_mut(), file.as_ref()) {
-                l.set_weather(&omsi_content::own_weather::told(f));
+                l.set_weather(f);
             }
         }
         log::info!("weather: going over to {file:?} ({name})");
@@ -292,12 +292,21 @@ impl App {
     /// The airport whose report the sync follows: the one chosen, else the one of the weather
     /// in force, else the one nearest the map.
     pub(crate) fn metar_station(&self) -> String {
-        crate::weather_setup::metar_sun::selected_station(
-            &self.settings.metar_station,
-            self.args.weather.as_deref(),
-            &self.args.root,
-            &self.args.map,
-        )
+        if !self.settings.metar_station.is_empty() {
+            return self.settings.metar_station.to_ascii_uppercase();
+        }
+        match self
+            .args
+            .weather
+            .as_deref()
+            .and_then(|w| w.strip_prefix("metar:"))
+        {
+            Some(code) if !code.trim().is_empty() => code.trim().to_ascii_uppercase(),
+            _ => omsi_launcher_lib::nearest_airport(
+                &self.args.root.to_string_lossy(),
+                &self.args.map,
+            ),
+        }
     }
 
     /// Fetch the selected station once, without turning the ten-minute METAR sync on.
@@ -366,46 +375,9 @@ impl App {
         self.set_custom_weather(c);
     }
 
-    /// The weather in force kept as a preset of the player's own ("My weather 1", ...), as
-    /// OMSI 2's weather dialog saves the current one. The launcher gives it another name.
-    pub(crate) fn save_weather_preset(&mut self) {
-        use omsi_content::own_weather::{SaveError, free_name, save};
-        let Some(w) = self.session.weather.as_ref() else {
-            return;
-        };
-        let c = crate::weather_setup::CustomWeather::from_weather(w, 1.0, self.session.wetness);
-        let saved = omsi_cfg::content_dir()
-            .ok_or_else(|| SaveError::Io(std::io::ErrorKind::NotFound.into()))
-            .and_then(|dir| {
-                let name = free_name(&dir, &omsi_ui::tr("My weather"));
-                save(&dir, &name, &c, false).map(|_| name)
-            });
-        let text = match saved {
-            Ok(name) => {
-                log::info!("weather: saved as {name:?}");
-                omsi_ui::i18n::tr_fill_words("Weather saved: {name}", &[("{name}", &name)])
-            }
-            Err(e) => {
-                log::warn!("weather: not saved: {e}");
-                omsi_ui::i18n::tr_fill(
-                    "The weather could not be saved: {e}",
-                    &[("{e}", &e.to_string())],
-                )
-            }
-        };
-        self.service_msg = Some((text, 4.0));
-    }
-
     /// The METAR sync: with it on, the report is downloaded in the background (at once, then
     /// every ten minutes) and the weather goes over to it; `dt` is real seconds.
     pub(crate) fn tick_metar(&mut self, dt: f32) {
-        self.session.sky.metar_sun.update(
-            self.settings.metar_sun_sync && self.net.lan.is_none(),
-            &self.settings.metar_station,
-            self.args.weather.as_deref(),
-            &self.args.root,
-            &self.args.map,
-        );
         if crate::weather_tomorrow::selected(self.args.weather.as_deref()) {
             return;
         }

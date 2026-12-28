@@ -16,22 +16,13 @@ pub(crate) fn script_texture_dir(osn: &Path) -> PathBuf {
 
 /// Write the player's bus's script textures beside the situation `osn` was saved to.
 pub(crate) fn save_script_textures(osn: &Path, vehicle: &omsi_sim::VehicleInstance) {
-    let all: Vec<(&[u8], u32, u32)> = saved_script_textures(vehicle)
+    let all: Vec<(&[u8], u32, u32)> = vehicle
+        .host
+        .script_textures
         .iter()
         .map(|st| (&st.rgba[..], st.width, st.height))
         .collect();
     write_script_textures(osn, &all);
-}
-
-/// The script textures that may be written to disk: none of a bus of an encrypted pack,
-/// whose displays show the pack's pictures.
-pub(crate) fn saved_script_textures(
-    vehicle: &omsi_sim::VehicleInstance,
-) -> &[omsi_sim::scripttex::ScriptTexture] {
-    if omsi_cfg::vfs::is_sealed(&vehicle.ty.def.path) {
-        return &[];
-    }
-    &vehicle.host.script_textures
 }
 
 /// [`save_script_textures`] from the textures' pixels (rgba, width, height), in their order.
@@ -154,9 +145,9 @@ pub(crate) fn find_hof_named(
         log::info!("using depot file {} (named like the map)", h.path.display());
         return Some(std::sync::Arc::new(h));
     }
-    let h = omsi_vehicle::hof::first_depot(dir)?;
-    log::info!("using depot file {}", h.path.display());
-    Some(std::sync::Arc::new(h))
+    let p = omsi_vehicle::hof::depot_files(dir).into_iter().next()?;
+    log::info!("using depot file {}", p.display());
+    omsi_vehicle::Hof::load(&p).ok().map(std::sync::Arc::new)
 }
 
 pub(crate) fn start_clock(args: &Args) -> omsi_sim::SimClock {
@@ -216,7 +207,7 @@ pub(crate) fn apply_situation_parsed(sit: &omsi_content::situation::Situation, a
     // for placed buses (or 2+k alone without a player). Recognize the complete old
     // writer's pattern, including its description, so genuine OMSI starts at 8..10 km
     // survive and even the tenth legacy bus does not acquire a 10 km reading.
-    let legacy_odometer_ids = sit.description.starts_with("Saved by the openOMSI at ")
+    let legacy_odometer_ids = sit.description.starts_with("Saved by the RotaSim at ")
         && sit
             .vehicles
             .iter()
@@ -461,7 +452,7 @@ pub(crate) fn build_situation(
         name: name.to_string(),
         name_chosen: false,
         description: format!(
-            "Saved by the openOMSI at {:02}:{:02}",
+            "Saved by the RotaSim at {:02}:{:02}",
             (clock.time / 3600.0) as i32,
             ((clock.time % 3600.0) / 60.0) as i32
         ),
@@ -566,7 +557,7 @@ mod tests {
             path: std::path::PathBuf::from("HOF2.hof"),
             ..Default::default()
         }));
-        let mut args = Args::parse_from(["openomsi", "--hof", "HOF1"]);
+        let mut args = Args::parse_from(["rotasim", "--hof", "HOF1"]);
         apply_situation_parsed(
             &omsi_content::Situation {
                 vehicles: vec![omsi_content::situation::SituationVehicle {
@@ -614,7 +605,7 @@ mod tests {
     fn legacy_odometer_ids_fall_back_for_player_and_placed_buses() {
         use omsi_content::situation::{Situation, SituationVehicle};
         let mut sit = Situation {
-            description: "Saved by the openOMSI at 08:45".into(),
+            description: "Saved by the RotaSim at 08:45".into(),
             vehicles: (1..=10)
                 .map(|id| SituationVehicle {
                     odometer_km: id as f64,
@@ -628,7 +619,7 @@ mod tests {
                 .collect(),
             ..Default::default()
         };
-        let mut args = Args::parse_from(["openomsi"]);
+        let mut args = Args::parse_from(["rotasim"]);
         apply_situation_parsed(&sit, &mut args);
         assert_eq!(args.situation_odometer_km, Some(12001.125));
         assert_eq!(args.situation_others[0].odometer_km, Some(12002.125));
@@ -649,7 +640,7 @@ mod tests {
             }],
             ..Default::default()
         };
-        let mut args = crate::cli::Args::parse_from(["openomsi"]);
+        let mut args = crate::cli::Args::parse_from(["rotasim"]);
         apply_situation_parsed(&sit, &mut args);
         assert_eq!(args.paint, None);
     }
@@ -667,7 +658,7 @@ mod tests {
             }],
             ..Default::default()
         };
-        let mut args = crate::cli::Args::parse_from(["openomsi", "--paint", "156"]);
+        let mut args = crate::cli::Args::parse_from(["rotasim", "--paint", "156"]);
         apply_situation_parsed(&sit, &mut args);
         assert_eq!(args.paint.as_deref(), Some("156"));
     }
@@ -695,7 +686,7 @@ mod tests {
             ],
             ..Default::default()
         };
-        let mut args = crate::cli::Args::parse_from(["openomsi"]);
+        let mut args = crate::cli::Args::parse_from(["rotasim"]);
         apply_situation_parsed(&sit, &mut args);
         assert_eq!(args.paint.as_deref(), Some("1"));
         assert_eq!(args.situation_odometer_km, Some(10001.125));
@@ -722,7 +713,7 @@ mod tests {
             }],
             ..Default::default()
         };
-        let mut args = crate::cli::Args::parse_from(["openomsi"]);
+        let mut args = crate::cli::Args::parse_from(["rotasim"]);
         apply_situation_parsed(&sit, &mut args);
         assert_eq!(
             (
@@ -738,7 +729,7 @@ mod tests {
 
     #[test]
     fn legacy_and_invalid_saved_stop_fields_keep_legacy_selection() {
-        let mut args = crate::cli::Args::parse_from(["openomsi"]);
+        let mut args = crate::cli::Args::parse_from(["rotasim"]);
         for fields in [
             vec!["109", "65104", "16"],
             vec!["109", "65104", "16", "-1"],
@@ -761,7 +752,7 @@ mod tests {
 
     #[test]
     fn a_string_only_snapshot_is_a_resume() {
-        let mut args = crate::cli::Args::parse_from(["openomsi"]);
+        let mut args = crate::cli::Args::parse_from(["rotasim"]);
         assert!(!args.is_resuming());
         args.situation_strvars
             .push(("destination".into(), "Manual".into()));
@@ -770,7 +761,7 @@ mod tests {
 
     #[test]
     fn an_odometer_only_snapshot_is_a_resume() {
-        let mut args = Args::parse_from(["openomsi"]);
+        let mut args = Args::parse_from(["rotasim"]);
         args.situation_odometer_km = Some(75556.639);
         assert!(args.is_resuming());
     }
@@ -786,7 +777,7 @@ mod tests {
                 }],
                 ..Default::default()
             };
-            let mut args = Args::parse_from(["openomsi"]);
+            let mut args = Args::parse_from(["rotasim"]);
             apply_situation_parsed(&sit, &mut args);
             assert_eq!(
                 (args.situation_others.len(), args.spawn.as_deref()),

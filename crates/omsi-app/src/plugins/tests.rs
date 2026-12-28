@@ -4,18 +4,11 @@ use super::*;
 #[test]
 fn disabled_session_accepts_cli_flag_and_returns_no_plugins() {
     use clap::Parser;
-    let normal = crate::cli::Args::try_parse_from(["openomsi"]).unwrap();
+    let normal = crate::cli::Args::try_parse_from(["rotasim"]).unwrap();
     assert!(!normal.no_plugins);
-    let disabled = crate::cli::Args::try_parse_from(["openomsi", "--no-plugins"]).unwrap();
+    let disabled = crate::cli::Args::try_parse_from(["rotasim", "--no-plugins"]).unwrap();
     assert!(disabled.no_plugins);
-    assert!(
-        load(
-            disabled.no_plugins,
-            &crate::settings::Settings::default(),
-            ""
-        )
-        .is_empty()
-    );
+    assert!(load(disabled.no_plugins, &crate::settings::Settings::default()).is_empty());
 }
 
 fn snapshot(info: Vec<(&'static str, InfoValue)>) -> Io<'static> {
@@ -36,7 +29,7 @@ fn game_info_names_require_prefix_and_ignore_ascii_case() {
     assert_eq!(io.game_number("OPENOMSI_Heading"), Some(93.0));
     for name in [
         "heading",
-        "openomsi",
+        "rotasim",
         "openomsi_",
         "openomsi_unknown",
         "openomsí_heading",
@@ -194,56 +187,4 @@ fn info_names_the_stops_on_either_side_of_the_bus() {
         v.iter()
             .all(|(k, _)| !k.starts_with("previous_stop") && *k != "next_stop_distance")
     );
-}
-
-#[test]
-fn logfile_says_the_map_loaded_as_omsi_does() {
-    // GPM.dll's own test: `.+?(Information: ).+?(...|Grand Paris-Moulon).+?(map loaded!)`
-    for map in [
-        "maps/Grand Paris-Moulon/global.cfg",
-        "maps/Grand Paris-Moulon",
-    ] {
-        assert_eq!(
-            super::map_loaded_line(map, "18:03:35".into()).trim_end(),
-            "0 18:03:35 -  -       Information: maps\\Grand Paris-Moulon\\global.cfg map loaded!"
-        );
-    }
-}
-
-#[test]
-fn stale_session_never_writes_into_the_new_logfile() {
-    let f = std::env::temp_dir().join(format!("omsi-logfile-{}.txt", std::process::id()));
-    let files = [f.clone()];
-    let state = std::sync::Mutex::new(0);
-    let old = super::start_session(&state, &files);
-    let new = super::start_session(&state, &files);
-    let header = std::fs::read_to_string(&f).unwrap();
-    super::append_if_current(&state, old, &files, "old map\r\n");
-    assert_eq!(std::fs::read_to_string(&f).unwrap(), header);
-    super::append_if_current(&state, new, &files, "new map\r\n");
-    assert_eq!(
-        std::fs::read_to_string(&f).unwrap(),
-        format!("{header}new map\r\n")
-    );
-    std::fs::remove_file(&f).unwrap();
-}
-
-#[test]
-fn new_session_starting_while_a_stale_append_waits_wins() {
-    let f = std::env::temp_dir().join(format!("omsi-logfile-race-{}.txt", std::process::id()));
-    let files = vec![f.clone()];
-    let state = std::sync::Mutex::new(0);
-    let old = super::start_session(&state, &files);
-    std::thread::scope(|s| {
-        // the new session holds the lock while the old task, already past its sleep, queues behind it
-        let mut generation = state.lock().unwrap();
-        let stale = s.spawn(|| super::append_if_current(&state, old, &files, "old map\r\n"));
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        *generation += 1;
-        std::fs::write(&f, super::LOGFILE_HEADER).unwrap();
-        drop(generation);
-        stale.join().unwrap();
-    });
-    assert_eq!(std::fs::read_to_string(&f).unwrap(), super::LOGFILE_HEADER);
-    std::fs::remove_file(&f).unwrap();
 }

@@ -52,7 +52,6 @@ impl App {
                 );
             }
         }
-        self.autopilot_step(dt);
         if let Some(p) = self.player.as_mut() {
             let riders = self
                 .session
@@ -161,7 +160,7 @@ pub(super) fn after_humans(cx: AfterHumansCx, dt: f32) {
 crate::app::stage_ctx!(
     /// The people's part of the game.
     HumansCx {
-        reads: [view, clock, net, duty, world, weather],
+        reads: [view, clock, net, duty, world],
         writes: [people, traffic, player, gfx, ui]
     }
 );
@@ -198,7 +197,6 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             (None, Some(b)) => b,
             (None, None) => DVec3::ZERO,
         };
-        steps::set_human_clothing_conditions(h, w, &cx.clock.clock, cx.weather.weather.as_ref());
         // (the trips due at the stops soon: once a game minute, #1415; where their buses are,
         // which takes them off the stops they have passed, every frame, #3506)
         if let (Some(s), Some(t)) = (cx.traffic.schedule.as_ref(), cx.traffic.traffic.as_ref()) {
@@ -215,16 +213,20 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 d.buses = s.tour_buses(Some(&t.sim), duty);
             }
         }
-        if let (None, Some(s)) = (&h.stop_targets, cx.traffic.schedule.as_ref()) {
-            h.stop_names = Some(s.stop_names());
-            h.set_duty(cx.duty.duty.as_ref());
-            let targets = s.stop_targets();
-            log::info!("people: {} bus stops with timetable targets", targets.len());
-            h.set_stop_targets(&*w.data(), targets, s.stop_target_objects());
+        if h.stop_targets.is_none() {
+            h.stop_targets = cx.traffic.schedule.as_ref().map(|s| s.stop_targets());
+            h.stop_names = cx.traffic.schedule.as_ref().map(|s| s.stop_names());
+            h.stop_target_objects = cx
+                .traffic
+                .schedule
+                .as_ref()
+                .map(|s| s.stop_target_objects());
+            if let Some(t) = &h.stop_targets {
+                log::info!("people: {} bus stops with timetable targets", t.len());
+            }
         }
         // (whom the player's bus takes on: by the duty, or in free drive by its terminus)
         h.set_duty(cx.duty.duty.as_ref());
-        h.note_duty_stops(cx.traffic.schedule.as_ref().map(|s| &s.sim));
         // (the riders leave a bus the driver has walked away from)
         h.driver_away = cx.people.on_foot.as_ref().is_some_and(|f| {
             let own = Some(crate::humans::BusId::Player);
@@ -234,7 +236,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         steps::humans_by_hour(
             h,
             w,
-            &*cx.clock.clock,
+            cx.clock.clock.time,
             cx.common.settings.pax_density,
             cx.duty.duty.as_ref(),
         );
@@ -285,7 +287,13 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         );
         // (and the vehicles the player placed and left, with their riders)
         h.set_placed_buses(cx.player.placed.iter().map(|q| (q.uid, &q.vehicle)));
-        h.set_player_next_stop(cx.duty.duty.as_ref());
+        h.set_player_next_stop(cx.duty.duty.as_ref().and_then(|d| {
+            let stops = &d.trip().stops;
+            stops.get(omsi_sim::timetable_run::next_calling_stop(
+                stops,
+                d.next_stop,
+            ))
+        }));
         let step_dt = if *cx.clock.paused { 0.0 } else { dt };
         // (OMSI_SIM_THREAD: what the people's step made during the last picture is taken
         // now, and their next step goes there with this frame's, see `sim_thread`)
@@ -317,9 +325,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 .player
                 .as_ref()
                 .map(|p| h.player_bus_view(&p.vehicle));
-            cx.traffic
-                .pipeline
-                .owe_people(step_dt, w.data(), bus, h.bus_numbers);
+            cx.traffic.pipeline.owe_people(step_dt, w.data(), bus);
         } else {
             took |= steps::tick_humans(
                 h,
@@ -333,7 +339,11 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             );
         }
         if let Some(m) = h.take_message() {
-            *cx.ui.service_msg = Some((omsi_ui::tr(&m).into_owned(), 6.0));
+            *cx.ui.service_msg = Some((m, 6.0));
+        }
+        if let Some(n) = h.take_wheelchair_note() {
+            let key = lift_key_name(&cx.common.settings.shortcuts);
+            *cx.ui.service_msg = Some((wheelchair_note(n, &key), 8.0));
         }
         if let Some(t) = h.take_dialog().and_then(|n| passenger_dialog(&n)) {
             *cx.ui.service_msg = Some((t, 5.0));
@@ -352,21 +362,39 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 // whose switch and brake sounds some buses play
                 p.vehicle.trigger("int_haltewunsch");
             }
-            if std::mem::take(&mut h.pram_request) {
-                p.vehicle.trigger(omsi_sim::people::belongings::PRAM_BUTTON);
-            }
-            for trigger in std::mem::take(&mut h.ramp_request) {
-                omsi_sim::people::access_signals::fire_access_trigger(&mut p.vehicle, &trigger);
+            if std::mem::take(&mut h.wheelchair_request) {
+                // (RotaSim: a wheelchair rider asks for the pram and wheelchair space, for the
+                // scripts that have the request)
+                p.vehicle.trigger("int_kinderwagenwunsch");
             }
             h.write_pax_vars(&mut p.vehicle);
+            // (RotaSim: the lift's state for a bus that models its own lift)
+            // (`RotaSim_Lift_Interlock`: 1 while the platform is not stowed, for a
+            // bus script that holds its stop brake until the lift is away)
+            let lift = h.lift_now().map_or([0.0; 4], |l| {
+                [l.out, l.low, l.goal.number(), f32::from(!l.stowed())]
+            });
+            for (name, v) in [
+                "RotaSim_Lift_Out",
+                "RotaSim_Lift_Low",
+                "RotaSim_Lift_Goal",
+                "RotaSim_Lift_Interlock",
+            ]
+                .into_iter()
+                .zip(lift)
+            {
+                p.vehicle.set_var(name, v);
+            }
+            // (and the lift the bus's own model has, worked by RotaSim's lift while that is
+            // out or on its way: stowed, it is the bus's own switches' again)
+            h.drive_own_lift(&mut p.vehicle);
+            // (as many riders in a wheelchair as the bus's model shows spaces for)
+            h.player_chair_spaces =
+                omsi_sim::people::own_lift::cached(&p.vehicle.ty.model.path, &p.vehicle.ty.model)
+                    .spaces;
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
             p.vehicle.host.humans_on_seat = h.seat_counts();
             let mut coins: Vec<usize> = std::mem::take(&mut p.vehicle.host.change_coins);
-            // (#3719) the change shortcuts: the piece of that value, if the map has one
-            let values = std::mem::take(&mut p.change_values);
-            if let Some(m) = h.money.as_ref() {
-                coins.extend(values.into_iter().filter_map(|v| m.piece_of(v)));
-            }
             if std::mem::take(&mut p.give_change) {
                 let owed = h.change_due.unwrap_or(0.0);
                 if let Some(m) = h.money.as_mut() {
@@ -395,7 +423,42 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
 pub(super) fn on_foot(mut cx: crate::on_foot::OnFootCx, dt: f32) {
     let dt = if *cx.clock.paused { 0.0 } else { dt };
     crate::on_foot::tick(&mut cx, dt);
-    crate::on_foot::remote_walkers(&mut cx, dt);
+    crate::on_foot::remote_walkers(&mut cx);
+}
+
+/// RotaSim: what the driver is told about a wheelchair passenger (doors counted from 1).
+fn wheelchair_note(n: omsi_sim::people::wheelchair::WheelchairNote, key: &str) -> String {
+    use omsi_sim::people::wheelchair::WheelchairNote as Note;
+    use omsi_ui::i18n::{tr, tr_fill};
+    match n {
+        Note::Ramp { door } => tr_fill(
+            "Wheelchair passenger at door {door}: keep it open while the ramp goes out",
+            &[("{door}", &(door + 1))],
+        ),
+        Note::NoRoom => tr("No room for the wheelchair passenger: they wait for the next bus").into_owned(),
+        Note::WantsOff { door: Some(door) } => tr_fill(
+            "Wheelchair passenger gets off at the next stop by door {door}: keep it open for the ramp",
+            &[("{door}", &(door + 1))],
+        ),
+        Note::WantsOff { door: None } => {
+            tr("Wheelchair passenger gets off at the next stop: keep the door open for the ramp").into_owned()
+        }
+        Note::Lift { door } => tr_fill(
+            "Wheelchair passenger waits at the lift by door {door}: stop, open it and lower the lift ({key})",
+            &[("{door}", &(door + 1)), ("{key}", &key)],
+        ),
+        Note::LiftOff { door } => tr_fill(
+            "Wheelchair passenger gets off at the next stop by the lift at door {door}: open it and bring the lift out ({key})",
+            &[("{door}", &(door + 1)), ("{key}", &key)],
+        ),
+        Note::LiftOut => tr("The wheelchair lift is still out!").into_owned(),
+    }
+}
+
+/// The key the driver works the wheelchair lift with, as the Controls page shows it.
+pub(crate) fn lift_key_name(keys: &omsi_input::shortcuts::Bindings) -> String {
+    keys.chord("wheelchair_lift")
+        .map_or_else(|| omsi_ui::i18n::tr("no key").into_owned(), |c| c.display())
 }
 
 /// OMSI's hint for what a passenger has just said (`TooCold_1`: "Passengers complain about

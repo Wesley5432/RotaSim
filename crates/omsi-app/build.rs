@@ -14,7 +14,7 @@ fn main() {
             "NvOptimusEnablement",
             "AmdPowerXpressRequestHighPerformance",
         ] {
-            println!("cargo:rustc-link-arg-bin=openomsi=/EXPORT:{sym},DATA");
+            println!("cargo:rustc-link-arg-bin=rotasim=/EXPORT:{sym},DATA");
         }
     }
 }
@@ -36,17 +36,14 @@ fn steam() {
     };
     println!("cargo:rustc-cfg=steam");
     if os == "linux" {
-        println!("cargo:rustc-link-arg-bin=openomsi=-Wl,-rpath,$ORIGIN");
+        println!("cargo:rustc-link-arg-bin=rotasim=-Wl,-rpath,$ORIGIN");
     }
     let src = std::path::Path::new("../../assets/steam_redist").join(lib);
     println!("cargo:rerun-if-changed={}", src.display());
-    // (the binary lies beside `build`; how deep OUT_DIR is below it changes with cargo)
+    // (OUT_DIR is <target>/<profile>/build/<crate>/out: the binary lies three folders up)
     if let Some(dir) = std::env::var_os("OUT_DIR")
         .map(std::path::PathBuf::from)
-        .and_then(|o| {
-            let build = o.ancestors().find(|d| d.ends_with("build"))?;
-            Some(build.parent()?.to_path_buf())
-        })
+        .and_then(|o| o.ancestors().nth(3).map(|d| d.to_path_buf()))
     {
         let _ = std::fs::copy(&src, dir.join(lib));
     }
@@ -56,11 +53,11 @@ fn windows_icon() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-    println!("cargo:rerun-if-changed=../../assets/icons/app/openomsi.ico");
+    println!("cargo:rerun-if-changed=../../assets/icons/app/rotasim.ico");
     let mut res = winresource::WindowsResource::new();
-    res.set_icon("../../assets/icons/app/openomsi.ico")
-        .set("ProductName", "openOMSI")
-        .set("FileDescription", "openOMSI")
+    res.set_icon("../../assets/icons/app/rotasim.ico")
+        .set("ProductName", "RotaSim")
+        .set("FileDescription", "RotaSim")
         .set(
             "ProductVersion",
             &std::env::var("OPENOMSI_VERSION").unwrap_or_default(),

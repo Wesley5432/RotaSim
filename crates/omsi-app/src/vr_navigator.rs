@@ -35,7 +35,7 @@ impl crate::App {
             for scan in held {
                 p.key(scan, 0, false);
             }
-            p.release_engine_keys();
+            p.axes.release_all();
             for name in self
                 .input
                 .door_key_triggers

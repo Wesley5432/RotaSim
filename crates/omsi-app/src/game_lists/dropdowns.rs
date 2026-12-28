@@ -1,11 +1,6 @@
 //! The dropdowns of the settings windows, the settings file they read and write.
 
 use super::*;
-use omsi_launcher_lib::auto_setup;
-
-#[path = "font_fallback.rs"]
-mod font_fallback;
-pub(crate) use font_fallback::saved_font;
 
 /// The name of the weather in force (the file's name without its ending).
 /// The weather files (`Weather/*.owt`) of every content root, by name.
@@ -54,7 +49,6 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
     }
     let mut current: Option<usize> = None;
     let items: Vec<(String, String)> = match id {
-        "bus_font_fallback" => font_fallback::choices(app, &mut current)?,
         "weather" => {
             let now = weather_name(app);
             weather_files()
@@ -132,10 +126,6 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
                 .map(|(i, p)| (tr(p.0), format!("preset {i}")))
                 .collect()
         }
-        "autosetup" => auto_setup::LOOKS
-            .iter()
-            .map(|(look, name)| (tr(*name), format!("autosetup {look}")))
-            .collect(),
         "gfxprofile" => omsi_launcher_lib::graphics_profiles()
             .into_keys()
             .map(|n| (n.clone(), format!("gfxprofile {n}")))
@@ -144,22 +134,6 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
             (tr("Cancel"), "noop".to_string()),
             (tr("Reset all settings"), "reset_all".to_string()),
         ],
-        "sel driver_character" => {
-            let own = &app.settings.driver_character;
-            let none = (tr("The map's driver"), "pick driver_character ".to_string());
-            current = Some(0);
-            let mut v = vec![none];
-            for (id, what, n) in crate::driver::character::all() {
-                if id == *own {
-                    current = Some(v.len());
-                }
-                v.push((
-                    format!("{} {n}", tr(what)),
-                    format!("pick driver_character {id}"),
-                ));
-            }
-            v
-        }
         key if key.starts_with("sel ") => {
             let key = &key[4..];
             let (options, at, _) = select_state(&settings_file(), key);
@@ -195,8 +169,6 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
         return;
     }
     match verb {
-        "bus_font_fallback" => font_fallback::apply(app, arg),
-        "bus_font_refresh" => font_fallback::refresh(app),
         "wx" => {
             if app
                 .net
@@ -288,7 +260,7 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                 }
                 // (another source: the tracker starts anew with it, a few seconds on - the
                 // old one's UDP port is let go first)
-                if key == "head_tracking_source" || key == "head_tracking_port" {
+                if key == "head_tracking_source" {
                     app.input.headtrack = None;
                     app.input.headtrack_failed = Some(std::time::Instant::now());
                 }
@@ -313,26 +285,6 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                     5.0,
                 ));
             }
-        }
-        "autosetup" => {
-            let computer = auto_setup::computer().unwrap_or_default();
-            let Ok(look) = serde_json::from_value(serde_json::json!(arg.trim())) else {
-                return;
-            };
-            begin_graphics_change(app);
-            store_with(app, |v| {
-                let wishes = auto_setup::Wishes {
-                    look,
-                    ..Default::default()
-                };
-                for c in auto_setup::plan(&computer, &wishes, v).changes {
-                    v[c.key.as_str()] = c.to;
-                }
-            });
-            app.service_msg = Some((
-                omsi_ui::tr("Graphics preset selected. Confirm to apply.").into_owned(),
-                5.0,
-            ));
         }
         "gfxprofile" => {
             let name = arg.trim();
@@ -427,7 +379,7 @@ pub(super) fn weather_name(app: &App) -> String {
 
 /// The launcher's settings file as the lists show it: read once (until something is
 /// written), with the keys still waiting to be written on top.
-pub(crate) fn settings_file() -> serde_json::Value {
+pub(super) fn settings_file() -> serde_json::Value {
     let mut v = SETTINGS_CACHE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -507,7 +459,7 @@ mod tests {
     #[test]
     fn selecting_custom_controls_releases_the_arrow_driving_preset() {
         use winit::keyboard::KeyCode;
-        let args = crate::cli::Args::parse_from(["openomsi", "--drive-keys", "arrows"]);
+        let args = crate::cli::Args::parse_from(["rotasim", "--drive-keys", "arrows"]);
         let settings = crate::settings::Settings {
             drive_keys: "arrows".into(),
             ..Default::default()
@@ -546,27 +498,10 @@ mod tests {
         );
     }
 
-    /// The "Realistic road physics" setting is withdrawn: a settings file an older build
-    /// saved with it on is still read, in every graphics mode, and writes it no more.
-    #[test]
-    fn a_saved_realistic_road_physics_is_no_longer_read_or_written() {
-        for mode in [
-            "vanilla",
-            "vanilla_plus",
-            "enhanced",
-            "enhanced_plus",
-            "auto",
-        ] {
-            let s = text_in_mode("realistic_road_physics=1\nmax_fps=144\n", mode);
-            assert_eq!(s.max_fps, 144, "{mode}: the rest of the file still reads");
-            assert!(!s.to_text().contains("realistic_road_physics"), "{mode}");
-        }
-    }
-
     #[test]
     fn reloading_other_settings_keeps_the_command_line_driving_layout() {
         use winit::keyboard::KeyCode;
-        let args = crate::cli::Args::parse_from(["openomsi", "--drive-keys", "arrows"]);
+        let args = crate::cli::Args::parse_from(["rotasim", "--drive-keys", "arrows"]);
         let mut app = crate::assemble_app(args, crate::settings::Settings::default());
         app.input.keys.insert(KeyCode::ArrowRight);
 
@@ -577,7 +512,7 @@ mod tests {
 
     #[test]
     fn live_interface_theme_updates_the_navigator_map() {
-        let args = crate::cli::Args::parse_from(["openomsi"]);
+        let args = crate::cli::Args::parse_from(["rotasim"]);
         let mut app = crate::assemble_app(args, crate::settings::Settings::default());
         app.menus.navigator = Some(omsi_navigator::Navigator::new(true, 0.85, "bottom-left"));
 
@@ -605,40 +540,6 @@ pub(super) fn select_state(
     (options, at, cur)
 }
 
-/// Whether the driver's character can be chosen: not where the avatars cannot be downloaded
-/// and are not there.
-pub(crate) fn character_offered() -> bool {
-    !cfg!(target_os = "android") || crate::driver::character::known()
-}
-
-/// The options on the page of the driver's character, its list of figures open.
-pub(crate) fn open_character(app: &mut App) {
-    const ROW: &str = "sel driver_character";
-    let pages = pages_of(app, &ListKind::Options(0)).map(|p| p.0);
-    let has = |p: &Page| p.1.iter().any(|r| r.1 == ROW);
-    let tab = pages.and_then(|p| p.iter().position(has)).unwrap_or(0);
-    app.open_list(ListKind::Options(tab));
-    let rows = app.menus.admin_list.as_ref();
-    let Some(k) = rows.and_then(|l| l.iter().position(|r| r.1 == ROW)) else {
-        return;
-    };
-    app.menus.chooser = Some(k);
-    app.menus.dropdown = dropdown_for(app, k, ROW);
-    app.dd_reveal();
-}
-
-/// The player's driver character: their own figure at the wheel and on foot.
-pub(super) fn character_row(app: &App) -> Option<(String, String)> {
-    if !character_offered() {
-        return None;
-    }
-    let label = crate::character::name(&app.settings.driver_character)
-        .unwrap_or_else(|| omsi_ui::tr("The map's driver").into_owned());
-    let desc = "Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)";
-    let row = row("Driver's character", 'o', &label, desc, None);
-    Some((row, "sel driver_character".into()))
-}
-
 pub(super) fn select_row(
     file: &serde_json::Value,
     key: &str,
@@ -659,7 +560,7 @@ pub(super) fn select_row(
 
 /// The quality presets (`graphics_presets`, as the launcher's): Low to Ultra, each with its
 /// graphics mode.
-pub(super) fn presets(_file: &serde_json::Value) -> [(&'static str, serde_json::Value); 6] {
+pub(super) fn presets(_file: &serde_json::Value) -> [(&'static str, serde_json::Value); 7] {
     omsi_launcher_lib::graphics_presets()
 }
 
@@ -732,18 +633,13 @@ pub(super) fn reload_settings(app: &mut App) {
     flush_settings(true);
     // (the seat is the bus's, see `bus_seats`: it is read again for the bus)
     let previous_drive_keys = app.settings.drive_keys.clone();
-    // (a choice made now starts the steps over from it)
-    let lowered = !std::mem::take(&mut app.perf.min_fps).lowered.is_empty();
-    app.settings = settings_in_mode(session_mode(app), &[]);
+    app.settings = settings_in_mode(session_mode(app));
     sync_driving_keys(app, &previous_drive_keys);
     app.session.seat_bus.clear();
     crate::ui_language(&app.settings.language);
     crate::units::Units::from_setting(&app.settings.units).set();
     crate::units::ClockFormat::from_setting(&app.settings.time_format).set();
     sync_live(app);
-    if lowered {
-        app.picture_to_settings(false);
-    }
 }
 
 /// A layout picked during the drive must reach the key handlers too. Keeping the old
@@ -780,27 +676,11 @@ pub(super) fn mode_of_session(
     }
 }
 
-/// The settings with the minimum frame rate's steps taken down laid over them, for the drive.
-pub(crate) fn apply_lowered(app: &mut App) {
-    let laid = settings_in_mode(session_mode(app), &app.perf.min_fps.lowered);
-    graphics::restore_runtime_graphics(&mut app.settings, &laid);
-    sync_live(app);
-}
-
-fn settings_in_mode(
-    mode: &str,
-    lowered: &[omsi_launcher_lib::optimise::Step],
-) -> crate::settings::Settings {
-    let mut file = settings_file();
-    for step in lowered {
-        file[step.key] = step.to.clone();
-    }
+fn settings_in_mode(mode: &str) -> crate::settings::Settings {
+    let file = settings_file();
     let text = omsi_launcher_lib::settings_to_text(&file, None);
     let mut s = text_in_mode(&text, mode);
-    if let Some(n) = omsi_cfg::flags::OMSI_SAFE_GPU
-        .parse::<u32>()
-        .filter(|n| *n > 0)
-    {
+    if let Some(n) = crate::gpu_lost::safe_level() {
         s.apply_safe_gpu(n);
     }
     s
@@ -844,6 +724,15 @@ pub(crate) fn sync_draw_distances(app: &mut App) {
                 (app.settings.max_obj_dist >= 0.0).then_some(app.settings.max_obj_dist as f64),
                 radius,
             ) as f32;
+            if app.settings.max_obj_dist > r.options.max_obj_dist {
+                omsi_render::downgrade_notice(
+                    "object_distance",
+                    format!(
+                        "Distância dos objetos limitada a {:.0} m pelos tiles carregados (aumente a distância de visão para ir além).",
+                        r.options.max_obj_dist
+                    ),
+                );
+            }
         }
         // (and the small-object culling, read every frame like the distance)
         r.options.min_obj_size = app.settings.min_obj_size;
@@ -887,6 +776,8 @@ pub(super) fn sync_live(app: &mut App) {
         r.options.dlss_sharpness = live.dlss_sharpness;
         // (and the traced global illumination, while the ray tracing runs)
         r.options.rt_gi = live.rt_gi;
+        // (and the anti-aliasing pass, FXAA or SMAA - the latter `set_smaa` each frame)
+        r.options.fxaa = live.fxaa;
     }
     let s = &app.settings;
     if let Some(w) = app.world.as_ref() {

@@ -23,8 +23,6 @@ pub struct Look {
     pub paint: String,
     /// An exact scheme chosen from the driven vehicle, before any name lookup.
     pub paint_index: Option<usize>,
-    /// The `[setvar]` values chosen over the paint's.
-    pub setvars: std::collections::BTreeMap<String, String>,
     pub weather: String,
     /// Minutes of the day, and the date.
     pub time: i32,
@@ -199,9 +197,10 @@ fn preview_is_skipped(dir: &Path, version: &str, bus: &str) -> bool {
     std::fs::read_to_string(skip).is_ok_and(|t| t.lines().any(|b| b.trim() == bus.trim()))
 }
 
-/// The launcher ends in order, leaves the screen or starts a drive while a preview is being
-/// placed: that is no hang, and the bus must not be left out of the previews from then on.
-pub(crate) fn clear_placing_mark() {
+/// The launcher ends in order (closed, or a test's time is up) while a preview is being
+/// placed: that is no hang, and the bus must not be left out of the previews from then on
+/// (a test ended mid-placing put the bus it showed into the skip list).
+pub(super) fn clear_placing_mark() {
     let _ = std::fs::remove_file(placing_mark());
 }
 
@@ -279,9 +278,9 @@ impl Showroom {
             }
         }
         self.loaders = running;
-        // The page got as far as a drive: whatever ends the app from here on is not this preview.
-        clear_placing_mark();
-        if !self.loaders.is_empty() {
+        if self.loaders.is_empty() {
+            clear_placing_mark();
+        } else {
             log::warn!(
                 "showroom: {} loader(s) still reading a bus as the game starts",
                 self.loaders.len()
@@ -457,7 +456,6 @@ impl Showroom {
                         s.bus == w.bus
                             && s.paint == w.paint
                             && s.paint_index == w.paint_index
-                            && s.setvars == w.setvars
                             && s.map == w.map
                             && s.root == w.root
                     })
@@ -520,7 +518,7 @@ impl Showroom {
         let loader = std::thread::spawn(move || {
             let r = (|| -> Result<Ready> {
                 let t0 = std::time::Instant::now();
-                let world = Arc::new(scene::World::open_aside(&root, &map_cfg, date)?);
+                let world = Arc::new(scene::World::open(&root, &map_cfg, date)?);
                 log::info!(
                     "showroom: {} opened in {:.2} s",
                     map_cfg.display(),
@@ -550,25 +548,15 @@ impl Showroom {
                 // showed white in the preview, as they did in the game before #3183)
                 let mut host = crate::services::preview_host(start_clock(&args));
                 host.paint_scheme = Some(scheme);
-                let chosen: Vec<(String, f32)> = l2
-                    .setvars
-                    .iter()
-                    .map(|(k, v)| (k.clone(), omsi_cfg::parse_f32(v)))
-                    .collect();
-                host.initial_vars = chosen.clone();
                 let mut vehicle = omsi_sim::VehicleInstance::new(vt.clone(), host);
                 vehicle.apply_paint_vars(scheme);
                 load_coupled_parts(&root, &mut vehicle);
                 for _ in 0..3 {
                     vehicle.update(1.0 / 30.0);
                 }
-                // (again after {init}, which may have written them, as the game's --setvar)
-                for (name, v) in &chosen {
-                    vehicle.set_var_over_scheme(name, *v);
-                }
-                prefetch.prefetch_wide(&vt, scheme);
+                prefetch.prefetch(&vt, scheme);
                 for t in &vehicle.trailers {
-                    prefetch.prefetch_wide(&t.ty, scheme.filter(|i| *i < t.ty.paint_schemes.len()));
+                    prefetch.prefetch(&t.ty, scheme.filter(|i| *i < t.ty.paint_schemes.len()));
                 }
                 Ok(Ready {
                     look: l2,
@@ -595,7 +583,6 @@ impl Showroom {
             clouds: None,
             model: None,
             look: args.session_settings,
-            ..Default::default()
         };
         let world = r.world;
         // (the panes wear this weather's snow as the bus goes onto the GPU)
@@ -904,7 +891,6 @@ impl Showroom {
                 clouds: None,
                 model: None,
                 look: args.session_settings,
-                ..Default::default()
             };
             s.lighting = lighting_for(&args, &s.weather, &sky);
             self.fresh_light = true;
@@ -1040,13 +1026,10 @@ mod tests {
         showroom.loaders.push(std::thread::spawn(move || {
             let _ = stuck.recv();
         }));
-        std::fs::create_dir_all(omsi_launcher_lib::data_dir()).unwrap();
-        std::fs::write(placing_mark(), "Vehicles/a/a.bus").unwrap();
         let t0 = std::time::Instant::now();
         showroom.rest();
         assert!(t0.elapsed() < REST_WAIT + std::time::Duration::from_secs(1));
         assert_eq!(showroom.loaders.len(), 1);
-        assert!(!placing_mark().exists());
         drop(release);
         let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
         while !showroom.loaders[0].is_finished() && std::time::Instant::now() < until {

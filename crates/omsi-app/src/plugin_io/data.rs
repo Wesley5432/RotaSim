@@ -209,12 +209,7 @@ mod tests {
                         "stcopycolor",
                         "stloadtex",
                         "givechangecoin",
-                        "getfontindex",
-                        "getroll",
-                        "getpitch",
-                        "getyaw",
-                        "getroadgradientpercent",
-                        "getroadgradientangle"
+                        "getfontindex"
                     ]
                     .contains(name),
                 "missing getter {name}"

@@ -5,7 +5,6 @@ use omsi_sim::people::{BusId, remote_bus_player};
 impl App {
     pub(super) fn frame_drawn(&mut self) {
         let sim = self.player_to_drawn_pose();
-        let mut aboard = false;
         let behind = self.traffic_drawn_behind();
         if let (Some(r), Some(scene)) = (self.renderer.as_ref(), self.scene.as_mut()) {
             if let Some(t) = self.session.traffic.as_mut() {
@@ -42,6 +41,8 @@ impl App {
                 self.player.as_ref(),
             ) {
                 h.sync_money(&mut self.gfx.sim_view.people, w, r, scene, &p.vehicle);
+                // (RotaSim: the bus's own wheelchair under its riders, if it has one)
+                self.gfx.sim_view.people.chairs.prepare(r, scene, &p.vehicle, &p.render);
             } else if self.player.is_none() {
                 // (the bus removed, the player on foot: its ticket blocks go with it)
                 crate::view_sync::people::drop_ticket_blocks(
@@ -56,7 +57,6 @@ impl App {
                 moved,
             ) {
                 cam.position = eye + d;
-                aboard = true;
             }
             if let Some(t) = self.session.traffic.as_mut() {
                 t.sim.show_actual();
@@ -105,7 +105,6 @@ impl App {
             }
         }
         self.player_back_to_sim_pose(sim);
-        self.walker_to_drawn(aboard);
     }
 }
 

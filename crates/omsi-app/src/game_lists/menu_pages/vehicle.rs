@@ -21,7 +21,6 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Change the current destination",
             "dest",
         ));
-        display.extend(font_rows(app));
         display.push(opens(
             "Depot file (HOF)",
             "Change the current depot file (used for the timetable)",
@@ -106,6 +105,14 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             ));
         }
     }
+    // (in a session: a bus like another player's, in their paint, #RotaSim)
+    if app.net.lan.is_some() {
+        fleet.push(opens(
+            "Drive another player's bus",
+            "Drive the same bus as another player of the session, in their paint",
+            "playersbus",
+        ));
+    }
     fleet.push(opens(
         "Place a vehicle",
         "Place a vehicle of your choice",
@@ -171,22 +178,6 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Repairs the current vehicle",
             "repair",
         ));
-        // (#3452: the bus made ready by hand - set to a value, the scripts carry on from it)
-        service.extend(slider_row(
-            app,
-            "veh_cabin",
-            "Cabin temperature",
-            "The air inside the bus; heating and the weather change it again from there",
-            &|v| format!("{v:.0} °C"),
-        ));
-        service.extend(slider_row(
-            app,
-            "veh_coolant",
-            "Coolant temperature",
-            "The engine's coolant; a running engine warms it, a stopped one cools down",
-            &|v| format!("{v:.0} °C"),
-        ));
-        service.extend(slider_row(app, "veh_air", "Air pressure", "The air system's reservoirs; the compressor fills them, the brakes and doors use the air", &|v| format!("{v:.1} bar")));
         service.push(button(
             "Put back on its wheels",
             "Reset",
@@ -244,7 +235,7 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             },
             if let Some(rb) = app.player.as_ref().and_then(|p| p.vehicle.rigid.as_ref()) {
                 let mut rows = Vec::new();
-                if rb.wheel_axle.iter().copied().max().unwrap_or(0) >= 2 {
+                if rb.wheel_axle.iter().copied().max().unwrap_or(0) >= 1 {
                     rows.extend(slider_row(app, "tag_preset", "Steering preset", "Choose a starting profile; moving an individual slider changes it to Custom", &|v| omsi_ui::tr(tag_preset_name(v)).into_owned()));
                     rows.extend(switch_row(app, "tag_steering", "Enable tag-axle override", "Change the rear axle's physical steering while driving; off follows the original bus physics"));
                     if rb.tag_axle_steering.is_some() {
@@ -299,40 +290,4 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             },
         ),
     ]
-}
-
-fn font_rows(app: &App) -> Vec<(String, String)> {
-    if app.net.lan.is_some() || crate::input_script::on_server(&app.args) {
-        return Vec::new();
-    }
-    let mut rows = Vec::new();
-    let value = app
-        .player
-        .as_ref()
-        .and_then(|p| p.vehicle.host.font_fallback.as_deref())
-        .map(str::to_owned)
-        .unwrap_or_else(|| omsi_ui::tr("Original").into_owned());
-    rows.push((
-        row(
-            "Missing font replacement",
-            'o',
-            &value,
-            "Missing font replacement",
-            None,
-        ),
-        "bus_font_fallback".into(),
-    ));
-    rows.push(button(
-        "Rescan installed fonts",
-        "Refresh now",
-        "Rescan installed fonts",
-        "bus_font_refresh",
-    ));
-    rows.push(button(
-        "Reload this vehicle",
-        "Reload",
-        "Read the vehicle's files again (.bus, model and sound configuration, scripts) and drive it from here",
-        "reload",
-    ));
-    rows
 }

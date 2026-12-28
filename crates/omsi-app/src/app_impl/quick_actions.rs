@@ -106,8 +106,12 @@ mod tests {
     use super::*;
     #[test]
     fn quick_actions_editor_keys_do_not_execute_or_close_the_game_menu() {
-        // (the fixture starts no Steam client: `assemble_app` skips it in tests)
-        let args = <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]);
+        // A headless fixture avoids initializing Steam's process-global native client.
+        let args = <crate::cli::Args as clap::Parser>::parse_from([
+            "rotasim",
+            "--server",
+            "test-server.cfg",
+        ]);
         let mut app = crate::assemble_app(args, Default::default());
         app.open_game_menu();
         app.shell.quick_edit = true;
@@ -124,7 +128,11 @@ mod tests {
     #[test]
     fn leaving_the_editor_moves_the_focus_off_an_action_that_is_not_shown() {
         use crate::shell::pause::navigation::Category;
-        let args = <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]);
+        let args = <crate::cli::Args as clap::Parser>::parse_from([
+            "rotasim",
+            "--server",
+            "test-server.cfg",
+        ]);
         let mut app = crate::assemble_app(args, Default::default());
         app.open_game_menu();
         let menu = app.game_menu_items();

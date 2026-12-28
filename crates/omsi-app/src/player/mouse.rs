@@ -157,8 +157,7 @@ impl Player {
                 continue;
             }
             let transform = self.vehicle.mesh_local_transform(i);
-            if ray_reaches(&self.vehicle.ty, i, &transform, o, dir, 0.0).is_none_or(|t| t > nearest)
-            {
+            if !ray_may_hit(&self.vehicle.ty, i, &transform, o, dir, 0.0) {
                 continue;
             }
             if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
@@ -174,8 +173,7 @@ impl Player {
                     continue;
                 }
                 let transform = trailer.mesh_local_transform(i);
-                if ray_reaches(&trailer.ty, i, &transform, o, dir, 0.0).is_none_or(|t| t > nearest)
-                {
+                if !ray_may_hit(&trailer.ty, i, &transform, o, dir, 0.0) {
                     continue;
                 }
                 if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
@@ -326,9 +324,7 @@ impl Player {
                 continue;
             }
             let xf = self.vehicle.mesh_local_transform(i);
-            if ray_reaches(&self.vehicle.ty, i, &xf, o, dir, 0.0)
-                .is_none_or(|t| best.is_some_and(|(b, _)| t > b))
-            {
+            if !ray_may_hit(&self.vehicle.ty, i, &xf, o, dir, 0.0) {
                 continue;
             }
             if let Some(t) = omsi_geometry::ray_mesh(o, dir, &vm.data, &xf) {
@@ -361,7 +357,6 @@ impl Player {
     fn fire_cab_control(&mut self, ev: &str) -> bool {
         let was_interlocked = omsi_sim::input::is_stop_brake_interlocked(&self.vehicle);
         let plain = self.vehicle.trigger(ev);
-        self.vehicle.host.count_horn(ev);
         self.unframed_click = Some(UnframedClick::new(ev));
         omsi_sim::input::maybe_release_held_brake(&self.vehicle, &mut self.axes, was_interlocked);
         plain

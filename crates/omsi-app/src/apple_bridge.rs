@@ -43,17 +43,11 @@ pub(crate) fn prepare_once() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         use clap::Parser;
-        let args = crate::cli::Args::parse_from(["openomsi"]);
+        let args = crate::cli::Args::parse_from(["rotasim"]);
         if let Err(e) = crate::prepare(args, true) {
             log::error!("{e:#}");
         }
     });
-}
-
-/// A game starts in this process: the preview's memory is its until `game_ended`.
-pub(crate) fn game_starting() {
-    GAME_RUNNING.store(true, Ordering::Relaxed);
-    preview_release();
 }
 
 /// The game in this process ended (or never started): the launcher is back.
@@ -213,11 +207,6 @@ impl omsi_launcher_api::Platform for Apple {
     ) -> Result<(Value, Vec<u8>), String> {
         Err("the Apple launcher draws its pictures through openomsi_preview_frame".into())
     }
-    fn probe(&self) -> Option<Result<Value, String>> {
-        Some(Ok(
-            omsi_probe::measure(&crate::startup::graphics_instance()),
-        ))
-    }
     #[cfg(target_os = "ios")]
     fn previous_run_crash(&self) -> Option<(String, String)> {
         crate::ios::previous_run_crash()
@@ -281,17 +270,15 @@ fn tick(s: &mut State, dt: f32) {
     // its own; an iPhone: this process, `ios.rs` picks it up)
     if let Some(d) = s.queued_launch.take() {
         if core::IN_PROCESS_GAMES {
-            game_starting();
+            preview_release();
             match core::launch(&d) {
                 Ok(_) => {
+                    GAME_RUNNING.store(true, Ordering::Relaxed);
                     s.set_status("Starting the game...", false);
                     #[cfg(target_os = "ios")]
                     crate::ios::wake();
                 }
-                Err(e) => {
-                    GAME_RUNNING.store(false, Ordering::Relaxed);
-                    s.set_status(format!("{e:#}"), true);
-                }
+                Err(e) => s.set_status(format!("{e:#}"), true),
             }
         } else {
             s.spawn_launch(d);
@@ -733,19 +720,13 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
                 None,
                 "launcher",
             );
-            // iOS: in Documents, the folder the Files app shows, so that a player can send it
-            let folder = std::env::var_os("OMSI_CONTENT")
-                .filter(|_| cfg!(target_os = "ios"))
-                .map(std::path::PathBuf::from);
-            let out = folder
-                .unwrap_or_else(|| core::data_dir().join("support"))
-                .join(format!(
-                    "openOMSI-support-{}.zip",
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map(|d| d.as_secs())
-                        .unwrap_or(0)
-                ));
+            let out = core::data_dir().join("support").join(format!(
+                "RotaSim-support-{}.json",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0)
+            ));
             if let Some(d) = out.parent() {
                 std::fs::create_dir_all(d)?;
             }
@@ -791,13 +772,8 @@ fn preview_state(busy: bool, error: Option<String>) {
 
 fn preview_send(m: PreviewMsg) -> bool {
     let mut g = PREVIEW.lock().unwrap_or_else(|e| e.into_inner());
-    let release = matches!(m, PreviewMsg::Release);
-    // (the launcher behind the game goes on asking: its renderer and bus came back beside the game's)
-    if GAME_RUNNING.load(Ordering::Relaxed) && !release {
-        return false;
-    }
     if g.is_none() {
-        if release {
+        if matches!(m, PreviewMsg::Release) {
             return true;
         }
         let (tx, rx) = std::sync::mpsc::channel();
@@ -908,7 +884,6 @@ fn want_preview(s: &State) {
         bus: c.bus.clone(),
         paint: c.paint.clone(),
         paint_index: None,
-        setvars: c.setvars.clone(),
         weather: c.weather.clone(),
         time: c.time,
         date: c.date.clone(),
@@ -968,27 +943,5 @@ pub extern "C" fn openomsi_preview_zoom(k: f32) {
 pub extern "C" fn openomsi_preview_view(view: u32) {
     if let Some(v) = crate::launcher::showroom::PreviewView::ALL.get(view as usize) {
         preview_send(PreviewMsg::View(*v));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_preview_stays_closed_while_a_game_runs() {
-        let open = || PREVIEW.lock().unwrap_or_else(|e| e.into_inner()).is_some();
-        openomsi_preview_orbit(1.0, 0.0);
-        assert!(open());
-        game_starting();
-        openomsi_preview_orbit(1.0, 0.0);
-        let (mut px, mut w, mut h) = ([0u8; 4], 0, 0);
-        // SAFETY: four writable bytes and two live u32s
-        let new = unsafe { openomsi_preview_frame(16, 16, px.as_mut_ptr(), 4, &mut w, &mut h) };
-        assert_eq!((new, open()), (0, false));
-        game_ended();
-        openomsi_preview_orbit(1.0, 0.0);
-        assert!(open());
-        preview_release();
     }
 }
