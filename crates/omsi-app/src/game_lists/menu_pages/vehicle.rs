@@ -106,14 +106,6 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             ));
         }
     }
-    // (in a session: a bus like another player's, in their paint, #RotaSim)
-    if app.net.lan.is_some() {
-        fleet.push(opens(
-            "Drive another player's bus",
-            "Drive the same bus as another player of the session, in their paint",
-            "playersbus",
-        ));
-    }
     fleet.push(opens(
         "Place a vehicle",
         "Place a vehicle of your choice",
@@ -252,7 +244,7 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             },
             if let Some(rb) = app.player.as_ref().and_then(|p| p.vehicle.rigid.as_ref()) {
                 let mut rows = Vec::new();
-                if rb.wheel_axle.iter().copied().max().unwrap_or(0) >= 1 {
+                if rb.wheel_axle.iter().copied().max().unwrap_or(0) >= 2 {
                     rows.extend(slider_row(app, "tag_preset", "Steering preset", "Choose a starting profile; moving an individual slider changes it to Custom", &|v| omsi_ui::tr(tag_preset_name(v)).into_owned()));
                     rows.extend(switch_row(app, "tag_steering", "Enable tag-axle override", "Change the rear axle's physical steering while driving; off follows the original bus physics"));
                     if rb.tag_axle_steering.is_some() {

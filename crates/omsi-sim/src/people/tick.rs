@@ -539,12 +539,6 @@ impl PeopleSim {
                     )
                 }
             };
-            // (RotaSim: a wheelchair user sits in the chair, and rolls without steps)
-            let (mut input, mut footstep) = (input, footstep);
-            if p.wheelchair {
-                super::wheelchair::chair_anim(&mut input);
-                footstep = None;
-            }
             let p = &mut self.people[i];
             // (a wheelchair user sits all the time, in the wheelchair unless on a seat)
             let input = if p.carry == Carry::Wheelchair && input.kind != 2 {

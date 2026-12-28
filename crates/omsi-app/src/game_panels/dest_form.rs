@@ -424,7 +424,7 @@ mod tests {
     #[test]
     fn form_preserves_ibis_line_while_passing_lettered_route_to_display_trigger() {
         let mut app = crate::assemble_app(
-            <crate::cli::Args as clap::Parser>::parse_from(["rotasim"]),
+            <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]),
             Default::default(),
         );
         let mut v = crate::schedule::tests::script_test_vehicle(

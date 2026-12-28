@@ -74,12 +74,9 @@ impl App {
         if !self.paused && !self.args.no_plugins && !omsi_cfg::flags::OMSI_NO_PLUGINS.is_set() {
             crate::plugin_io::object::drive(self, &mut plugins, dt);
         }
-        self.economy_plugins_changed(&plugins);
-        self.economy_mail(&plugins);
-        if !plugins.is_empty() || self.economy_on() {
+        if !plugins.is_empty() {
             self.plugin_watch(&mut plugins);
         }
-        self.economy_tick(dt);
         // the mouse on the plugins' script textures since their frame, and which those are now
         plugins.pointer = std::mem::take(&mut self.integrations.plugin_pointer.pending);
         self.integrations.plugin_pointer.pages = plugins.pointer_textures();
@@ -101,7 +98,6 @@ impl App {
             let keys = std::mem::take(&mut self.integrations.plugin_keys);
             let events = std::mem::take(&mut self.integrations.plugin_events);
             let events_ex = std::mem::take(&mut self.integrations.plugin_events_ex);
-            self.economy_events(&events, &events_ex);
             let asks = std::mem::take(&mut self.integrations.plugin_ticket_asks);
             let heard: Vec<u32> = asks.iter().map(|a| a.person).collect();
             // (the plugins see the whole game; they are out of it for their frame)
@@ -142,11 +138,6 @@ impl App {
             self.integrations.plugin_keys.clear();
             // (while the game is paused they wait for the next frame)
             if plugins.is_empty() {
-                if !self.paused {
-                    let events = std::mem::take(&mut self.integrations.plugin_events);
-                    let events_ex = std::mem::take(&mut self.integrations.plugin_events_ex);
-                    self.economy_events(&events, &events_ex);
-                }
                 self.integrations.plugin_events.clear();
                 self.integrations.plugin_events_ex.clear();
                 self.integrations.plugin_ticket_asks.clear();
@@ -275,7 +266,7 @@ mod tests {
     #[test]
     fn commands_preserved_while_paused_until_unpaused() {
         use clap::Parser;
-        let mut app = crate::assemble_app(Args::parse_from(["rotasim"]), Default::default());
+        let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
         app.net.remotes.plugin_commands.push("/cmd 1".into());
         app.paused = true;
         app.sync_plugin_commands(true);

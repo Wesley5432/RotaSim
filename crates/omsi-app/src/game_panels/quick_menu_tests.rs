@@ -1,7 +1,7 @@
 use super::*;
 
 fn app() -> crate::App {
-    let args = <crate::cli::Args as clap::Parser>::parse_from(["rotasim"]);
+    let args = <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]);
     crate::assemble_app(args, Default::default())
 }
 
@@ -167,7 +167,7 @@ fn keys_open_and_start_tiles() {
 
 #[test]
 fn game_panels_follow_the_light_theme_setting() {
-    let args = <crate::cli::Args as clap::Parser>::parse_from(["rotasim"]);
+    let args = <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]);
     let mut app = crate::assemble_app(args, Default::default());
     app.settings.ui_theme = "light".into();
     toggle(&mut app);

@@ -154,7 +154,6 @@ struct SettingsPage: View {
                 SettingToggle(label: "Ground bump from texture", key: "ground_bump", fallback: false)
                 SettingSlider(label: "Night brightness", key: "night_brightness", range: 0 ... 3, step: 0.25, fallback: 0) { $0 < 0.01 ? off : String(format: "+%.2f", $0) }
                 SettingSlider(label: "Nightmap glow", key: "nightmap_glow", range: 0 ... 4, step: 0.25, fallback: 0) { $0 < 0.01 ? off : String(format: "%.2f", $0) }
-                SettingSlider(label: "3D enhancement", key: "enhance_3d", range: 0 ... 2, step: 0.25, fallback: 0) { $0 < 0.01 ? off : String(format: "%.2f", $0) }
                 SettingSlider(label: "LED glow", key: "led_glow", range: 0 ... 15, step: 1, fallback: 6) { $0 < 0.5 ? off : "\(Int($0))" }
                 SettingSlider(label: "LED mip strength", key: "led_mips", range: 0 ... 4, step: 0.05, fallback: 1.3) { $0 < 0.005 ? off : String(format: "%.2f", $0) }
             }
@@ -644,7 +643,7 @@ struct SettingsPage: View {
             SettingToggle(label: "Collisions with other players", key: "player_collisions", help: "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.")
             SettingToggle(label: "Share my bus with other players", key: "share_my_bus", fallback: true, help: "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent")
             HStack {
-                Text("RotaSim \(store.version) (\(store.build))").font(.inter(12)).foregroundStyle(Theme.muted)
+                Text("openOMSI \(store.version) (\(store.build))").font(.inter(12)).foregroundStyle(Theme.muted)
                 Spacer()
                 Button("Privacy") { Platform.openURL("https://openomsi.org/privacy/") }.buttonStyle(.ghost)
             }
@@ -731,7 +730,6 @@ enum Choices {
             case "fsr4": return (name, "AMD FSR 4 (experimental)")
             case "fsr3": return (name, "AMD FSR 3 (experimental)")
             case "dlss": return (name, "NVIDIA DLSS (experimental)")
-            case "taa": return (name, "RotaSim TAA (any graphics card)")
             default: return nil
             }
         }

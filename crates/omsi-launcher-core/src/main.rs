@@ -1,6 +1,6 @@
-//! `rotasim-launcher`: the launcher's commands for a terminal (`--cli <command> [json]`), and
+//! `openomsi-launcher`: the launcher's commands for a terminal (`--cli <command> [json]`), and
 //! otherwise the game binary beside this one with the same arguments (a plain start of it
-//! opens the desktop launcher, `rotasim-launcher-app`).
+//! opens the desktop launcher, `openomsi-launcher-app`).
 
 fn main() {
     omsi_cfg::migrate_legacy_data_dir();
@@ -24,9 +24,9 @@ fn main() {
             .and_then(|e| {
                 e.parent().map(|d| {
                     d.join(if cfg!(windows) {
-                        "rotasim.exe"
+                        "openomsi.exe"
                     } else {
-                        "rotasim"
+                        "openomsi"
                     })
                 })
             })

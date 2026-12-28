@@ -25,7 +25,6 @@ pub mod livery;
 pub mod particles;
 pub mod people;
 pub mod physics;
-pub mod puddle_grip;
 pub mod rail;
 pub mod replay;
 pub mod rigid;

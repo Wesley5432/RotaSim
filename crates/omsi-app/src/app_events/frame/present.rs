@@ -508,8 +508,6 @@ impl App {
         // The separate glow belongs to the window's own picture only. The mirrors, the headset
         // and any pictures taken this frame were drawn with the frame's `main_view` flag off.
         r.set_nightmap_glow(self.settings.nightmap_glow);
-        r.set_enhance_3d(self.settings.enhance_3d);
-        r.set_smaa(self.settings.post_aa == "smaa");
         if photo {
             // (the developed photo covers the window: the screens draw it)
         } else if !mirrored && self.settings.triple.enabled && !self.settings.vr_requested() {
@@ -998,12 +996,6 @@ impl App {
         } else {
             max_fps
         };
-        // RotaSim: a phone or tablet getting hot draws fewer frames (`thermal`)
-        let cooling = crate::thermal::limits();
-        let max_fps = match cooling {
-            Some(l) if max_fps == 0 || max_fps > l.fps => l.fps,
-            _ => max_fps,
-        };
         #[cfg(windows)]
         let vr_active = self.xr.vr.is_some();
         #[cfg(not(windows))]
@@ -1014,7 +1006,6 @@ impl App {
         // frame slept past one and waited for the next, two refreshes for one frame.
         let vsync_paces = presented
             && asked == 0
-            && cooling.is_none()
             && self.gfx.surface.as_ref().is_some_and(|s| {
                 matches!(
                     s.config.present_mode,
@@ -1151,7 +1142,7 @@ impl App {
                 .unwrap_or_default();
             self.perf.fps = self.perf.frames as f32;
             let title = format!(
-                "RotaSim - {} fps{speed} - {:.0},{:.0},{:.0} yaw {:.0}",
+                "openOMSI - {} fps{speed} - {:.0},{:.0},{:.0} yaw {:.0}",
                 self.perf.frames,
                 cam.position.x,
                 cam.position.y,

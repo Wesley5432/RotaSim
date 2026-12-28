@@ -4,7 +4,18 @@
 use super::*;
 
 impl App {
-    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32)> {
+    pub(crate) fn graphics_popup_click(&mut self) {
+        let hit = self
+            .ui
+            .as_ref()
+            .and_then(|u| crate::ui::popup_choice_at(&u.popup_rects, self.input.cursor));
+        match hit {
+            Some(Some(apply)) => crate::game_lists::graphics_popup_choice(self, apply),
+            Some(None) => crate::game_lists::dismiss_graphics_popup(self),
+            None => {}
+        }
+    }
+    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32, bool)> {
         let Some(s) = self.gfx.surface.as_ref() else {
             return Vec::new();
         };
@@ -28,6 +39,7 @@ impl App {
                 .map(|c| {
                     lan::name_tags(
                         &self.net.remotes,
+                        self.net.lan.as_ref(),
                         c,
                         s.config.width as f32,
                         h,
@@ -40,7 +52,7 @@ impl App {
         } else {
             Vec::new()
         };
-        for (pos, _, _, _) in &mut tags {
+        for (pos, _, _, _, _) in &mut tags {
             pos.0 -= hud[0];
         }
         tags
@@ -122,7 +134,8 @@ impl App {
         // (not under the open game menu: the pause menu's rail covers the left
         // edge, and the navigator's panel stood out from under it)
         let clean = self.clean_screen_shown();
-        let nav_hidden = (!vr_active && self.menus.game_menu.is_some()) || clean;
+        let nav_hidden =
+            (!vr_active && self.menus.game_menu.is_some()) || self.trip_report_shown() || clean;
         // (a plugin's panel for the navigator's board, as tall as it was laid out last: the
         // navigator makes room for it and says where it goes - under its map, or the whole
         // frame for one that fills it, its map where the panel has it)
@@ -143,7 +156,7 @@ impl App {
         // under the game's own interface; not under its menus, nor in VR
         let plugin_focus = crate::plugin_ui::focused(&self.integrations.plugins);
         self.frame_plugin_panels(dt, hud, vr_active);
-        // the game's own panels (the quick menu, the trip summary, ...: `game_panels`)
+        // the game's own panels (the quick menu, the forms, ...: `game_panels`)
         self.frame_game_panels(dt, hud, vr_active);
         // the mirror panels (Ctrl+M): over the picture and the navigator, under the notes
         // and the menus - drawn after them, they covered the pause menu (#1880)
@@ -179,8 +192,6 @@ impl App {
                 scene.overlays.clear();
             }
         }
-        // the loading screen fading over the first pictures, over all of the interface
-        self.frame_loading_fade();
         // the pause menu, drawn with the launcher's toolkit over all of it
         self.frame_shell(dt);
         self.perf.profile.add(
@@ -240,14 +251,6 @@ impl App {
         // the editors' keys while one is on: help to look up, not news - they stay in the
         // corner as long as the editor does
         let mut lines: Vec<String> = mirror_help;
-        // RotaSim: the native economy's statement, while its panel is open
-        lines.extend(self.economy_statement());
-        if let Some(balance) = self.economy_balance_line() {
-            say("economy balance".into(), balance, NoticeKind::Info);
-        }
-        if let Some(notice) = self.economy_take_notice() {
-            say(format!("economy {notice}"), notice, NoticeKind::Info);
-        }
         if self.menus.editor.is_some() {
             lines.push("Object editor: click picks | drag moves | wheel turns (Shift lifts) | Del | C copy | V variant | Backspace undo | Ctrl+S save | Esc".into());
         }
@@ -278,6 +281,26 @@ impl App {
                 text,
                 NoticeKind::Success,
             );
+        }
+        // the IBIS codes of the trip under way while the driver types it by hand (no Shift+U),
+        // as the launcher showed them before the start (#3443)
+        if let (Some(d), Some(p)) = (
+            self.session
+                .duty
+                .as_ref()
+                .filter(|_| self.settings.notes_trip),
+            self.player.as_mut().filter(|p| !p.duty_typed),
+        ) {
+            if let Some((line, route)) = d.trips.get(d.trip_index).and_then(|t| p.ibis_hint(t)) {
+                let text = omsi_ui::tr("IBIS: line {line}, route {route}")
+                    .replacen("{line}", line, 1)
+                    .replacen("{route}", route, 1);
+                say(
+                    format!("ibis codes {}", d.trip_index),
+                    text,
+                    NoticeKind::Info,
+                );
+            }
         }
         // the game's messages (a setting saved, a key to press, the bus not loaded): one
         // card each, while the message stands
@@ -348,6 +371,7 @@ impl App {
                     .map(|(name, value)| (name.as_str(), *value)),
                 h.paid,
                 h.change_due,
+                self.settings.notes_change,
             );
             if self.settings.notes_tickets_right {
                 ticket_notes.extend(lines);
@@ -394,61 +418,6 @@ impl App {
         (lines, ticket_notes, tooltip)
     }
 
-    /// The loading screen after the world is there: its bar runs to the end, then it fades
-    /// over the session's first pictures (`ui::Loading`).
-    fn frame_loading_fade(&mut self) {
-        if self.menus.loading.over_session().is_none() {
-            return;
-        }
-        // (by its own clock: the frame's time is held short for the simulation, and the
-        // session's first frames are slow)
-        let dt = self.menus.loading.tick();
-        self.menus.loading.step(1.0, dt);
-        let Some(opacity) = self.menus.loading.over_session() else {
-            return;
-        };
-        let (Some(r), Some(scene), Some(ui), Some(s)) = (
-            self.renderer.as_ref(),
-            self.scene.as_mut(),
-            self.ui.as_mut(),
-            self.gfx.surface.as_ref(),
-        ) else {
-            return;
-        };
-        let dpi = self
-            .window
-            .as_ref()
-            .map(|w| w.scale_factor() as f32)
-            .unwrap_or(1.0);
-        let scale = dpi
-            * ui::size_factor(
-                s.config.height as f32,
-                dpi,
-                self.settings.ui_scale,
-                self.settings.ui_scale_window,
-            );
-        let title = std::mem::take(&mut self.menus.loading.title);
-        let shown = crate::ui::loading_new::LoadingShown {
-            title: &title,
-            progress: self.menus.loading.shown(),
-            opacity,
-            clock: self.menus.loading.clock(),
-            tip: self.menus.loading.tip(),
-            picture: self.menus.loading.picture.as_deref(),
-            cursor: self.input.cursor,
-            live: self.menus.loading.live,
-        };
-        ui.loading_screen(
-            r,
-            scene,
-            s.config.width as f32,
-            s.config.height as f32,
-            scale,
-            &shown,
-        );
-        self.menus.loading.title = title;
-    }
-
     /// The navigator and OMSI 2's dynamic route arrows.
     fn frame_navigator(
         &mut self,
@@ -473,6 +442,9 @@ impl App {
             let old_enabled = nav.enabled;
             let old_opacity = nav.opacity;
             nav.cockpit_display = vr_active;
+            let flat = !vr_active && !crate::platform::touch_controls();
+            nav.glass = self.settings.hud_look.on_screen(flat).glass;
+            nav.hovered = nav.over_panel(self.input.cursor.0, self.input.cursor.1);
             if vr_active {
                 nav.enabled = vr_nav_display.is_some_and(|d| d.placement.enabled);
                 nav.opacity = vr_nav_display.map(|d| d.placement.opacity).unwrap_or(0.95);
@@ -522,9 +494,10 @@ impl App {
                 }
             }
             // the timetable's vehicles the traffic does not drive, where the timetable has them
+            // (the city map's; none at all with `nav_ai_all` off, #3082)
             if let (Some(sch), true) = (
                 self.session.schedule.as_ref(),
-                nav.show_ai && (nav.enabled || nav.map_open()),
+                nav.show_ai && nav.show_ai_all && (nav.enabled || nav.map_open()),
             ) {
                 let cars: Vec<(DVec3, String)> =
                     match self.session.traffic.as_ref().filter(|_| nav.live_due(dt)) {
@@ -566,7 +539,7 @@ impl App {
                     .net
                     .lan
                     .as_ref()
-                    .map(|l| crate::lan::nav_players(&self.net.remotes, l.my_id))
+                    .map(|l| crate::lan::nav_players(&self.net.remotes, l))
                     .unwrap_or_default(),
                 bus: at,
                 heading,
@@ -583,7 +556,7 @@ impl App {
                     .zip(p)
                     .map(|(_, p)| p.vehicle.host.tt_delay as f64),
                 passengers: self.session.humans.as_ref().map(|h| h.riding()),
-                stop_requested: p.is_some_and(|p| navigator::stop_requested(&p.vehicle)),
+                stop_requested: p.is_some_and(|p| p.vehicle.stop_requested()),
                 time: self.clock.time,
                 weekday: self.clock.weekday(),
                 date: self.clock.date_code(),
@@ -604,11 +577,12 @@ impl App {
                     self.settings.ui_scale_window
                 },
                 dt,
+                paused: self.paused,
                 info_rect: self
                     .ui
                     .as_ref()
                     .and_then(|u| u.info_rect)
-                    .filter(|_| !vr_active),
+                    .filter(|_| !vr_active && self.settings.hud_look.places[0].is_none()),
                 touch_gap: self
                     .input
                     .touch
@@ -616,6 +590,8 @@ impl App {
                     .filter(|_| self.input.touch.enabled && !vr_active)
                     .map(|[l, r, b]| [l - hud[0], r - hud[0], b]),
             };
+            nav.set_live_prediction(self.settings.live_timetable_prediction);
+            nav.set_live_prediction_max_speed_kmh(self.settings.live_prediction_max_speed_kmh);
             let __tn = Instant::now();
             nav.frame_at(r, scene, &frame, hud[0]);
             nav.enabled = old_enabled;
@@ -711,6 +687,7 @@ impl App {
         self.refresh_perf_overlay();
         // (the pause menu is the launcher toolkit's, `frame_shell`, unless a headset shows it)
         let shell_menu = self.shell_takes_mouse();
+        let covered = self.panels_covered();
         let tags = if self.renderer.is_some()
             && self.scene.is_some()
             && self.ui.is_some()
@@ -829,6 +806,13 @@ impl App {
                     title: song.title,
                     artist: song.artist,
                     dj: song.dj,
+                    sender: self
+                        .session
+                        .career
+                        .driver
+                        .as_ref()
+                        .map(|d| d.name.trim().to_string())
+                        .filter(|n| !n.is_empty() && !m.anonymous),
                     duration: song.duration,
                     light: self.settings.is_light_theme(),
                     art: song.cover,
@@ -836,12 +820,17 @@ impl App {
                     playing: m.is_playing(),
                     loading: m.loading(),
                     quality: m.quality(),
+                    volume: self.settings.milezero_volume,
                     typing: m.typing.clone(),
                     status: m.request_status(),
-                    hover: over || m.typing.is_some(),
+                    hover: over || m.typing.is_some() || m.dragging,
                 }
             });
             let mz_gap = if mz_view.is_some() { ui.mz.extent } else { 0.0 };
+            let nav_shown = self.menus.navigator.as_ref().filter(|n| n.enabled);
+            let flat = !vr_active && !crate::platform::touch_controls();
+            let look = self.settings.hud_look.on_screen(flat);
+            let arrange = self.menus.hud_arrange && self.menus.game_menu.is_none();
             let frame = ui::Frame {
                 scale,
                 ui_scale: ui::size_factor(
@@ -852,7 +841,12 @@ impl App {
                 ),
                 opacity: ui::backdrop(self.settings.ui_opacity),
                 light: self.settings.is_light_theme(),
+                glass: look.glass,
+                speed: self.player.as_ref().map_or(0.0, speed_kmh),
+                stop_distance: nav_shown.and_then(|n| n.next_stop_distance()),
                 sizes: self.settings.hud_sizes,
+                places: look.places,
+                arrange,
                 width: w,
                 height: h,
                 cursor: (self.input.cursor.0 - hud[0], self.input.cursor.1),
@@ -889,23 +883,21 @@ impl App {
                 } else {
                     &[]
                 },
-                fps: self.settings.show_fps.then(|| {
+                fps: ((self.settings.show_fps || arrange) && !covered).then(|| {
                     omsi_ui::performance::corner(
                         self.perf.fps,
                         Some(self.perf.generated.1),
                         r.upscaler_in_use(s.config.width, s.config.height),
                     )
                 }),
-                perf: self
-                    .settings
-                    .perf_overlay_on()
-                    .then_some(&self.perf.overlay),
+                perf: (self.settings.perf_overlay_on() && !covered).then_some(&self.perf.overlay),
                 perf_detailed: self.settings.perf_overlay == "detailed",
                 perf_touch: self
                     .input
                     .touch
                     .enabled
                     .then(|| self.input.touch.top_gap.map(|g| g[2])),
+                touch_right: self.input.touch.right_side(),
                 paused: self.paused,
                 menu: match chooser_sel {
                     _ if shell_menu => None,
@@ -923,6 +915,8 @@ impl App {
                     .map(|p| p.1),
                 menu_tabs,
                 dropdown,
+                // (the shell draws the popup itself; the old interface - a headset - here)
+                graphics_popup: (!shell_menu).then_some(self.menus.graphics_popup).flatten(),
                 menu_kbd: self.menus.menu_kbd,
                 menu_top: self.menus.menu_top,
                 // (a seat or view slider held: the view behind is seen changing, #2359)
@@ -933,26 +927,30 @@ impl App {
                 }),
                 // (not over the city map, which has the stops and their times: it
                 // covered the map's zoom and close buttons)
-                timetable: (self.menus.timetable && !map_open)
+                timetable: ((self.menus.timetable || arrange) && !map_open && !covered)
                     .then(|| {
                         timetable_rows(
                             self.session.duty.as_ref(),
                             self.player.as_ref().map(|p| p.vehicle.host.tt_delay as f64),
+                            self.menus
+                                .navigator
+                                .as_ref()
+                                .and_then(|n| n.predicted_stop_times()),
                         )
                     })
                     .flatten(),
-                info: self.menus.info_bar.then(|| {
+                info: ((self.menus.info_bar || arrange) && !covered).then(|| {
                     info_line(
                         &self.clock,
                         self.player.as_ref(),
                         self.session.duty.as_ref(),
                         self.session.humans.as_ref().map(|h| h.riding()),
                         self.session.career.metres,
-                        self.menus
-                            .navigator
-                            .as_ref()
-                            .filter(|n| n.enabled)
-                            .and_then(|n| n.speed_limit),
+                        nav_shown.and_then(|n| n.speed_limit),
+                        InfoLook {
+                            hud: look,
+                            navigator_texts: nav_shown.is_some_and(|n| n.shows_texts()),
+                        },
                     )
                 }),
                 info_room: self
@@ -964,7 +962,8 @@ impl App {
                     .menus
                     .tutorial
                     .as_ref()
-                    .filter(|t| !t.hidden && self.menus.game_menu.is_none())
+                    .filter(|t| !t.hidden || crate::platform::touch_controls())
+                    .filter(|_| self.menus.game_menu.is_none())
                     .and_then(|t| {
                         t.page().map(|p| {
                             (
@@ -976,17 +975,24 @@ impl App {
                             )
                         })
                     }),
+                tutorial_folded: self.menus.tutorial.as_ref().is_some_and(|t| t.hidden),
                 chat,
                 chat_size: self.settings.chat_size,
                 tags,
                 notices: &self.menus.notices,
-                notice_anchor: Self::frame_notice_anchor(notice_rect, h, mz_gap),
+                // (with the on-screen controls in the corners: the top middle, over nothing)
+                notice_anchor: Self::frame_notice_anchor(notice_rect, h, mz_gap)
+                    .filter(|_| !crate::platform::touch_controls()),
                 milezero: mz_view.as_ref(),
                 nav_rect: notice_rect,
             };
             ui.draw_at(r, scene, &frame, dt, hud[0]);
         }
     }
+}
+
+fn speed_kmh(p: &crate::player::Player) -> f32 {
+    p.vehicle.physics.velocity_kmh().abs()
 }
 
 /// The passenger's ticket information, in the order it is asked for, paid and owed. A hint
@@ -996,6 +1002,7 @@ fn ticket_note_lines(
     request: Option<(&str, f32)>,
     paid: Option<(f32, f32)>,
     change_due: Option<f32>,
+    work_out: bool,
 ) -> Vec<(String, crate::ui::NoticeKind)> {
     use crate::ui::NoticeKind;
     let mut lines = Vec::new();
@@ -1008,12 +1015,14 @@ fn ticket_note_lines(
         lines.push((t, NoticeKind::Action));
     }
     if let Some((paid, value)) = paid {
-        lines.push((
-            format!("paid: {paid:.2}  (change {:.2})", (paid - value).max(0.0)),
-            NoticeKind::Info,
-        ));
+        let line = if work_out {
+            format!("paid: {paid:.2}  (change {:.2})", (paid - value).max(0.0))
+        } else {
+            format!("paid: {paid:.2}")
+        };
+        lines.push((line, NoticeKind::Info));
     }
-    if let Some(owed) = change_due {
+    if let Some(owed) = change_due.filter(|_| work_out) {
         let t = omsi_ui::tr("Change due: {owed:.2}").replace("{owed:.2}", &format!("{owed:.2}"));
         lines.push((t, NoticeKind::Action));
     }
@@ -1083,8 +1092,13 @@ mod tests {
     #[test]
     fn the_ticket_note_keeps_the_request_and_the_change() {
         use crate::ui::NoticeKind::*;
-        let lines =
-            super::ticket_note_lines(None, Some(("Single", 2.5)), Some((5.0, 2.5)), Some(2.5));
+        let lines = super::ticket_note_lines(
+            None,
+            Some(("Single", 2.5)),
+            Some((5.0, 2.5)),
+            Some(2.5),
+            true,
+        );
         assert_eq!(lines.len(), 3);
         assert!(lines[0].0.contains("Single") && lines[0].0.contains("2.50"));
         assert_eq!(lines[0].1, Action);
@@ -1093,8 +1107,11 @@ mod tests {
         assert!(lines[2].0.contains("2.50"));
         assert_eq!(lines[2].1, Action);
         // a hint takes the place of the request, but the money still goes on the panel
-        let hinted = super::ticket_note_lines(Some("Scan the ticket"), None, None, None);
+        // switched off: what was paid stays, what to give back is not said (#3111)
+        let own = super::ticket_note_lines(None, None, Some((5.0, 2.5)), Some(2.5), false);
+        assert_eq!(own, vec![("paid: 5.00".to_string(), Info)]);
+        let hinted = super::ticket_note_lines(Some("Scan the ticket"), None, None, None, true);
         assert_eq!(hinted, vec![("Scan the ticket".to_string(), Action)]);
-        assert!(super::ticket_note_lines(None, None, None, None).is_empty());
+        assert!(super::ticket_note_lines(None, None, None, None, true).is_empty());
     }
 }

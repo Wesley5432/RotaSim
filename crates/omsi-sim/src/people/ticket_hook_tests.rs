@@ -16,6 +16,7 @@ pub(super) fn boarding(ty: &Arc<HumanType>, id: u32, task: Task) -> Person {
         id,
         ty: ty.clone(),
         variant: 0,
+        base_variant: 0,
         position: DVec3::ZERO,
         heading: 0.0,
         lheading: 0.0,
@@ -38,7 +39,7 @@ pub(super) fn boarding(ty: &Arc<HumanType>, id: u32, task: Task) -> Person {
         why: "",
         puppet: None,
         remote: false,
-        wheelchair: false,
+        carry: Default::default(),
     }
 }
 
@@ -85,6 +86,8 @@ fn plugins_hear_of_a_ticket_and_change_it_until_it_is_asked_for() {
                 (80, "Mladá Boleslav".into(), true),
                 (90, "Nový Bor".into(), true),
             ],
+            previous_terminus: None,
+            previous_end: None,
         }),
         1,
         false,
@@ -255,6 +258,10 @@ pub(super) fn player_bus(tag: &str) -> BusNow {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: vec![true],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 1.0,
         air: CabinAir::default(),

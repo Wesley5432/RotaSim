@@ -74,7 +74,7 @@ pub(super) fn rail(sh: &mut Shell, v: &PauseView, l: f32) {
         let h = 52.0f32.min((RAIL_W - 32.0) / aspect);
         ui.image(Rect::new(l + 16.0, 10.0, h * aspect, h), tex, 0.0);
         ui.text_in(
-            &format!("RotaSim {}", crate::startup::VERSION),
+            &format!("openOMSI {}", crate::startup::VERSION),
             Rect::new(l + 18.0, 10.0 + h, RAIL_W - 36.0, 13.0),
             9.5,
             Weight::Regular,
@@ -96,7 +96,7 @@ pub(super) fn rail(sh: &mut Shell, v: &PauseView, l: f32) {
                 Align::Left,
             );
             ui.text_in(
-                &format!("RotaSim {}", crate::startup::VERSION),
+                &format!("openOMSI {}", crate::startup::VERSION),
                 Rect::new(l + 60.0, 38.0, RAIL_W - 72.0, 18.0),
                 11.0,
                 Weight::Regular,
@@ -106,7 +106,7 @@ pub(super) fn rail(sh: &mut Shell, v: &PauseView, l: f32) {
         }
         None => {
             ui.text(
-                "RotaSim",
+                "openOMSI",
                 Vec2::new(l + 60.0, 32.0),
                 18.0,
                 Weight::Bold,

@@ -140,28 +140,6 @@ pub mod make_room;
 mod near_stop;
 #[rustfmt::skip]
 pub mod world;
-// RotaSim: passengers in a wheelchair, and the lift of the player's bus.
-pub mod access_cfg;
-#[cfg(test)]
-mod access_cfg_tests;
-pub mod chair_bay;
-#[cfg(test)]
-mod chair_bay_tests;
-pub mod lift;
-pub mod lift_mesh;
-#[cfg(test)]
-mod lift_mesh_tests;
-#[cfg(test)]
-mod lift_tests;
-pub mod own_lift;
-#[cfg(test)]
-mod own_lift_tests;
-pub mod reduced_mobility;
-#[cfg(test)]
-mod reduced_mobility_tests;
-pub mod wheelchair;
-#[cfg(test)]
-mod wheelchair_tests;
 #[cfg(test)]
 mod wheelchair_bell_tests;
 #[cfg(test)]
@@ -193,8 +171,6 @@ mod make_room_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod entry_doors_tests;
-#[cfg(test)]
-mod boarding_door_tests;
 #[cfg(test)]
 mod button_door_tests;
 #[cfg(test)]

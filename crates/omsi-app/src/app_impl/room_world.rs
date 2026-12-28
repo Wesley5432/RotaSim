@@ -50,7 +50,7 @@ impl App {
             );
             self.args.take_lan_config(&config);
             self.clock = start_clock(&self.args);
-            let mut renderer = self.renderer.take().unwrap();
+            let renderer = self.renderer.take().unwrap();
             self.session.envir = omsi_content::Envir::load(&self.args.root.join("envir.cfg")).ok();
             let (weather, model) = load_weather_run(&self.args);
             self.session.weather = Some(weather);
@@ -71,29 +71,28 @@ impl App {
             );
             let world = Arc::new(world);
             if streaming {
-                let distance = tiles::tile_radius(
-                    self.args.view_distance.or_else(settings::view_distance),
-                );
-                // (the object distance capped by the tiles, as at the start)
-                renderer.options.max_obj_dist = tiles::object_distance(
-                    (self.settings.max_obj_dist >= 0.0)
-                        .then_some(self.settings.max_obj_dist as f64),
-                    distance,
-                ) as f32;
+                let distance = self
+                    .args
+                    .view_distance
+                    .or_else(settings::view_distance)
+                    .unwrap_or(tiles::DEFAULT_VIEW_DISTANCE)
+                    .clamp(omsi_map::tile_size(), tiles::MAX_VIEW_DISTANCE);
                 let video = video_memory_limit(&self.settings);
                 world.set_fast_texture_loads(true);
                 world.set_texture_budget(texture_budget(video));
                 world.set_video_memory_limit(video);
+                world.set_texture_memory_saver(effective_texture_memory_saver(
+                    self.settings.texture_vram_saver,
+                ));
                 self.gfx.streamer = Some(tiles::Streamer::new(
                     world.clone(),
                     &start_centers(&self.args, &camera, Some(&world)),
                     distance,
-                    700.0,
+                    self.settings.force_minimum_loading,
                     crate::release_free_memory,
                 ));
                 self.world = Some(world);
                 self.cam.starting = Some(camera);
-                self.reset_loading_scene();
             } else {
                 self.start_world(world, camera, &renderer, &mut scene);
             }
@@ -207,7 +206,7 @@ impl App {
         self.sound.voices_waiting.clear();
         if let Some(audio) = self.sound.audio.as_ref() {
             self.sound.radio.stop(audio);
-            self.sound.milezero.update(audio, false);
+            self.sound.milezero.update(audio, false, 0.0);
         }
         self.integrations.plugin_voices.clear();
         self.sound.audio = None;
@@ -217,7 +216,6 @@ impl App {
         self.gfx.route_arrows = Default::default();
         self.menus.editor = None;
         self.menus.navigator = None;
-        self.menus.plugin_destination = None;
         self.menus.pending_placement = None;
         self.menus.remote_added.clear();
         self.menus.placing = None;
@@ -233,7 +231,7 @@ mod tests {
     use clap::Parser;
 
     fn app() -> App {
-        crate::assemble_app(Args::parse_from(["rotasim"]), Default::default())
+        crate::assemble_app(Args::parse_from(["openomsi"]), Default::default())
     }
 
     #[test]

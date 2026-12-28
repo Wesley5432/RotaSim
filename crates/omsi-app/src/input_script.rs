@@ -258,16 +258,6 @@ impl App {
                 self.game_action("get_up");
                 return;
             }
-            // RotaSim: the wheelchair lift (Alt+L) works on foot as well - by the bus's door,
-            // or as another player's conductor - before the walker swallows every key
-            if self.session.on_foot.is_some()
-                && self.shortcut_hit("wheelchair_lift", code, shift_now, ctrl, alt)
-            {
-                if pressed && !repeat {
-                    crate::humans::lift_key(self);
-                }
-                return;
-            }
             // on foot, the walker's keys
             if self.foot_key(code, pressed, repeat, ctrl, shift_now) {
                 return;
@@ -850,14 +840,6 @@ impl App {
                 // the flashlight (F alone is the bus's high beam by default)
                 _ if bound!("flashlight") && !self.chord_bound(code, shift_now, ctrl, alt) => {
                     self.toggle_flashlight();
-                    return true;
-                }
-                // RotaSim: the wheelchair lift of the bus (Alt+L), unless the bus binds it
-                _ if bound!("wheelchair_lift")
-                    && self.player.is_some()
-                    && !self.chord_bound(code, shift_now, ctrl, alt) =>
-                {
-                    crate::humans::lift_key(self);
                     return true;
                 }
                 // OMSI's `view_toggle_informationdisplay` (Shift+Y: 21 / 2)
@@ -1902,7 +1884,7 @@ mod key_tests {
     #[test]
     fn shared_pause_and_vehicle_binding_triggers_both_once_without_double_toggle() {
         let mut app = crate::assemble_app(
-            <crate::cli::Args as clap::Parser>::parse_from(["rotasim"]),
+            <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]),
             Default::default(),
         );
         let (p_scan, f6_scan) = (

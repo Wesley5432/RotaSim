@@ -311,7 +311,7 @@ impl HumanType {
         let def = Human {
             path: path.to_path_buf(),
             model: String::new(),
-            seat_height: omsi_content::human::sane_model_seat_height(hip.z - 0.085 * scale, hip.z),
+            seat_height: hip.z - 0.085 * scale,
             feet_dist: if info.female { 0.1 } else { 0.04 },
             height,
             links,

@@ -15,7 +15,7 @@ name = "openomsi_game"
 path = "src/lib.rs"
 
 [[bin]]
-name = "rotasim"
+name = "openomsi"
 path = "src/main.rs"
 
 [build-dependencies]

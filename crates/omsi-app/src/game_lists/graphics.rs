@@ -382,7 +382,6 @@ pub(super) fn restore_runtime_graphics(
     target.ground_bump = source.ground_bump.clone();
     target.night_brightness = source.night_brightness.clone();
     target.nightmap_glow = source.nightmap_glow;
-    target.enhance_3d = source.enhance_3d;
     target.brightness = source.brightness;
     target.colour_grade = source.colour_grade;
     target.colour_saturation = source.colour_saturation;

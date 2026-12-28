@@ -27,14 +27,16 @@ use std::sync::Arc;
 
 mod animation;
 mod avatars;
-pub(crate) mod chair;
-pub(crate) mod lift;
 pub(crate) use avatars::{set_hour, speak};
+use omsi_scene::people_props as belongings;
+use omsi_sim::human::carried::things;
 
 /// About how long one person's pose and skinning takes (s), and the work worth a helper
 /// of the pool (see `omsi_cfg::par`).
 const POSE_SECS: f64 = 25e-6;
 const POSE_PER_HELPER: f64 = 0.5e-3;
+/// How many people a frame are looked at for a roof over them, for their umbrellas.
+const ROOFS_PER_FRAME: u32 = 4;
 
 /// The renderer's side of the people, kept apart from the simulation (`view_sync::SimView`):
 /// it starts afresh with every `Humans` (`PeopleView::new`, by `Humans::new`).
@@ -62,10 +64,15 @@ pub(crate) struct PeopleView {
     pub(crate) sync_frame: u32,
     /// Animation choice for this session, refreshed on Android in-process launches.
     pub(crate) enhanced_poses: bool,
+    /// Whether people are skinned on the GPU this session (see `gpu_skinning_allowed`).
+    /// The adapter is needed for the choice, so it is made at the first `pose`.
+    pub(crate) gpu_skin: Option<bool>,
     pub(crate) mirror_hz: Option<f32>,
     /// The people are drawn with the avatars of "Character models: High quality" (this
     /// session's choice; see `avatars`).
     pub(crate) avatars: bool,
+    /// The map's own figures, some of whom stay as they are among the avatars.
+    own: Arc<omsi_sim::people::own_figures::OwnFigures>,
     /// Simulation time of the last `sync`.
     pub(crate) last_sync: f64,
     /// Last cleanup of ended voice envelopes (even when faces are offscreen).
@@ -83,12 +90,8 @@ pub(crate) struct PeopleView {
     pub(crate) trace: Option<std::io::BufWriter<std::fs::File>>,
     /// The tear-off ticket blocks of the player's bus (`money::TicketBlocks`).
     pub(crate) ticket_blocks: Option<crate::money::TicketBlocks>,
-    /// RotaSim: the wheelchair lift of the player's bus (`lift`).
-    pub(crate) lift: Option<lift::LiftDrawn>,
-    /// RotaSim: the generic platforms of timetable buses (`lift`), a pool by position.
-    pub(crate) ai_lifts: Vec<Option<lift::LiftDrawn>>,
-    /// RotaSim: the wheelchairs under the riders, the player's bus's own (`chair`).
-    pub(crate) chairs: chair::Chairs,
+    /// What people carry and move with (see `belongings`).
+    kit: belongings::Kit,
 }
 
 /// Local visual-only treatment for a compatible bus, separate from actual boarding.
@@ -143,10 +146,12 @@ fn apply_optional_bus_visual(
             let waiting_forward = bones[torso].transform_vector3(Vec3::Y);
             st.hail_look.advance(&ty.rig, bones, target, looking, dt);
             if st.hail_strength > 0.001 {
+                // (the other arm with an umbrella up in the right hand)
+                let umbrella = st.worn.umbrella.held.raised(p);
                 omsi_sim::human::accessory_hail_arm(
                     &ty.rig,
                     bones,
-                    1,
+                    (umbrella != Some(1)) as usize,
                     waiting_forward,
                     st.hail_strength,
                     wave,
@@ -262,8 +267,10 @@ impl PeopleView {
             pose_states: Vec::new(),
             sync_frame: 0,
             enhanced_poses: animation::enabled(),
+            gpu_skin: None,
             mirror_hz: None,
             avatars: avatars::enabled(),
+            own: Default::default(),
             last_sync: 0.0,
             last_speech_cleanup: None,
             pose_stats: (0, 0, 0.0, 0.0),
@@ -283,9 +290,7 @@ impl PeopleView {
                     w
                 }),
             ticket_blocks: None,
-            lift: None,
-            ai_lifts: Vec::new(),
-            chairs: Default::default(),
+            kit: belongings::Kit::default(),
         }
     }
 
@@ -327,7 +332,11 @@ impl Humans {
         renderer: &Renderer,
         scene: &mut Scene,
     ) {
+        view.warm.drop_uploaded(&view.gpu_textures);
         view.warm.map_figures(&self.sim.types, &world.root);
+        if !Arc::ptr_eq(&view.own, &self.sim.own_figures) {
+            view.own = self.sim.own_figures.clone();
+        }
         self.replay_bodies(view, Some(world), renderer, scene);
     }
 
@@ -384,7 +393,7 @@ impl Humans {
                 } => {
                     // (drawn as an avatar of the same kind when the player wants them)
                     let picked = if view.avatars {
-                        avatars::pool().and_then(|p| p.pick(id, &ty))
+                        avatars::pool().and_then(|p| p.pick(id, &ty, &view.own))
                     } else {
                         None
                     };
@@ -395,7 +404,7 @@ impl Humans {
                             .contains_key(&(Arc::as_ptr(a) as usize, 0, 0))
                     });
                     if let (Some(a), None) = (&picked, &avatar) {
-                        view.warm.ready(a, &world.root);
+                        view.warm.ready(a, &world.root, renderer.pbr_maps_enabled());
                     }
                     let t_make = std::time::Instant::now();
                     let meshes = match &avatar {
@@ -420,6 +429,10 @@ impl Humans {
                     }
                     let st = view.people.entry(id).or_default();
                     st.meshes = meshes;
+                    st.skin_ready.clear();
+                    st.gpu_pose = false;
+                    st.seat_known = false;
+                    st.seat_want = 0.0;
                     // (somebody who came before the avatars were loaded gets one later, see `pose`)
                     st.avatar_checked = (!view.avatars || avatars::pool().is_some())
                         && picked.is_none() == avatar.is_none();
@@ -458,7 +471,10 @@ impl PeopleView {
     /// Person `id` has gone: their meshes hidden and kept for the next person of the type
     /// (`tkey`) dressed alike (`variant`).
     fn retire_meshes(&mut self, id: u32, tkey: usize, variant: usize) {
-        let person = self.people.remove(&id);
+        let mut person = self.people.remove(&id);
+        if let Some(p) = person.as_mut() {
+            self.kit.give_back(&mut p.worn, &mut self.hidden);
+        }
         // (an avatar's meshes go to the next person drawn with the same avatar)
         let (tkey, variant) = match person.as_ref().and_then(|p| p.avatar.as_ref()) {
             Some(a) => (Arc::as_ptr(a) as usize, 0),
@@ -521,7 +537,11 @@ impl PeopleView {
                         Some(path) => match self.gpu_textures.get(&path) {
                             Some(t) => *t,
                             None => {
-                                let data = match pre.as_mut().and_then(|p| p.0.take()) {
+                                let data = match pre
+                                    .as_mut()
+                                    .and_then(|p| p.0.take())
+                                    .or_else(|| crate::driver::character::picture(&path))
+                                {
                                     Some(d) => Some(d),
                                     None => world.textures.get_gpu_fast(&path).map(|(img, _)| img),
                                 };
@@ -539,9 +559,8 @@ impl PeopleView {
                         _ => AlphaMode::Opaque,
                     };
                     // an avatar's normal maps lie beside its colour textures (`<texture>_normal`)
-                    if let (Some(t), Some(path), true) =
-                        (tex, found_path.as_ref(), ty.face.is_some())
-                    {
+                    let pbr_on = ty.face.is_some() && renderer.pbr_maps_enabled();
+                    if let (Some(t), Some(path), true) = (tex, found_path.as_ref(), pbr_on) {
                         if self.pbr_done.insert(path.clone()) {
                             let set = match pre {
                                 Some((_, set)) => set,
@@ -588,8 +607,6 @@ pub(crate) fn drop_ticket_blocks(view: &mut PeopleView, renderer: &Renderer, sce
     if let Some(b) = view.ticket_blocks.take() {
         b.remove(renderer, scene);
     }
-    // (and the wheelchair lift: no bus driven, none to draw)
-    lift::hide(&mut view.lift, renderer, scene);
 }
 
 impl Humans {
@@ -681,17 +698,6 @@ impl Humans {
             }
             b.sync(renderer, scene, bus);
         }
-        let cabin = self.sim.player_cabin.as_deref();
-        let own_shown = self.sim.lift_now().is_some_and(|l| l.own_shown);
-        lift::sync(
-            &mut view.lift,
-            self.sim.lift_now(),
-            cabin,
-            renderer,
-            scene,
-            bus,
-            own_shown,
-        );
     }
 
     /// Skin the people due for a new pose and push transforms to the renderer: the people
@@ -721,7 +727,7 @@ impl Humans {
 
 impl PeopleView {
     pub(crate) fn follow_buses<'a>(
-        &mut self,
+        &self,
         vehicle_of: impl Fn(BusId) -> Option<&'a VehicleInstance>,
         avatar: Option<u32>,
         renderer: &Renderer,
@@ -754,35 +760,12 @@ impl PeopleView {
             }
             let Some(st) = st else { continue };
             let xf = tilt * Mat4::from_rotation_z((-heading).to_radians() as f32);
+            let at = at + st.on_seat(p, xf);
             for (_, inst) in &st.meshes {
                 renderer.set_transform(scene, *inst, at, xf);
             }
+            st.worn.follow(renderer, scene, at, xf);
         }
-        // (RotaSim: the generic platforms of timetable buses, while a wheelchair
-        // rider's ramp runs at their door; the pool is by position, the rest hidden)
-        let lifts = std::mem::take(&mut self.frame.lifts);
-        if self.ai_lifts.len() < lifts.len() {
-            self.ai_lifts.resize_with(lifts.len(), || None);
-        }
-        for (k, drawn) in self.ai_lifts.iter_mut().enumerate() {
-            let found = lifts.get(k).and_then(|(bus, lift)| {
-                let bn = self.frame.buses.iter().find(|b| b.id == *bus)?;
-                vehicle_of(*bus).map(|v| (lift, &bn.cabin, v))
-            });
-            match found {
-                Some((lift, cabin, vehicle)) => lift::sync(
-                    drawn,
-                    Some(lift),
-                    Some(cabin),
-                    renderer,
-                    scene,
-                    vehicle,
-                    false,
-                ),
-                None => lift::hide(drawn, renderer, scene),
-            }
-        }
-        self.frame.lifts = lifts;
         moved
     }
 }
@@ -800,10 +783,17 @@ pub(crate) struct PersonView {
     /// thirty waiting people every frame took 2 ms of the frame at a bus station).
     skin_bones: Option<[glam::Affine3A; omsi_sim::human::SLOTS]>,
     pose_changed: bool,
+    /// This pose is skinned on the GPU (`Renderer::pose_skinned_mesh`), not in `skins`.
+    gpu_pose: bool,
+    /// Per mesh: its rest vertices and weights are on the GPU (see `set_mesh_skin`).
+    skin_ready: Vec<bool>,
     /// How far a seated person is moved forward off the seat back (m, eased).
     seat_shift: f32,
     /// How far the pose asks the person to be moved (m): worked out when the pose changes.
     seat_want: f32,
+    /// Whether `seat_want` has been worked out for this seat (a seated body is skinned on
+    /// the CPU once; afterwards the GPU's pose keeps the shift).
+    seat_known: bool,
     /// Whether this person has ever been posed (an unposed model is the file's T-pose).
     skinned: bool,
     /// Frames since the last pose and where the person stood then (the
@@ -841,6 +831,23 @@ pub(crate) struct PersonView {
     avatar_checked: bool,
     /// The content type and clothing the meshes were made for (type key, variant).
     made_as: (usize, usize),
+    /// What they carry, as drawn.
+    worn: belongings::Worn,
+}
+
+impl PersonView {
+    /// How far from their place on the seat person `p` is drawn, turned by `xf`: an avatar
+    /// at its own seat height in place of the content type's (the simulation put the feet
+    /// that far under the seat point), and `seat_shift` forward.
+    fn on_seat(&self, p: &PersonFrame, xf: Mat4) -> DVec3 {
+        let mut by = xf
+            .transform_vector3(Vec3::Y * self.seat_shift.max(0.0))
+            .as_dvec3();
+        if let (Some(a), omsi_sim::human::Activity::Sit) = (&self.avatar, p.facts.activity) {
+            by.z += (p.ty.def.seat_height - a.def.seat_height).clamp(-0.25, 0.25) as f64;
+        }
+        by
+    }
 }
 
 /// How far behind a seated person's anchor (the hip) the back may reach: what the seats of
@@ -861,6 +868,36 @@ fn seat_back_shift(skinned: &[Vec3], hip_z: f32, depth: f32) -> f32 {
         return 0.0;
     }
     (-depth - rear).clamp(0.0, 0.12)
+}
+
+/// Forget a seat's forward target once the person is no longer sitting. The target belongs
+/// to the seat, not to the skinning backend: a passenger who stands up and is posed on the
+/// GPU straight away must not keep the displacement of the seat they left.
+fn clear_seat_target(st: &mut PersonView, activity: omsi_sim::human::Activity) {
+    if !matches!(activity, omsi_sim::human::Activity::Sit) {
+        st.seat_want = 0.0;
+        st.seat_known = false;
+    }
+}
+
+/// Whether people are skinned on the GPU this session: only where it pays - poses that
+/// change often (the enhanced animation: 81.7 against 59.3 FPS on a P102-100) on a discrete
+/// card. The original animation costs 0.33 ms a frame and integrated graphics showed no
+/// gain, so both stay on the CPU, as do faces and a seated body's first pose (see `pose`).
+/// `OMSI_SKIN_GPU` forces the compute path, `OMSI_SKIN_CPU` the CPU one.
+fn gpu_skinning_allowed(
+    device_type: wgpu::DeviceType,
+    enhanced_poses: bool,
+    force_cpu: bool,
+    force_gpu: bool,
+) -> bool {
+    if force_cpu {
+        return false;
+    }
+    if force_gpu {
+        return true;
+    }
+    enhanced_poses && device_type == wgpu::DeviceType::DiscreteGpu
 }
 
 impl PeopleView {
@@ -884,13 +921,15 @@ impl PeopleView {
             if self.people.get(&id).is_none_or(|st| st.avatar_checked) {
                 continue;
             }
-            let a = pool.pick(id, &ty);
+            let a = pool.pick(id, &ty, &self.own);
             if let Some(a) = &a {
                 if !self
                     .gpu_materials
                     .contains_key(&(Arc::as_ptr(a) as usize, 0, 0))
                 {
-                    if !self.warm.ready(a, &world.root) || first_uploads > 0 {
+                    if !self.warm.ready(a, &world.root, renderer.pbr_maps_enabled())
+                        || first_uploads > 0
+                    {
                         continue;
                     }
                     first_uploads += 1;
@@ -914,8 +953,12 @@ impl PeopleView {
             st.meshes = meshes;
             st.avatar = Some(a);
             st.skins.clear();
+            st.skin_ready.clear();
             st.skin_bones = None;
             st.skinned = false;
+            st.gpu_pose = false;
+            st.seat_known = false;
+            st.seat_want = 0.0;
         }
     }
 
@@ -959,7 +1002,6 @@ impl PeopleView {
             Some(hz) if hz > 0.0 => ((1.0 / hz) / sdt.max(1e-3) + 0.05).floor().max(1.0) as u32,
             Some(_) => 2,
         };
-        self.chairs.begin();
         for (k, (p, st)) in frame.people.iter().zip(states.iter_mut()).enumerate() {
             st.since_posed = st.since_posed.saturating_add(1);
             st.since_posed_secs += sdt;
@@ -1001,24 +1043,59 @@ impl PeopleView {
         }
         let n_due = due.iter().filter(|d| **d).count();
         let enhanced = self.enhanced_poses;
+        let gpu_skin = match self.gpu_skin {
+            Some(allowed) => allowed,
+            None => {
+                // (the adapter is cloned for its type only: once a session)
+                let device_type = renderer
+                    .adapter()
+                    .map_or(wgpu::DeviceType::Other, |a| a.get_info().device_type);
+                let allowed = gpu_skinning_allowed(
+                    device_type,
+                    enhanced,
+                    omsi_cfg::flags::OMSI_SKIN_CPU.is_set(),
+                    omsi_cfg::flags::OMSI_SKIN_GPU.is_set(),
+                );
+                self.gpu_skin = Some(allowed);
+                allowed
+            }
+        };
         let buses: HashMap<_, _> = if enhanced {
             frame.buses.iter().map(|b| (b.id, b)).collect()
         } else {
             HashMap::new()
         };
+        for ((p, st), _) in frame
+            .people
+            .iter()
+            .zip(states.iter())
+            .zip(&due)
+            .filter(|(_, go)| **go)
+        {
+            self.kit.measure(p, st.avatar.as_ref().unwrap_or(&p.ty));
+        }
+        let (backs, heads) = (&self.kit.backs, &self.kit.heads);
+        let carries = frame.umbrellas.is_some();
         let hour = avatars::hour();
         let frame_no = self.sync_frame;
         let pose_one = |(p, st): &mut (&PersonFrame, &mut PersonView)| {
             // the type drawn: the person's avatar, else the content's own
             let ty = st.avatar.clone().unwrap_or_else(|| p.ty.clone());
             let dt = st.since_posed_secs.max(sdt).min(0.25);
-            // Preserve the OMSI-original pose unless the enhanced A/B mode is requested.
-            let mut bones = if enhanced && !p.puppet {
-                animation::bones(p, &ty, st, dt, world, &buses)
+            // Preserve the OMSI-original pose unless the enhanced A/B mode is requested. (A
+            // player's figure kneels and jumps, which OMSI's people cannot.)
+            let mut bones = if enhanced || p.puppet {
+                animation::bones(p, &ty, st, dt, world, &buses, &frame.buses)
             } else {
-                omsi_sim::human::slots_from_omsi(&p.anim.bones(&ty.omsi))
+                let mut bones = omsi_sim::human::slots_from_omsi(&p.anim.bones(&ty.omsi));
+                animation::keep_seated_arms_inside(p, &ty, st.glide, &frame.buses, &mut bones);
+                bones
             };
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
+            belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, backs, dt);
+            st.worn.umbrella.pose(p, &ty, &mut bones, dt);
+            let held = &mut st.worn.things.held;
+            things::pose(p, &ty, &mut bones, held, heads, carries, dt);
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);
             let PersonView {
@@ -1026,10 +1103,12 @@ impl PeopleView {
                 skin_bones,
                 pose_changed,
                 face,
+                gpu_pose,
+                seat_known,
                 ..
             } = &mut **st;
             *pose_changed = false;
-            if bones.iter().any(|b| !b.is_finite()) && !skins.is_empty() {
+            if bones.iter().any(|b| !b.is_finite()) && (!skins.is_empty() || *gpu_pose) {
                 // keep the last good mesh (the rest pose would be the file's T-pose)
                 return;
             }
@@ -1037,11 +1116,24 @@ impl PeopleView {
             // the face moves, or has just gone back to rest)
             if !face_now
                 && !(face_was && !near)
-                && skins.len() == ty.meshes.len()
+                && (*gpu_pose || skins.len() == ty.meshes.len())
                 && skin_bones
                     .as_ref()
                     .is_some_and(|b| b.iter().zip(&bones).all(|(a, c)| a.abs_diff_eq(*c, 1e-6)))
             {
+                return;
+            }
+            // Everybody but a face close to the eye is skinned on the GPU, a seated body
+            // too: its first pose is made here on the CPU once, to work out how far forward
+            // it sits, and later poses (a passenger who leans or looks around) are the GPU's.
+            // Where the GPU pays for itself this session is `gpu_skin`; faces and the first
+            // pose of a seated body always stay on the CPU.
+            let sitting = matches!(p.facts.activity, omsi_sim::human::Activity::Sit);
+            let gpu = gpu_skin && !face_now && (!sitting || *seat_known);
+            *gpu_pose = gpu;
+            if gpu {
+                *skin_bones = Some(bones);
+                *pose_changed = true;
                 return;
             }
             skins.resize_with(ty.meshes.len(), Default::default);
@@ -1055,6 +1147,12 @@ impl PeopleView {
             *skin_bones = Some(bones);
             *pose_changed = true;
         };
+        let mut looks = ROOFS_PER_FRAME;
+        for (p, st) in frame.people.iter().zip(states.iter_mut()) {
+            let (rain, stand) = (frame.umbrellas, &frame.buses);
+            let umbrella = &mut st.worn.umbrella;
+            umbrella.look(world, rain, stand, p, sdt, &mut looks);
+        }
         // Posed on this thread, with workers of the pool joining in only when there is work
         // for them (`frame_each`): handed to the pool whole (a par_iter from this thread) the
         // frame waited for its busy workers - Spandau, 9 people a frame: 2.4 ms against ~0.2
@@ -1071,27 +1169,103 @@ impl PeopleView {
             omsi_cfg::par::helpers_for(due_people.len() as f64 * POSE_SECS, POSE_PER_HELPER);
         omsi_cfg::par::frame_each(&mut due_people, helpers, |pair| pose_one(pair));
         drop(due_people);
+        let upload_ms =
+            self.upload_and_place(renderer, scene, &frame, &mut states, &due, sdt, from);
+        check_tpose(&frame, &states);
+        drop(buses);
+        for (p, st) in frame.people.iter().zip(states.drain(..)) {
+            self.people.insert(p.id, st);
+        }
+        self.pose_states = states;
+        self.frame = frame;
+        self.due = due;
+        self.pose_stats.0 += 1;
+        self.pose_stats.1 += n_due;
+        self.pose_stats.2 += started.elapsed().as_secs_f64() * 1000.0;
+        self.pose_stats.3 += upload_ms;
+    }
+
+    /// Upload each person's pose, place the person and push the transforms to the renderer.
+    /// Returns the milliseconds the upload took, for `pose_stats`.
+    fn upload_and_place(
+        &mut self,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        frame: &PeopleFrame,
+        states: &mut [PersonView],
+        due: &[bool],
+        sdt: f32,
+        from: DVec3,
+    ) -> f64 {
         let upload = std::time::Instant::now();
-        for ((p, st), &go) in frame.people.iter().zip(states.iter_mut()).zip(&due) {
+        for ((p, st), &go) in frame.people.iter().zip(states.iter_mut()).zip(due) {
+            // (a seat's forward target leaves with the seat, whichever backend poses the
+            // person: a previously seated passenger must not keep the old displacement)
+            clear_seat_target(st, p.facts.activity);
             if go {
                 if st.pose_changed || !st.skinned {
                     let ty = st.avatar.as_ref().unwrap_or(&p.ty);
-                    // (the scan of the skin's vertices is for a new pose only)
-                    st.seat_want = match (p.facts.activity, st.skins.first()) {
-                        (omsi_sim::human::Activity::Sit, Some((pos, _))) => seat_back_shift(
-                            pos,
-                            ty.rig.hip[1].z,
-                            if st.avatar.is_some() {
-                                AVATAR_SEAT_DEPTH
-                            } else {
-                                CONTENT_SEAT_DEPTH
-                            },
-                        ),
-                        _ => 0.0,
-                    };
-                    for (k, (id, _)) in st.meshes.iter().enumerate() {
-                        if let (Some((pos, nrm)), Some(m)) = (st.skins.get(k), ty.meshes.get(k)) {
-                            renderer.update_mesh(scene, *id, pos, nrm, &m.data.uvs);
+                    // (the scan of the skin's vertices is for a new pose only, and a seated
+                    // body is skinned here the first time for it)
+                    if !st.gpu_pose && matches!(p.facts.activity, omsi_sim::human::Activity::Sit) {
+                        if let Some((pos, _)) = st.skins.first() {
+                            st.seat_known = true;
+                            st.seat_want = seat_back_shift(
+                                pos,
+                                ty.rig.hip[1].z,
+                                if st.avatar.is_some() {
+                                    AVATAR_SEAT_DEPTH
+                                } else {
+                                    CONTENT_SEAT_DEPTH
+                                },
+                            );
+                        }
+                    }
+                    if st.gpu_pose {
+                        let bones = st.skin_bones.expect("a GPU pose keeps its bones");
+                        let mut ok = true;
+                        st.skin_ready.resize(st.meshes.len(), false);
+                        for (k, (id, _)) in st.meshes.iter().enumerate() {
+                            let Some(m) = ty.meshes.get(k) else {
+                                continue;
+                            };
+                            if !st.skin_ready[k] {
+                                let skin: Vec<omsi_render::SkinVertex> = m
+                                    .skin
+                                    .iter()
+                                    .map(|i| omsi_render::SkinVertex {
+                                        bones: i.slot,
+                                        weights: i.weight,
+                                    })
+                                    .collect();
+                                st.skin_ready[k] =
+                                    renderer.set_mesh_skin(scene, *id, &m.data, &skin);
+                            }
+                            ok &=
+                                st.skin_ready[k] && renderer.pose_skinned_mesh(scene, *id, &bones);
+                            if !ok {
+                                break;
+                            }
+                        }
+                        if !ok {
+                            // a device or mesh the GPU cannot skin: skin it here as before
+                            st.gpu_pose = false;
+                            st.skins.resize_with(ty.meshes.len(), Default::default);
+                            for (k, (id, _)) in st.meshes.iter().enumerate() {
+                                let Some(m) = ty.meshes.get(k) else {
+                                    continue;
+                                };
+                                let (pos, nrm) = &mut st.skins[k];
+                                skin(m, &bones, pos, nrm);
+                                renderer.update_mesh(scene, *id, pos, nrm, &m.data.uvs);
+                            }
+                        }
+                    } else {
+                        for (k, (id, _)) in st.meshes.iter().enumerate() {
+                            if let (Some((pos, nrm)), Some(m)) = (st.skins.get(k), ty.meshes.get(k))
+                            {
+                                renderer.update_mesh(scene, *id, pos, nrm, &m.data.uvs);
+                            }
                         }
                     }
                 }
@@ -1107,29 +1281,11 @@ impl PeopleView {
                 Place::Ground if go => st.posed_at,
                 _ => (p.position + st.glide_world, p.heading),
             };
-            // a seated avatar: its own seat height in place of the content type's (the
-            // simulation put the feet that far under the seat point)
-            if let (Some(a), omsi_sim::human::Activity::Sit) =
-                (st.avatar.as_ref(), p.facts.activity)
-            {
-                at.z += (p.ty.def.seat_height - a.def.seat_height).clamp(-0.25, 0.25) as f64;
-            }
             // a seated person's back stays clear of the seat back: whoever sits deeper
             // than the seats were made for (a long robe, hair, a leaning trunk) is
             // moved forward on the seat, eased
             let want = st.seat_want;
             st.seat_shift += (want - st.seat_shift).clamp(-0.4 * sdt, 0.4 * sdt);
-            if st.seat_shift > 0.0 {
-                let fwd = Mat4::from_rotation_z((-heading).to_radians() as f32)
-                    .transform_vector3(Vec3::new(0.0, st.seat_shift, 0.0));
-                at += (if matches!(p.place, Place::Bus(..)) {
-                    p.tilt
-                } else {
-                    Mat4::IDENTITY
-                })
-                .transform_vector3(fwd)
-                .as_dvec3();
-            }
             // (riders with the tilt of their floor)
             let tilt = if matches!(p.place, Place::Bus(..)) {
                 p.tilt
@@ -1137,6 +1293,7 @@ impl PeopleView {
                 Mat4::IDENTITY
             };
             let xf = tilt * Mat4::from_rotation_z((-heading).to_radians() as f32);
+            at += st.on_seat(p, xf);
             let lit_to = if matches!(p.place, Place::Bus(..)) {
                 p.interior
             } else {
@@ -1147,16 +1304,16 @@ impl PeopleView {
                 renderer.set_transform(scene, *inst, at, xf);
                 renderer.set_interior(scene, *inst, st.lit * 0.5);
             }
-            if p.wheelchair && p.hidden != Some(true) {
-                // (the rider is drawn raised to the chair's seat: the chair stands on the floor)
-                let lift = omsi_sim::people::wheelchair::WHEELCHAIR_SEAT - p.ty.def.seat_height;
-                let floor = at - tilt.transform_vector3(Vec3::Z * lift).as_dvec3();
-                self.chairs.place(renderer, scene, floor, xf, st.lit * 0.5);
-                // (RotaSim: parked in the wheelchair space, belted in)
-                if p.belted {
-                    self.chairs.place_belt(renderer, scene, floor, xf, st.lit * 0.5);
-                }
-            }
+            self.kit.place(
+                renderer,
+                scene,
+                p,
+                &mut st.worn,
+                at,
+                xf,
+                st.lit * 0.5,
+                &mut self.hidden,
+            );
             if p.hidden.is_some()
                 && omsi_cfg::flags::OMSI_DEBUG_FOOT.is_set()
                 && self.sync_frame % 30 == 0
@@ -1208,19 +1365,7 @@ impl PeopleView {
                 }
             }
         }
-        self.chairs.end(renderer, scene);
-        check_tpose(&frame, &states);
-        drop(buses);
-        for (p, st) in frame.people.iter().zip(states.drain(..)) {
-            self.people.insert(p.id, st);
-        }
-        self.pose_states = states;
-        self.frame = frame;
-        self.due = due;
-        self.pose_stats.0 += 1;
-        self.pose_stats.1 += n_due;
-        self.pose_stats.2 += started.elapsed().as_secs_f64() * 1000.0;
-        self.pose_stats.3 += upload.elapsed().as_secs_f64() * 1000.0;
+        upload.elapsed().as_secs_f64() * 1000.0
     }
 }
 
@@ -1243,6 +1388,83 @@ mod seat_back_tests {
         assert!((seat_back_shift(&body(-0.22), hip, 0.15) - 0.07).abs() < 1e-6);
         assert_eq!(seat_back_shift(&body(-1.0), hip, 0.15), 0.12);
         assert_eq!(seat_back_shift(&[], hip, 0.15), 0.0);
+    }
+
+    #[test]
+    fn leaving_the_seat_clears_its_forward_target_on_the_gpu_path() {
+        let mut st = PersonView {
+            seat_want: 0.12,
+            seat_known: true,
+            gpu_pose: true,
+            ..Default::default()
+        };
+        clear_seat_target(&mut st, omsi_sim::human::Activity::Sit);
+        assert_eq!(st.seat_want, 0.12);
+        assert!(st.seat_known);
+        // (standing up: the GPU pose must not keep the seat's displacement)
+        clear_seat_target(&mut st, omsi_sim::human::Activity::Walk);
+        assert_eq!(st.seat_want, 0.0);
+        assert!(!st.seat_known);
+    }
+}
+
+#[cfg(test)]
+mod gpu_skin_tests {
+    use super::*;
+    use wgpu::DeviceType;
+
+    #[test]
+    fn the_gpu_path_is_chosen_only_where_it_pays() {
+        // (the measured win: the enhanced animation on a discrete card)
+        assert!(gpu_skinning_allowed(
+            DeviceType::DiscreteGpu,
+            true,
+            false,
+            false
+        ));
+        // (the original animation keeps seated bodies still: posing costs 0.33 ms a frame)
+        assert!(!gpu_skinning_allowed(
+            DeviceType::DiscreteGpu,
+            false,
+            false,
+            false
+        ));
+        // (integrated graphics showed no gain)
+        for chip in [
+            DeviceType::IntegratedGpu,
+            DeviceType::VirtualGpu,
+            DeviceType::Cpu,
+            DeviceType::Other,
+        ] {
+            assert!(
+                !gpu_skinning_allowed(chip, true, false, false),
+                "{chip:?} must keep the CPU path"
+            );
+        }
+    }
+
+    #[test]
+    fn the_flags_force_either_path() {
+        // (an A/B on an integrated chip or with the original animation)
+        assert!(gpu_skinning_allowed(
+            DeviceType::IntegratedGpu,
+            false,
+            false,
+            true
+        ));
+        assert!(!gpu_skinning_allowed(
+            DeviceType::DiscreteGpu,
+            true,
+            true,
+            false
+        ));
+        // (the CPU flag wins when both are set)
+        assert!(!gpu_skinning_allowed(
+            DeviceType::DiscreteGpu,
+            true,
+            true,
+            true
+        ));
     }
 }
 

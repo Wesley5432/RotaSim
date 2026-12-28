@@ -2,7 +2,7 @@
 //! the desktop launcher (`launcher/`, a Tauri window beside this program, see `launcher_link`),
 //! the launcher page in a web view on Android (`android_launcher`) and the Swift launcher on
 //! Apple's systems (`apple_bridge`). What they ask of the game is here: the helper service the
-//! desktop launcher runs (`rotasim --launcher-service`: the bus preview drawn with the game's
+//! desktop launcher runs (`openomsi --launcher-service`: the bus preview drawn with the game's
 //! own scene in `showroom`, the city map, the controllers), and the program's side of the
 //! launcher's model (`AppHost`): the interface's language, machine translation and the city map
 //! read the way the navigator reads it.
@@ -52,8 +52,6 @@ pub(crate) fn showroom_options(settings: &crate::settings::Settings) -> omsi_ren
     omsi_render::RenderOptions {
         msaa: settings.msaa.clamp(1, 4),
         ssao: false,
-        ssao_mode: omsi_render::AoMode::Off,
-        ssao_quality: omsi_render::AoQuality::Off,
         shadow_size: settings.shadow_size.min(
             if cfg!(any(target_os = "android", target_os = "ios")) {
                 512

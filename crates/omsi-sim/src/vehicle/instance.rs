@@ -292,7 +292,6 @@ impl VehicleInstance {
             ground: None,
             trailers: Vec::new(),
             skin_rest: Vec::new(),
-            lift_shift: None,
             skin_plans: SkinPlans::default(),
             collision: None,
             dynamic_boxes: Vec::new(),

@@ -2,10 +2,9 @@ use super::*;
 
 /// The settings a graphics profile holds: what the Graphics tab shows, except the machine's
 /// own (fullscreen, graphics API).
-pub const GRAPHICS_PROFILE_KEYS: [&str; 60] = [
+pub const GRAPHICS_PROFILE_KEYS: [&str; 67] = [
     "graphics",
     "msaa",
-    "post_aa",
     "render_scale",
     "upscaler",
     "upscale_quality",
@@ -16,14 +15,19 @@ pub const GRAPHICS_PROFILE_KEYS: [&str; 60] = [
     "anisotropy",
     "shadow_size",
     "ssao",
+    "ssao_cheap",
     "shadows",
     "shadow_casters",
+    "shadow_distance",
     "detail_textures",
     "ground_bump",
     "night_brightness",
     "nightmap_glow",
-    "enhance_3d",
     "brightness",
+    "colour_grade",
+    "colour_saturation",
+    "colour_contrast",
+    "tone_mapping",
     "led_glow",
     "led_mips",
     "shadow_blobs",
@@ -38,9 +42,11 @@ pub const GRAPHICS_PROFILE_KEYS: [&str; 60] = [
     "vehicle_smoke",
     "puddles",
     "windy_trees",
+    "stars_twinkle",
     "rain_lights",
     "window_frost",
     "detailed_trees",
+    "sun_glow",
     "road_snow",
     "procedural_dirt",
     "ray_tracing",
@@ -51,21 +57,22 @@ pub const GRAPHICS_PROFILE_KEYS: [&str; 60] = [
     "volumetric_fog",
     "vsync",
     "max_fps",
+    "min_fps",
     "view_distance",
     "max_obj_dist",
     "min_obj_size",
+    "object_complexity",
     "mirror_size",
     "mirror_refresh",
     "mirror_quality",
-    "mirror_shadows",
-    "mirror_particles",
     "mirror_hud_every_frame",
+    "mirror_hud_blinkers",
     "video_memory",
     "texture_compression",
     "gpu_texture_compression",
 ];
 
-/// The folder of the saved graphics profiles, a file each (`~/.rotasim/graphics_profiles/`).
+/// The folder of the saved graphics profiles, a file each (`~/.openomsi/graphics_profiles/`).
 pub(crate) fn graphics_profiles_dir(base: &Path) -> PathBuf {
     base.join("graphics_profiles")
 }
@@ -130,7 +137,7 @@ pub(crate) fn migrate_graphics_profiles(base: &Path) {
     }
 }
 
-/// The saved graphics profiles by name (`~/.rotasim/graphics_profiles/`, a file each). A
+/// The saved graphics profiles by name (`~/.openomsi/graphics_profiles/`, a file each). A
 /// file that cannot be read is left out; the others are not lost with it.
 pub fn graphics_profiles() -> std::collections::BTreeMap<String, Value> {
     graphics_profiles_in(&data_dir())

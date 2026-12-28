@@ -29,7 +29,7 @@ fn android_main(app: AndroidApp) {
     crate::view_sync::install_sim_decoder();
     crate::startup::install_scene_settings();
     // an error is also written where a person finds it without a computer:
-    // openOMSI/crash.log (or Android/data/io.github.wesley5432.rotasim/files/crash.log)
+    // openOMSI/crash.log (or Android/data/org.openomsi.game/files/crash.log)
     let crash_files: Vec<PathBuf> = [Some(PathBuf::from(SHARED)), app.external_data_path()].into_iter().flatten().map(|d| d.join("crash.log")).collect();
     std::panic::set_hook(Box::new(move |info| {
         // (one the renderer catches - a graphics interface it cannot open, the next one is
@@ -49,7 +49,7 @@ fn android_main(app: AndroidApp) {
             let _ = std::fs::write(f, &text);
         }
     }));
-    log::info!("RotaSim {VERSION} for Android, build {BUILD}");
+    log::info!("openOMSI {VERSION} for Android, build {BUILD}");
     log::info!("device: {} {} (Android {}, API {})", prop("ro.product.manufacturer"), prop("ro.product.model"), prop("ro.build.version.release"), prop("ro.build.version.sdk"));
     // the Java activity (OmsiActivity) for the calls into it: ndk_context's context is the
     // Application, which has none of the activity's methods
@@ -66,14 +66,10 @@ fn android_main(app: AndroidApp) {
         // Adreno 6xx-8xx Vulkan drivers corrupt the shader cache Android keeps in the app's
         // `code_cache`, and then hand back broken pipelines without an error: a black game
         // and grey previews (#1310). After a run on such a chip the cache is thrown away and
-        // the shaders are built again; every other chip keeps its cache. A Mali whose driver
-        // went down compiling the shaders gets the same throw-away - only then, not after a
-        // normal run (recompiling ~110 pipelines is seconds of black screen).
+        // the shaders are built again; every other chip keeps its cache.
         if let Some(parent) = home.parent() {
             let prev = std::fs::read_to_string(home.join("game-prev.log")).unwrap_or_default();
-            if prev.contains("Adreno (TM) 7") || prev.contains("Adreno (TM) 8") || prev.contains("Adreno (TM) 6")
-                || omsi_render::mali::prev_run_mali_shader_crash(&prev)
-            {
+            if prev.contains("Adreno (TM) 7") || prev.contains("Adreno (TM) 8") || prev.contains("Adreno (TM) 6") {
                 let _ = std::fs::remove_dir_all(parent.join("code_cache"));
             }
         }
@@ -202,7 +198,7 @@ fn init_log() {
     let _ = std::fs::rename(&now, &prev);
     let file = std::fs::File::create(&now).ok();
     let logger = TeeLogger {
-        system: android_logger::AndroidLogger::new(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("RotaSim")),
+        system: android_logger::AndroidLogger::new(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("openOMSI")),
         file: std::sync::Mutex::new(file),
     };
     if log::set_boxed_logger(Box::new(logger)).is_ok() {
@@ -341,7 +337,7 @@ pub(crate) fn hide_content_from_gallery() {
 }
 
 fn is_writable(dir: &Path) -> bool {
-    let probe = dir.join(".rotasim-write-test");
+    let probe = dir.join(".openomsi-write-test");
     let ok = std::fs::write(&probe, b"x").is_ok();
     let _ = std::fs::remove_file(&probe);
     ok
@@ -379,7 +375,7 @@ impl Shell {
             return;
         }
         self.prepared = true;
-        if let Err(e) = prepare(Args::parse_from(["rotasim"]), true) {
+        if let Err(e) = prepare(Args::parse_from(["openomsi"]), true) {
             log::error!("{e:#}");
         }
         if let Some(content) = crate::startup::content_dir() {
@@ -441,7 +437,7 @@ impl Shell {
             log::warn!("the last run closed in the middle of a drive: this one starts with safer graphics{}", if vulkan { " on OpenGL" } else { "" });
         }
         log::info!("starting the game: {}", line.join(" "));
-        let argv: Vec<String> = std::iter::once("rotasim".to_string()).chain(line).collect();
+        let argv: Vec<String> = std::iter::once("openomsi".to_string()).chain(line).collect();
         let args = match Args::try_parse_from(&argv) {
             Ok(a) => a,
             Err(e) => {
@@ -612,7 +608,7 @@ fn tilt_thread() {
     // the sensor live as long as the thread (the program)
     unsafe {
         let looper = ALooper_prepare(0);
-        let manager = ASensorManager_getInstanceForPackage(c"org.rotasim.game".as_ptr());
+        let manager = ASensorManager_getInstanceForPackage(c"org.openomsi.game".as_ptr());
         if manager.is_null() {
             log::warn!("tilt steering: no sensor manager");
             return;
@@ -726,17 +722,6 @@ pub(crate) fn safe_insets() -> (f32, f32, f32, f32) {
     crate::platform::unpack_insets(packed)
 }
 
-/// RotaSim: how hot the phone is: Android's thermal status (0 none .. 6 shutdown, at least 1
-/// in battery saver) and how near it is to throttling hard in 10 s (1 = there; None where
-/// the system cannot say). None when Java is out of reach.
-#[rustfmt::skip]
-pub(crate) fn thermal() -> Option<(i32, Option<f32>)> {
-    let status = with_activity(|env, activity| env.call_method(activity, "thermalStatus", "()I", &[])?.i())?;
-    let headroom = with_activity(|env, activity| env.call_method(activity, "thermalHeadroom", "()F", &[])?.f())
-        .filter(|h| h.is_finite());
-    (status >= 0).then_some((status, headroom))
-}
-
 /// Ask for the microphone (voice chat) if it is not allowed yet.
 #[rustfmt::skip]
 pub(crate) fn request_microphone() {
@@ -839,7 +824,7 @@ pub(crate) fn set_clipboard(text: &str) -> bool {
         if manager.is_null() {
             return Err(jni::errors::Error::NullPtr("ClipboardManager"));
         }
-        let label = env.new_string("RotaSim")?;
+        let label = env.new_string("openOMSI")?;
         let s = env.new_string(&t)?;
         let clip = env
             .call_static_method(

@@ -182,7 +182,7 @@ impl Menu {
             map,
             vehicle,
             hour: 9,
-            traffic: 50,
+            traffic: 30,
             passengers: true,
             schedule: true,
             row: 0,
@@ -198,7 +198,7 @@ impl Menu {
     pub fn lines(&self) -> Vec<String> {
         let mark = |r: usize| if self.row == r { ">" } else { " " };
         vec![
-            "RotaSim".to_string(),
+            "openOMSI".to_string(),
             String::new(),
             format!(
                 "{} Map:        {}",

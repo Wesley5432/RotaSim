@@ -15,7 +15,6 @@ mod admin;
 mod admin_panel;
 mod cab_wheel_shake;
 mod player_list;
-mod reshade;
 mod voice_chat;
 use omsi_platform::discord;
 use omsi_scene::check;
@@ -40,7 +39,6 @@ mod apple;
 mod apple_bridge;
 #[rustfmt::skip]
 mod platform;
-mod thermal;
 #[rustfmt::skip]
 mod touch;
 #[rustfmt::skip]
@@ -65,7 +63,6 @@ use omsi_scene::wheel_surface;
 use omsi_vehicle::cam_approach;
 #[rustfmt::skip]
 mod duty_book;
-mod economy;
 #[rustfmt::skip]
 mod first_graphics;
 mod character;
@@ -74,7 +71,6 @@ mod game_lists;
 #[rustfmt::skip]
 mod game_panels;
 mod game_controller_menu;
-mod gpu_lost;
 mod rail_drive;
 use omsi_scene::driver;
 use omsi_scene::export;
@@ -105,7 +101,6 @@ use omsi_scene::{rain, window_wipers};
 use omsi_weather::condensation;
 #[rustfmt::skip]
 mod scene;
-mod loading_scene;
 #[rustfmt::skip]
 mod season_phase;
 mod schedule;
@@ -389,7 +384,7 @@ pub fn run() -> Result<()> {
         default_hook(info);
     }));
     log::info!(
-        "RotaSim {VERSION}, build {BUILD}{}",
+        "openOMSI {VERSION}, build {BUILD}{}",
         if std::env::var_os("MallocLargeCache").is_some() {
             " (large allocations returned at once)"
         } else {
@@ -541,7 +536,7 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
             if args.list_maps {
                 eprintln!("{text}");
             } else {
-                fatal_dialog(&omsi_ui::tr("RotaSim cannot start"), &text);
+                fatal_dialog(&omsi_ui::tr("openOMSI cannot start"), &text);
             }
             if cfg!(any(target_os = "android", target_os = "ios")) {
                 // (a phone's app is not ended from inside: back to the launcher)
@@ -861,7 +856,6 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             place_list: Default::default(),
             hud: None,
             navigator: None,
-            plugin_destination: None,
             menu: None,
             hover_key: None,
             hover: None,
@@ -915,7 +909,6 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         world: None,
         cam: ViewState {
             starting: None,
-            loading_scene: Default::default(),
             speed: 30.0,
             f1_reset: None,
             view_yaw: 0.0,
@@ -1016,7 +1009,6 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             plugin_voices: Vec::new(),
             plugin_seen: Default::default(),
             plugin_command: false,
-            economy: Default::default(),
             plugin_panels: Default::default(),
             discord: None,
             discord_t: 0.0, discord_max: Default::default(),

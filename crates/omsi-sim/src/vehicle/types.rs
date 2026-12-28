@@ -544,16 +544,6 @@ impl VehicleType {
                 }
             }
         }
-        // RotaSim: the bus's own lift (`people::lift_mesh`)
-        if keep_meshes {
-            crate::people::lift_mesh::prepare(
-                &model,
-                &mut meshes,
-                |m: &VehicleMesh| m.def_index,
-                |m: &mut VehicleMesh| &mut m.data,
-                |m: &VehicleMesh| m.materials.iter().map(|t| t.texture.clone()).collect(),
-            );
-        }
         // `[light_emitter_interior]`: lamps made from the light-mapped meshes' textures
         if model
             .meshes

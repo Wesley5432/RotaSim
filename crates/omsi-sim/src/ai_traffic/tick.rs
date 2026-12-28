@@ -230,12 +230,6 @@ impl TrafficSim {
         self.set_visibility();
         let t_par = std::time::Instant::now();
         self.step_bodies(dt, &mut frames);
-        // a loose car sliding off its route is held out of the scenery beside the
-        // road, and bodies the planner let into each other near the player are
-        // eased apart, before the pose is drawn or sampled (`loose_scenery`,
-        // `separation`)
-        self.clamp_loose_scenery();
-        self.separate_ai(dt, player);
         self.tick_split = [
             (t_plan - t_start).as_secs_f64(),
             (t_par - t_plan).as_secs_f64(),

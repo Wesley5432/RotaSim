@@ -507,7 +507,7 @@ mod tests {
     #[test]
     fn selecting_custom_controls_releases_the_arrow_driving_preset() {
         use winit::keyboard::KeyCode;
-        let args = crate::cli::Args::parse_from(["rotasim", "--drive-keys", "arrows"]);
+        let args = crate::cli::Args::parse_from(["openomsi", "--drive-keys", "arrows"]);
         let settings = crate::settings::Settings {
             drive_keys: "arrows".into(),
             ..Default::default()
@@ -566,7 +566,7 @@ mod tests {
     #[test]
     fn reloading_other_settings_keeps_the_command_line_driving_layout() {
         use winit::keyboard::KeyCode;
-        let args = crate::cli::Args::parse_from(["rotasim", "--drive-keys", "arrows"]);
+        let args = crate::cli::Args::parse_from(["openomsi", "--drive-keys", "arrows"]);
         let mut app = crate::assemble_app(args, crate::settings::Settings::default());
         app.input.keys.insert(KeyCode::ArrowRight);
 
@@ -577,7 +577,7 @@ mod tests {
 
     #[test]
     fn live_interface_theme_updates_the_navigator_map() {
-        let args = crate::cli::Args::parse_from(["rotasim"]);
+        let args = crate::cli::Args::parse_from(["openomsi"]);
         let mut app = crate::assemble_app(args, crate::settings::Settings::default());
         app.menus.navigator = Some(omsi_navigator::Navigator::new(true, 0.85, "bottom-left"));
 
@@ -659,7 +659,7 @@ pub(super) fn select_row(
 
 /// The quality presets (`graphics_presets`, as the launcher's): Low to Ultra, each with its
 /// graphics mode.
-pub(super) fn presets(_file: &serde_json::Value) -> [(&'static str, serde_json::Value); 7] {
+pub(super) fn presets(_file: &serde_json::Value) -> [(&'static str, serde_json::Value); 6] {
     omsi_launcher_lib::graphics_presets()
 }
 
@@ -797,7 +797,10 @@ fn settings_in_mode(
     }
     let text = omsi_launcher_lib::settings_to_text(&file, None);
     let mut s = text_in_mode(&text, mode);
-    if let Some(n) = crate::gpu_lost::safe_level() {
+    if let Some(n) = omsi_cfg::flags::OMSI_SAFE_GPU
+        .parse::<u32>()
+        .filter(|n| *n > 0)
+    {
         s.apply_safe_gpu(n);
     }
     s
@@ -815,49 +818,7 @@ pub(super) fn text_in_mode(text: &str, mode: &str) -> crate::settings::Settings 
     ))
 }
 
-/// The draw distances, tied together and applied while the game runs: the tile
-/// load radius (`view_distance`, the command line's word first as at the start,
-/// else the settings file's - which a graphics batch only writes on confirmation,
-/// so the radius moves then, not on the pick) goes to the streamer, and the
-/// object distance (`max_obj_dist`, auto or explicit) is capped by that radius,
-/// since objects only exist in loaded tiles (see `tiles::object_distance`).
-/// Without a streamer (the whole map loaded) the object distance is left as the
-/// settings and the graphics rebuild have it. Called from `sync_live`, so every
-/// settings reload - menu, graphics batch, profile, optimiser - re-applies it,
-/// and cancelling a batch restores the old distances with the old settings.
-pub(crate) fn sync_draw_distances(app: &mut App) {
-    let radius = crate::tiles::tile_radius(
-        app.args
-            .view_distance
-            .or_else(crate::settings::view_distance),
-    );
-    let streaming = app.gfx.streamer.is_some();
-    if let Some(streamer) = app.gfx.streamer.as_mut() {
-        streamer.set_radius(radius);
-    }
-    if let Some(r) = app.renderer.as_mut() {
-        if streaming {
-            r.options.max_obj_dist = crate::tiles::object_distance(
-                (app.settings.max_obj_dist >= 0.0).then_some(app.settings.max_obj_dist as f64),
-                radius,
-            ) as f32;
-            if app.settings.max_obj_dist > r.options.max_obj_dist {
-                omsi_render::downgrade_notice(
-                    "object_distance",
-                    format!(
-                        "Distância dos objetos limitada a {:.0} m pelos tiles carregados (aumente a distância de visão para ir além).",
-                        r.options.max_obj_dist
-                    ),
-                );
-            }
-        }
-        // (and the small-object culling, read every frame like the distance)
-        r.options.min_obj_size = app.settings.min_obj_size;
-    }
-}
-
 pub(super) fn sync_live(app: &mut App) {
-    sync_draw_distances(app);
     // (the upscaler and its sharpening at once, FSR 1 built when first asked for; and the
     // render scale with them, FSR's quality being one. Only when one of them changed and FSR
     // was or is asked for: without it the render scale stays for the next start, as its row
@@ -882,8 +843,6 @@ pub(super) fn sync_live(app: &mut App) {
     let live = app.settings.render_options();
     if let Some(r) = app.renderer.as_mut() {
         r.options.street_light = live.street_light;
-        // (and the ambient occlusion's mode, resolved for this chip)
-        r.set_ao_mode(live.ssao_mode);
         // (so do the lights' shadows, the clouds', the glow and the fog: read every frame)
         r.options.light_shadows = live.light_shadows;
         r.options.cloud_shadows = live.cloud_shadows;
@@ -893,8 +852,6 @@ pub(super) fn sync_live(app: &mut App) {
         r.options.dlss_sharpness = live.dlss_sharpness;
         // (and the traced global illumination, while the ray tracing runs)
         r.options.rt_gi = live.rt_gi;
-        // (and the anti-aliasing pass, FXAA or SMAA - the latter `set_smaa` each frame)
-        r.options.fxaa = live.fxaa;
     }
     let s = &app.settings;
     if let Some(w) = app.world.as_ref() {

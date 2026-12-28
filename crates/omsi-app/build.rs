@@ -14,7 +14,7 @@ fn main() {
             "NvOptimusEnablement",
             "AmdPowerXpressRequestHighPerformance",
         ] {
-            println!("cargo:rustc-link-arg-bin=rotasim=/EXPORT:{sym},DATA");
+            println!("cargo:rustc-link-arg-bin=openomsi=/EXPORT:{sym},DATA");
         }
     }
 }
@@ -36,7 +36,7 @@ fn steam() {
     };
     println!("cargo:rustc-cfg=steam");
     if os == "linux" {
-        println!("cargo:rustc-link-arg-bin=rotasim=-Wl,-rpath,$ORIGIN");
+        println!("cargo:rustc-link-arg-bin=openomsi=-Wl,-rpath,$ORIGIN");
     }
     let src = std::path::Path::new("../../assets/steam_redist").join(lib);
     println!("cargo:rerun-if-changed={}", src.display());
@@ -56,11 +56,11 @@ fn windows_icon() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-    println!("cargo:rerun-if-changed=../../assets/icons/app/rotasim.ico");
+    println!("cargo:rerun-if-changed=../../assets/icons/app/openomsi.ico");
     let mut res = winresource::WindowsResource::new();
-    res.set_icon("../../assets/icons/app/rotasim.ico")
-        .set("ProductName", "RotaSim")
-        .set("FileDescription", "RotaSim")
+    res.set_icon("../../assets/icons/app/openomsi.ico")
+        .set("ProductName", "openOMSI")
+        .set("FileDescription", "openOMSI")
         .set(
             "ProductVersion",
             &std::env::var("OPENOMSI_VERSION").unwrap_or_default(),

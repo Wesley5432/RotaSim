@@ -35,13 +35,6 @@ impl VehicleInstance {
         skin_key(&self.ty, i, &self.mesh_transforms)
     }
 
-    /// RotaSim: every mesh's transform with all variables at 0, the pose the model was built
-    /// in (a wheelchair modelled in the bus stands in its place like that, see
-    /// `people::own_lift`).
-    pub fn rest_pose(&self) -> Vec<Mat4> {
-        rest_transforms(&self.animators, self.state.vars.len())
-    }
-
     /// Skinned mesh `i` as its bones hold it now (see [`skin_vertices`]).
     pub fn skinned(&mut self, i: usize) -> Option<(Vec<Vec3>, Vec<Vec3>)> {
         if self.skin_rest.len() != self.animators.len() {
@@ -164,15 +157,6 @@ impl VehicleInstance {
             self.state.vars[id] = v;
         }
         crate::anim::apply_parents(&self.animators, &mut self.mesh_transforms);
-        // (RotaSim: the bus's own lift, unanimated by its model, moved by RotaSim's)
-        if let Some((defs, shift)) = &self.lift_shift {
-            let by = Mat4::from_translation(*shift);
-            for &i in defs {
-                if let Some(t) = self.mesh_transforms.get_mut(i) {
-                    *t = by * *t;
-                }
-            }
-        }
         self.seat_wheels();
         self.track_wipers(dt);
         if let Some(want) = omsi_cfg::flags::OMSI_DEBUG_ANIM.var() {

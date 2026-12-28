@@ -38,7 +38,7 @@ fn metar_solar_sync_is_visible_in_graphics_settings_and_independent_of_weather_s
 #[test]
 fn mouse_hold_is_an_editable_option() {
     let mut app = crate::assemble_app(
-        <crate::cli::Args as Parser>::parse_from(["rotasim"]),
+        <crate::cli::Args as Parser>::parse_from(["openomsi"]),
         Default::default(),
     );
     app.settings.mouse_hold = true;
