@@ -1,6 +1,11 @@
 //! Duties and turning them into command line arguments for the game.
 use super::*;
 
+/// The AI cars around the player when the duty names no amount: enough for the streets
+/// to look lived in (the map's density still scales it in the game). A saved choice,
+/// few or many, is kept as it is.
+pub const DEFAULT_TRAFFIC: u32 = 50;
+
 #[derive(Deserialize, Default, Debug, Clone)]
 pub struct Duty {
     pub map: String,
@@ -37,14 +42,6 @@ pub struct Duty {
     pub schedule: Option<bool>,
     pub autostart: Option<bool>,
     pub comfortable_cabin_on_start: Option<bool>,
-    /// The cabin's, the coolant's (°C) and the air system's (bar) values a new drive starts
-    /// with, each where chosen (#3452).
-    #[serde(default)]
-    pub start_cabin_temp: Option<f32>,
-    #[serde(default)]
-    pub start_coolant_temp: Option<f32>,
-    #[serde(default)]
-    pub start_air_bar: Option<f32>,
     /// Start as a pedestrian beside the bus (which is then left out): a bus is placed or
     /// taken over from the game menu later.
     #[serde(default)]
@@ -115,7 +112,10 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
         // vehicles the player placed, not how busy the streets are (OMSI takes that from its
         // options), and without these a continued session had the timetable buses alone -
         // no cars, nobody at the stops (#136)
-        a.extend(["--traffic".into(), d.traffic.unwrap_or(30).to_string()]);
+        a.extend([
+            "--traffic".into(),
+            d.traffic.unwrap_or(DEFAULT_TRAFFIC).to_string(),
+        ]);
         if d.passengers.unwrap_or(true) {
             a.push("--passengers".into());
         }
@@ -216,7 +216,10 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
     if let Some(w) = d.weather.as_deref().filter(|x| !x.trim().is_empty()) {
         a.extend(["--weather".into(), w.trim().to_string()]);
     }
-    a.extend(["--traffic".into(), d.traffic.unwrap_or(30).to_string()]);
+    a.extend([
+        "--traffic".into(),
+        d.traffic.unwrap_or(DEFAULT_TRAFFIC).to_string(),
+    ]);
     if d.passengers.unwrap_or(true) {
         a.push("--passengers".into());
     }
@@ -246,16 +249,6 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
     }
     if d.comfortable_cabin_on_start.unwrap_or(false) {
         a.push("--comfortable-cabin-on-start".into());
-    }
-    for (flag, value) in [
-        ("--start-cabin-temp", d.start_cabin_temp),
-        ("--start-coolant-temp", d.start_coolant_temp),
-        ("--start-air-bar", d.start_air_bar),
-    ] {
-        if let Some(v) = value.filter(|v| v.is_finite()) {
-            a.push(flag.into());
-            a.push(format!("{v}"));
-        }
     }
     if d.on_foot.unwrap_or(false) {
         a.push("--on-foot".into());

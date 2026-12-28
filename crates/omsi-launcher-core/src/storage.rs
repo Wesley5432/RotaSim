@@ -1,5 +1,5 @@
 //! User-visible cache budgets. These apply to the *cache* and the joining player's
-//! *sealed LAN store*, not the full ~/.openomsi folder (settings, saves and mods live there).
+//! *sealed LAN store*, not the full ~/.rotasim folder (settings, saves and mods live there).
 //! Cleanup is suspended while any game holds a cache lease, including CLI runs.
 
 use omsi_cfg::cache_budget::{self, Kind};
@@ -26,7 +26,7 @@ fn running() -> bool {
 
 pub fn status() -> Status {
     let base = crate::data_dir();
-    let local = cache_budget::usage(&omsi_cfg::folders::cache_of(&base), Kind::Local);
+    let local = cache_budget::usage(&base.join("cache"), Kind::Local);
     let lan = cache_budget::usage(&base.join("lan-store"), Kind::ClientLan);
     Status {
         local_bytes: local.bytes,
@@ -48,18 +48,18 @@ pub fn cleanup(scope: &str, clear: bool) -> Result<Status, String> {
     }
     if running() {
         return Err(crate::i18n::tr(
-            "Close all running openOMSI games before cleaning the cache.",
+            "Close all running RotaSim games before cleaning the cache.",
         ));
     }
     let base = crate::data_dir();
     let _maintenance = omsi_cfg::cache_activity::maintenance(&base).ok_or_else(|| {
-        crate::i18n::tr("Close all running openOMSI games before cleaning the cache.")
+        crate::i18n::tr("Close all running RotaSim games before cleaning the cache.")
     })?;
     let mut reclaimed_local = 0;
     let mut reclaimed_lan = 0;
     if matches!(scope, "local" | "both") {
         let u = cache_budget::trim(
-            &omsi_cfg::folders::cache_of(&base),
+            &base.join("cache"),
             Kind::Local,
             if clear { 0 } else { cache_budget::LOCAL_LIMIT },
         );

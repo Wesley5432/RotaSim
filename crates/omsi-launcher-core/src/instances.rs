@@ -1,7 +1,7 @@
 //! The games the launcher started. Any number may run at once: each gets its own log
 //! (`game.log`, `game-2.log`, ...), an id (passed to the game in `OMSI_INSTANCE`) and a
-//! registry file `~/.openomsi/instances/<id>.json`, so that every launcher window (and
-//! `--cli instances`) sees them. The game itself writes `~/.openomsi/lan/<id>.json`
+//! registry file `~/.rotasim/instances/<id>.json`, so that every launcher window (and
+//! `--cli instances`) sees them. The game itself writes `~/.rotasim/lan/<id>.json`
 //! while a LAN session runs; its code and players are shown with the instance.
 //!
 //! A process id is reused once its process has ended, so an entry also keeps when its
@@ -387,8 +387,6 @@ pub fn start(game: &Path, args: &[String], d: &crate::Duty, profile: &str) -> Re
     let mut cmd = std::process::Command::new(game);
     cmd.args(args)
         .env("OMSI_INSTANCE", &id)
-        // (#3172: the folders chosen for this installation, also for a game program elsewhere)
-        .envs(omsi_cfg::folders::for_child())
         .stdout(file)
         .stderr(err);
     if let Some((x, y)) = *SCREEN_AT.lock().unwrap_or_else(|e| e.into_inner()) {

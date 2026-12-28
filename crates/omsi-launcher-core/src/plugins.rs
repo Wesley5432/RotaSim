@@ -3,14 +3,14 @@
 //! files, what became of it in the last session (loaded, a syntax error, switched off for its
 //! errors), and the settings it declared with `plugin.settings`.
 //!
-//! The game reads the same files: `~/.openomsi/plugins-off.txt` (one path a line) before it
-//! loads the plugins, and writes `~/.openomsi/plugins-status.json` after (see
+//! The game reads the same files: `~/.rotasim/plugins-off.txt` (one path a line) before it
+//! loads the plugins, and writes `~/.rotasim/plugins-status.json` after (see
 //! `omsi_plugin::status`); a plugin's settings are its data folder's `settings.json`, and
 //! `settings.schema.json` beside it says what they are.
 //!
 //! Full access (`omsi_plugin::native`): a plugin that asks for it is reported with the
 //! fingerprint of its code; the player gives it here for exactly that code, as a line
-//! `<plugin> <fingerprint>` of `~/.openomsi/native-plugins.txt`, and takes it away by removing
+//! `<plugin> <fingerprint>` of `~/.rotasim/native-plugins.txt`, and takes it away by removing
 //! the line. A plugin the game has not checked yet cannot be given it here.
 
 use anyhow::{Result, anyhow};
@@ -85,10 +85,7 @@ fn find_opls(plugins: &Path, dir: &Path, out: &mut Vec<Found>) {
             .map(|n| n.to_string_lossy().to_uppercase())
             .unwrap_or_default()
     });
-    for p in entries
-        .iter()
-        .filter(|p| p.is_dir() && !omsi_cfg::is_plugin_data(p))
-    {
+    for p in entries.iter().filter(|p| p.is_dir()) {
         find_opls(plugins, p, out);
     }
     for p in entries
@@ -188,9 +185,6 @@ pub fn find(dir: &Path) -> Vec<Found> {
         let file = name.to_ascii_lowercase();
         // (no entry is skipped for a leading dot: `lua::find_lua` loads those too)
         if p.is_dir() {
-            if omsi_cfg::is_plugin_data(&p) {
-                continue;
-            }
             let lib = p.join(format!("plugin{}", native_suffix()));
             if child(&p, "main.lua").is_none() && lib.is_file() {
                 out.push(Found {
@@ -384,7 +378,7 @@ pub fn set_enabled_in(data: &Path, dirs: &[PathBuf], name: &str, on: bool) -> Re
         off.iter().map(|n| format!("{n}\n")).collect::<String>()
     );
     std::fs::create_dir_all(data)?;
-    omsi_cfg::write_whole(&data.join(OFF_FILE), text.as_bytes())?;
+    std::fs::write(data.join(OFF_FILE), text)?;
     Ok(())
 }
 
@@ -534,9 +528,9 @@ pub fn save_settings_in(dirs: &[PathBuf], name: &str, values: &Value) -> Result<
         }
     }
     std::fs::create_dir_all(&data)?;
-    omsi_cfg::write_whole(
-        &data.join(SETTINGS_FILE),
-        serde_json::to_string_pretty(&Value::Object(saved))?.as_bytes(),
+    std::fs::write(
+        data.join(SETTINGS_FILE),
+        serde_json::to_string_pretty(&Value::Object(saved))?,
     )?;
     Ok(())
 }

@@ -358,7 +358,7 @@ mod redact_tests {
 
     #[test]
     fn a_report_names_neither_the_account_nor_the_driver() {
-        let log = "[t INFO a] command line: C:\\Users\\Isaac Santana\\openomsi.exe --root D:\\OMSI 2 --driver Drivers/Isaac S.odr\n\
+        let log = "[t INFO a] command line: C:\\Users\\Isaac Santana\\rotasim.exe --root D:\\OMSI 2 --driver Drivers/Isaac S.odr\n\
             [t INFO a] working folder: C:/Users/Isaac Santana/AppData\n\
             [t WARN a] /home/rafa/.openomsi/x.cfg and /Users/ana/Library\n\
             [t ERROR a] panicked at C:\\Users\\other\n\
@@ -369,7 +369,7 @@ mod redact_tests {
         }
         assert!(
             r.contains(
-                "command line: ~\\openomsi.exe --root D:\\OMSI 2 --driver Drivers/<driver>.odr"
+                "command line: ~\\rotasim.exe --root D:\\OMSI 2 --driver Drivers/<driver>.odr"
             ),
             "{r}"
         );
@@ -446,7 +446,7 @@ mod crash_tests {
         let _ = std::fs::create_dir_all(&dir);
         let p = dir.join("game.log");
         let mut log = String::from(
-            "[t INFO openomsi_game::applog] system: windows x86_64 (10.0), 8 threads, 8192 MB memory\n[t INFO openomsi_game::applog] command line: openomsi --map maps/X/global.cfg\n[t INFO omsi_render] graphics adapter: GTX 750 (DiscreteGpu, Dx12, 2048 MB of its own), texture memory taken for it: 716 MB\n",
+            "[t INFO openomsi_game::applog] system: windows x86_64 (10.0), 8 threads, 8192 MB memory\n[t INFO openomsi_game::applog] command line: rotasim --map maps/X/global.cfg\n[t INFO omsi_render] graphics adapter: GTX 750 (DiscreteGpu, Dx12, 2048 MB of its own), texture memory taken for it: 716 MB\n",
         );
         // (more than the end that goes with the report)
         for k in 0..400 {

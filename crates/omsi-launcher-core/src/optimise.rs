@@ -4,11 +4,6 @@ use std::path::{Path, PathBuf};
 
 use crate::{GRAPHICS_PROFILE_KEYS, data_dir, effective_mode, get_settings, save_settings};
 
-pub mod history;
-mod plan;
-
-pub use history::{Insight, Situation};
-
 const AUTO_MOST: u32 = 100;
 const SETTLE_S: f32 = 2.0;
 const REBUILD_SETTLE_S: f32 = 4.0;
@@ -16,8 +11,8 @@ const FIRST_SETTLE_S: f32 = 8.0;
 const MEASURE_S: f32 = 5.0;
 const MIN_FRAMES: usize = 90;
 const MAX_STEPS: u32 = 8;
-pub const GPU_SHARE: f32 = 0.2;
-pub(crate) const WORTH: f32 = 1.05;
+const GPU_SHARE: f32 = 0.2;
+const WORTH: f32 = 1.05;
 const RAISE_FROM: f32 = 1.5;
 const RAISE_KEEPS: f32 = 1.2;
 
@@ -114,30 +109,17 @@ fn distance(s: &Value, key: &str, auto: f64) -> f64 {
     }
 }
 
-/// DLSS, FSR 3 or 4 or MetalFX at work: the MSAA and the render scale are not in use, nothing to gain there.
+/// DLSS, FSR 3, MetalFX or RotaSim TAA at work: the MSAA and the render scale are not in use, nothing to gain there.
 fn upscaler_takes_over(s: &Value) -> bool {
     let word = text(s, "upscaler", "default");
-    matches!(word, "dlss" | "fsr3" | "fsr4" | "metalfx")
+    (word == "dlss" || word == "fsr3" || word == "metalfx" || word == "taa")
         && s.get("temporal_upscalers")
             .and_then(Value::as_array)
-            .is_none_or(|list| list.iter().any(|u| u.as_str() == Some(word)))
-}
-
-/// The saved render scale as a fraction, 0 for automatic; a percentage (75) reads as 0.75, as in the game.
-pub(crate) fn saved_scale(s: &Value) -> f64 {
-    let x = match s.get("render_scale") {
-        Some(Value::String(t)) => t.trim().trim_end_matches('%').parse().unwrap_or(0.0),
-        _ => num(s, "render_scale", 0.0),
-    };
-    match x {
-        x if x > 2.0 => (x / 100.0).clamp(0.5, 2.0),
-        x if x > 0.0 => x.clamp(0.5, 2.0),
-        _ => 0.0,
-    }
+            .is_none_or(|list| list.iter().any(|u| u.as_str() == Some(&*word)))
 }
 
 fn scale(s: &Value) -> f64 {
-    match saved_scale(s) {
+    match num(s, "render_scale", 0.0) {
         x if x > 0.0 => x,
         _ => 1.0,
     }
@@ -168,10 +150,6 @@ pub fn lighter_steps(s: &Value, limit: Limit, m: &Machine) -> Vec<Step> {
             out.push(st);
         }
     };
-    add(
-        render > 1.0 && limit != Limit::Cpu,
-        step("render_scale", json!("1"), Apply::Now),
-    );
     let mirrors_redrawn = mirror > 0 && matches!(refresh, "full" | "every");
     match limit {
         Limit::Gpu => {
@@ -392,40 +370,8 @@ impl Reading {
         }
     }
 
-    /// With V-sync, a screen that keeps its 60 Hz measures as 59.9 as often as 60.
     fn meets(&self, target: f32) -> bool {
-        self.fps.round() >= target && self.low_fps >= 0.8 * target
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Why {
-    Measured { before: f32, after: f32 },
-    Slow { at: Situation, fps: f32 },
-    MsaaFailed(u32),
-    Unstable,
-    Short { fps: f32, target: u32 },
-    Room { fps: f32 },
-    FrameCap,
-}
-
-impl Why {
-    fn to_json(&self) -> Value {
-        match self {
-            Why::Measured { before, after } => {
-                json!({ "kind": "measured", "before": before.round(), "after": after.round() })
-            }
-            Why::Slow { at, fps } => {
-                json!({ "kind": "slow", "situation": at.to_json(), "fps": fps.round() })
-            }
-            Why::MsaaFailed(n) => json!({ "kind": "msaa_failed", "msaa": n }),
-            Why::Unstable => json!({ "kind": "unstable" }),
-            Why::Short { fps, target } => {
-                json!({ "kind": "short", "fps": fps.round(), "target": target })
-            }
-            Why::Room { fps } => json!({ "kind": "room", "fps": fps.round() }),
-            Why::FrameCap => json!({ "kind": "frame_cap" }),
-        }
+        self.fps >= target && self.low_fps >= 0.8 * target
     }
 }
 
@@ -434,7 +380,6 @@ pub struct Change {
     pub key: String,
     pub from: Value,
     pub to: Value,
-    pub why: Why,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -463,7 +408,7 @@ impl Outcome {
             "before_fps": self.before_fps.round(),
             "after_fps": self.after_fps.round(),
             "limit": self.limit.map(Limit::name),
-            "changes": self.changes.iter().map(|c| json!({ "key": c.key, "from": c.from, "to": c.to, "why": c.why.to_json() })).collect::<Vec<_>>(),
+            "changes": self.changes.iter().map(|c| json!({ "key": c.key, "from": c.from, "to": c.to })).collect::<Vec<_>>(),
             "reached": self.reached,
             "restart": self.restart,
             "when": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
@@ -482,13 +427,12 @@ struct Trial {
     step: Step,
     was: Value,
     before: Reading,
-    why: Option<Why>,
 }
 
 pub struct Tuner {
     target: u32,
     machine: Machine,
-    later: Vec<(Step, Option<Why>)>,
+    later: Vec<Step>,
     start: Value,
     settings: Value,
     mode: Mode,
@@ -503,8 +447,6 @@ pub struct Tuner {
     changes: Vec<Change>,
     steps: u32,
     restart: bool,
-    insight: Insight,
-    now: Option<Situation>,
 }
 
 impl Tuner {
@@ -527,19 +469,7 @@ impl Tuner {
             changes: Vec::new(),
             steps: 0,
             restart: false,
-            insight: Insight::default(),
-            now: None,
         }
-    }
-
-    pub fn with_history(mut self, insight: Insight) -> Tuner {
-        self.insight = insight;
-        self
-    }
-
-    /// Where the bus is now: a step for another situation is kept without a measure.
-    pub fn set_situation(&mut self, at: Situation) {
-        self.now = Some(at);
     }
 
     pub fn target(&self) -> u32 {
@@ -610,40 +540,27 @@ impl Tuner {
                 self.settle = Self::settle_for(back.apply);
                 return Action::Apply(vec![back]);
             }
-            let why = trial.why.unwrap_or(match self.mode {
-                Mode::Raise => Why::Room { fps: r.fps },
-                _ => Why::Measured {
-                    before: trial.before.fps,
-                    after: r.fps,
-                },
-            });
             self.changes.push(Change {
                 key: trial.step.key.to_string(),
                 from: trial.was,
                 to: trial.step.to,
-                why,
             });
         }
         self.last = Some(r);
         if self.mode == Mode::Baseline {
-            self.mode = if r.meets(target)
-                && r.fps >= RAISE_FROM * target
-                && !self.insight.unstable
-                && self.insight.slow.is_empty()
-            {
+            self.mode = if r.meets(target) && r.fps >= RAISE_FROM * target {
                 Mode::Raise
             } else {
                 Mode::Lower
             };
         }
-        if self.steps >= MAX_STEPS {
+        if self.mode == Mode::Lower && r.meets(target) || self.steps >= MAX_STEPS {
             return self.finish(Vec::new());
         }
-        self.next(r, self.mode == Mode::Lower && r.meets(target))
+        self.next(r)
     }
 
-    /// `history_only`: on target here, only what the past sessions ask for is still done.
-    fn next(&mut self, r: Reading, history_only: bool) -> Action {
+    fn next(&mut self, r: Reading) -> Action {
         let limit = r.limit();
         let other = if limit == Limit::Gpu {
             Limit::Cpu
@@ -651,52 +568,37 @@ impl Tuner {
             Limit::Gpu
         };
         let candidates = match self.mode {
-            Mode::Raise => self.raisable(heavier_steps(&self.settings, &self.start, &self.machine)),
+            Mode::Raise => heavier_steps(&self.settings, &self.start, &self.machine),
             _ => {
                 let mut c = lighter_steps(&self.settings, limit, &self.machine);
-                if self.insight.limit.is_none_or(|l| l == other) {
-                    c.extend(
-                        lighter_steps(&self.settings, other, &self.machine)
-                            .into_iter()
-                            .filter(|st| st.apply != Apply::NextStart),
-                    );
-                }
-                self.plan(c, limit)
+                c.extend(
+                    lighter_steps(&self.settings, other, &self.machine)
+                        .into_iter()
+                        .filter(|st| st.apply != Apply::NextStart),
+                );
+                c
             }
         };
-        for (st, why) in candidates {
-            if history_only && !self.unmeasured(&why) {
-                continue;
-            }
+        for st in candidates {
             let id = (st.key.to_string(), st.to.to_string());
             if self.tried.contains(&id) {
                 continue;
             }
             self.tried.push(id);
             if st.apply == Apply::NextStart {
-                if !self.later.iter().any(|(l, _)| l.key == st.key) {
-                    self.later.push((st, why));
+                if !self.later.iter().any(|l| l.key == st.key) {
+                    self.later.push(st);
                 }
                 continue;
             }
             let was = self.settings.get(st.key).cloned().unwrap_or(Value::Null);
             self.settings[st.key] = st.to.clone();
-            self.settle = Self::settle_for(st.apply);
-            if let Some(why) = why.as_ref().filter(|_| self.unmeasured(&why)) {
-                self.changes.push(Change {
-                    key: st.key.to_string(),
-                    from: was,
-                    to: st.to.clone(),
-                    why: why.clone(),
-                });
-                return Action::Apply(vec![st]);
-            }
             self.steps += 1;
+            self.settle = Self::settle_for(st.apply);
             self.trial = Some(Trial {
                 step: st.clone(),
                 was,
                 before: r,
-                why,
             });
             return Action::Apply(vec![st]);
         }
@@ -708,9 +610,8 @@ impl Tuner {
             .last
             .or(self.first)
             .is_some_and(|r| r.meets(self.target as f32));
-        let fps = self.last.or(self.first).map_or(0.0, |r| r.fps);
         if !reached && self.mode != Mode::Raise {
-            for (st, why) in std::mem::take(&mut self.later) {
+            for st in std::mem::take(&mut self.later) {
                 let was = self.settings.get(st.key).cloned().unwrap_or(Value::Null);
                 if was == st.to {
                     continue;
@@ -720,10 +621,6 @@ impl Tuner {
                     key: st.key.to_string(),
                     from: was,
                     to: st.to.clone(),
-                    why: why.unwrap_or(Why::Short {
-                        fps,
-                        target: self.target,
-                    }),
                 });
                 self.restart = true;
                 apply.push(st);
@@ -736,7 +633,6 @@ impl Tuner {
                 key: "max_fps".into(),
                 from: was,
                 to: json!(0),
-                why: Why::FrameCap,
             });
             apply.push(step("max_fps", json!(0), Apply::Now));
         }
@@ -838,19 +734,6 @@ fn restore_into_from(dir: &Path, settings: &mut Value) -> bool {
         }
     }
     true
-}
-
-/// The settings with the values the optimiser replaced; one changed by hand since stays.
-pub(crate) fn without_its_changes(dir: &Path, settings: &Value) -> Value {
-    let mut own = settings.clone();
-    if let (Some(before), Some(last)) = (backup_in(dir), read(dir, RESULT)) {
-        for (k, was) in before.as_object().into_iter().flatten() {
-            if own[k] == last["settings"][k] {
-                own[k] = was.clone();
-            }
-        }
-    }
-    own
 }
 
 fn forget_in(dir: &Path) {
@@ -969,29 +852,7 @@ pub fn chosen_target() -> u32 {
 }
 
 pub fn status() -> Value {
-    let last = last_result();
-    let optimised_at = last
-        .as_ref()
-        .and_then(|l| l.get("when"))
-        .and_then(Value::as_u64)
-        .unwrap_or(0);
-    let suggest = armed()
-        .is_none()
-        .then(|| history::suggestion(&history(), optimised_at))
-        .flatten();
-    json!({ "armed": armed(), "backup": backup().is_some(), "last": last, "suggest": suggest })
-}
-
-pub fn history() -> Vec<history::Session> {
-    history::load_in(&data_dir())
-}
-
-pub fn record(session: &history::Session) -> Result<()> {
-    history::save_in(&data_dir(), session)
-}
-
-pub fn graphics_snapshot(settings: &Value) -> Value {
-    Value::Object(graphics_of(settings))
+    json!({ "armed": armed(), "backup": backup().is_some(), "last": last_result() })
 }
 
 pub fn target_for(asked: u32, refresh_hz: Option<u32>) -> u32 {

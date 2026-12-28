@@ -10,7 +10,7 @@ name = "omsi_launcher_lib"
 path = "src/lib.rs"
 
 [[bin]]
-name = "openomsi-launcher"
+name = "rotasim-launcher"
 path = "src/main.rs"
 
 [build-dependencies]
@@ -23,7 +23,7 @@ anyhow.workspace = true
 sha2.workspace = true
 rayon.workspace = true
 zip.workspace = true
-sevenz-rust2 = { version = "0.25", default-features = false, features = ["util", "deflate"] }
+sevenz-rust2 = { version = "0.27", default-features = false, features = ["util", "deflate"] }
 unrar-rs = { version = "0.16", default-features = false, features = ["crypto-rust"] }
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-map = { path = "../omsi-map" }
@@ -45,4 +45,3 @@ rfd.workspace = true
 
 [dev-dependencies]
 serde-saphyr = "2.2"
-omsi-script = { path = "../omsi-script" }
