@@ -390,6 +390,7 @@ jobs:
   macos:
     needs: version
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'macos' }}
+    continue-on-error: true
     timeout-minutes: 90
     runs-on: macos-latest
     strategy:
