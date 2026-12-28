@@ -17,10 +17,6 @@ pub(super) fn usable(asked: Option<Temporal>, info: &wgpu::AdapterInfo) -> Optio
             cfg!(target_os = "macos") && info.backend == wgpu::Backend::Metal,
             "Metal on a Mac is needed",
         ),
-        TemporalUpscaler::Taa => (
-            info.backend != wgpu::Backend::Gl,
-            "Vulkan, DirectX 12 or Metal is needed",
-        ),
     };
     if can {
         return Some(t);

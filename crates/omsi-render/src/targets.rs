@@ -63,9 +63,18 @@ pub(crate) struct Probe {
     pub(crate) clouds: crate::cloud_pass::CloudPass,
 }
 
+/// SSAO sampling parameters, independent of the full-size depth and fog targets.
+pub(crate) fn ao_sampling(cheap: bool) -> (u32, u32) {
+    if cheap { (4, 8) } else { (2, 12) }
+}
+
 /// The textures of the ambient-occlusion pass for one target size.
 pub(crate) struct AoTargets {
     pub(crate) size: (u32, u32),
+    pub(crate) divisor: u32,
+    /// 1, or `divisor` where only the occlusion has read the depth so far.
+    pub(crate) depth_div: u32,
+    pub(crate) samples: u32,
     pub(crate) depth_view: wgpu::TextureView,
     /// (the texture itself, to read the depth back for the photo mode)
     pub(crate) depth_tex: wgpu::Texture,
@@ -75,14 +84,16 @@ pub(crate) struct AoTargets {
     pub(crate) hist_view: wgpu::TextureView,
     /// Whether `hist_view` is a picture (not the single texel of the other pipelines).
     pub(crate) bounce: bool,
-    /// The divisor of the picture's size the AO textures are made at (2 full, 4 cheap).
-    pub(crate) divisor: u32,
     pub(crate) ssao_bg: wgpu::BindGroup,
     pub(crate) blur_bg: wgpu::BindGroup,
     /// The lamps' light in the fog (`fog_lamps.wgsl`): worked out at half size into
     /// `fog_view`, then added onto the picture (bind groups of the two passes).
-    pub(crate) fog_view: wgpu::TextureView,
-    pub(crate) fog_bg: Option<[wgpu::BindGroup; 2]>,
+    pub(crate) fog: Option<FogTargets>,
+}
+
+pub(crate) struct FogTargets {
+    pub(crate) view: wgpu::TextureView,
+    pub(crate) groups: [wgpu::BindGroup; 2],
 }
 
 impl Renderer {
@@ -110,10 +121,8 @@ impl Renderer {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_SRC,
-            // (read as stored where a pass wants the sRGB values themselves: FSR 1
-            // with `shaders::fsr1_raw_input`, and the plain graphics' SMAA, whose
-            // luma edges are the encoding's; OpenGL cannot reinterpret the view)
-            view_formats: if self.format.is_srgb() && !gl_backend() {
+            // (FSR 1 may read it as stored, `shaders::fsr1_raw_input`)
+            view_formats: if crate::shaders::fsr1_raw_input(self.format) {
                 &raw_formats
             } else {
                 &[]
@@ -127,68 +136,14 @@ impl Renderer {
         (view, bg)
     }
 
-    /// The plain graphics' anti-aliased picture of this size (made on first use,
-    /// made again on a resize), with the bind group the upscale reads it by.
-    pub(crate) fn classic_aa_target(
-        &mut self,
-        w: u32,
-        h: u32,
-    ) -> (wgpu::TextureView, wgpu::BindGroup) {
-        if self
-            .targets
-            .classic_aa
-            .as_ref()
-            .is_none_or(|t| t.size != (w, h))
-        {
-            let view = self
-                .device
-                .tracked_texture(&wgpu::TextureDescriptor {
-                    label: Some("classic anti-aliased picture"),
-                    size: wgpu::Extent3d {
-                        width: w,
-                        height: h,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: self.format,
-                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                        | wgpu::TextureUsages::TEXTURE_BINDING,
-                    view_formats: &[],
-                })
-                .create_view(&Default::default());
-            let bind_group = self.picture_group(&view);
-            self.targets.classic_aa = Some(ClassicAaTarget {
-                size: (w, h),
-                view,
-                bind_group,
-            });
-        }
-        let t = self.targets.classic_aa.as_ref().unwrap();
-        (t.view.clone(), t.bind_group.clone())
-    }
-
     pub(crate) fn picture_group(&self, view: &wgpu::TextureView) -> wgpu::BindGroup {
-        self.picture_group_with(&self.scale.upscale_buf, view)
-    }
-
-    /// A picture's bind group carrying another upscale uniform than the presenting
-    /// pass's own: the plain graphics' FXAA into its intermediate picture runs in
-    /// the same encoder as the upscale that follows it, and one buffer cannot
-    /// hold both passes' parameters.
-    pub(crate) fn picture_group_with(
-        &self,
-        buf: &wgpu::Buffer,
-        view: &wgpu::TextureView,
-    ) -> wgpu::BindGroup {
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("scene picture"),
             layout: &self.scale.upscale_layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: buf.as_entire_binding(),
+                    resource: self.scale.upscale_buf.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -297,25 +252,31 @@ impl Renderer {
         }
     }
 
-    pub(crate) fn ensure_ao(&mut self, w: u32, h: u32, bounce: bool) -> bool {
-        // the AO's size follows its quality (half the picture, or a quarter when cheap);
-        // with the AO off the depth prepass still wants its depth at the full divisor
-        let divisor = match self.ao_quality() {
-            AoQuality::Cheap => 4,
-            _ => 2,
+    pub(crate) fn ensure_ao(&mut self, w: u32, h: u32, bounce: bool, full_depth: bool) -> bool {
+        let (divisor, samples) = ao_sampling(self.options.cheap_ao());
+        // (without multisampling the main pass tests against this depth: `shares_prepass_depth`)
+        let depth_div = if full_depth || self.options.msaa <= 1 {
+            1
+        } else {
+            divisor
         };
         if self
             .targets
             .ao
             .as_ref()
-            .map(|a| a.size == (w, h) && a.divisor == divisor && (a.bounce || !bounce))
+            .map(|a| {
+                a.size == (w, h)
+                    && a.divisor == divisor
+                    && (a.bounce || !bounce)
+                    && a.depth_div <= depth_div
+            })
             .unwrap_or(false)
         {
             return false;
         }
         let size = wgpu::Extent3d {
-            width: w,
-            height: h,
+            width: w.div_ceil(depth_div),
+            height: h.div_ceil(depth_div),
             depth_or_array_layers: 1,
         };
         let depth = self.device.tracked_texture(&wgpu::TextureDescriptor {
@@ -331,9 +292,8 @@ impl Renderer {
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        // the AO itself at half size (a quarter when cheap): four (sixteen) times fewer
-        // pixels, and the blur hides the rest
-        let half = wgpu::Extent3d {
+        // SSAO and its history use the same resolution.
+        let ao_size = wgpu::Extent3d {
             width: w.div_ceil(divisor),
             height: h.div_ceil(divisor),
             depth_or_array_layers: 1,
@@ -341,7 +301,7 @@ impl Renderer {
         let mk = |label: &str| {
             self.device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
-                size: half,
+                size: ao_size,
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
@@ -416,62 +376,68 @@ impl Renderer {
         // the SSAO pass reads no AO texture, but the layout wants one: bind the blur target
         let ssao_bg = bg("ssao", &blur_view);
         let blur_bg = bg("ssao blur", &ao_view);
-        let fog_view = self
-            .device
-            .tracked_texture(&wgpu::TextureDescriptor {
-                label: Some("fog lamps"),
-                // (one row more: the sun's visibility, see fog_lamps.wgsl; always half
-                // size, whatever the AO's quality: its shader reads the depth at px * 2)
-                size: wgpu::Extent3d {
-                    width: w.div_ceil(2),
-                    height: h.div_ceil(2) + 1,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba16Float,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-            .create_view(&Default::default());
-        let fog_bg = self.lights.fog_lamps_pipeline.is_some().then(|| {
-            // (the half-size pass reads no result: the layout wants one, the AO's is bound)
-            [&ao_view, &fog_view].map(|read| {
-                self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let fog = self.lights.fog_lamps.as_ref().map(|fog| {
+            let fog_view = self
+                .device
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some("fog lamps"),
-                    layout: &self.lights.fog_lamps_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: self.lights.fog_lamps_buf.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::TextureView(&depth_view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: wgpu::BindingResource::TextureView(read),
-                        },
-                    ],
+                    // (one row more: the sun's visibility, see fog_lamps.wgsl)
+                    size: wgpu::Extent3d {
+                        width: w.div_ceil(2),
+                        height: h.div_ceil(2) + 1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::Rgba16Float,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
                 })
-            })
+                .create_view(&Default::default());
+            let groups = {
+                // (the half-size pass reads no result: the layout wants one, the AO's is bound)
+                [&ao_view, &fog_view].map(|read| {
+                    self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("fog lamps"),
+                        layout: &fog.layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: fog.buf.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: wgpu::BindingResource::TextureView(&depth_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: wgpu::BindingResource::TextureView(read),
+                            },
+                        ],
+                    })
+                })
+            };
+            FogTargets {
+                view: fog_view,
+                groups,
+            }
         });
         self.targets.ao = Some(AoTargets {
             size: (w, h),
+            divisor,
+            depth_div,
+            samples,
             depth_view,
             depth_tex: depth.clone(),
             ao_view,
             blur_view,
             hist_view,
             bounce,
-            divisor,
             ssao_bg,
             blur_bg,
-            fog_view,
-            fog_bg,
+            fog,
         });
         true
     }
@@ -483,6 +449,29 @@ impl Renderer {
     /// asked for every frame they are drawn).
     pub(crate) fn evict_targets(&mut self) {
         self.evict_targets_unused_for(std::time::Duration::from_millis(250));
+    }
+
+    /// Drop idle size-keyed targets under memory pressure without changing render options.
+    pub fn trim_idle_render_targets(&mut self) {
+        self.evict_targets_unused_for(std::time::Duration::from_secs(1));
+    }
+
+    /// Reclaim stale size-keyed allocations before shrinking scene textures under pressure.
+    pub fn trim_targets_for_budget(&mut self, scene: &Scene, limit: u64) {
+        use std::time::Duration;
+        if self.targets.evicted_at.elapsed() < Duration::from_secs(1)
+            || !self
+                .targets
+                .target_use
+                .values()
+                .any(|t| t.elapsed() >= Duration::from_secs(1))
+        {
+            return;
+        }
+        let memory = self.gpu_memory(scene);
+        let cap = memory.cap(limit);
+        let pressure = cap > 0 && memory.total() >= cap.saturating_sub(128 << 20);
+        self.evict_targets_unused_for(Duration::from_secs(if pressure { 1 } else { 5 }));
     }
 
     fn evict_targets_unused_for(&mut self, stale: std::time::Duration) {
@@ -769,11 +758,6 @@ pub(crate) struct Targets {
     /// Enhanced path: the HDR targets per size, the post pipelines and their resources.
     pub(crate) hdr_targets: HashMap<(u32, u32), HdrTargets>,
     pub(crate) scale_targets: HashMap<(u32, u32), (wgpu::TextureView, wgpu::BindGroup)>,
-    /// The plain graphics' anti-aliased picture at its own size, for the frames
-    /// whose presenting pass cannot smooth and scale in one go (a picture smaller
-    /// than the window, or the driving blur over it): the post pass writes it,
-    /// the upscale reads it. One size at a time, as the window's picture is.
-    pub(crate) classic_aa: Option<ClassicAaTarget>,
     pub(crate) triple_targets: Option<((u32, u32), Vec<(wgpu::TextureView, wgpu::BindGroup)>)>,
     /// Full-resolution current scene before rain films, in its original colour format.
     pub(crate) glass_picture: Option<wgpu::TextureView>,
@@ -782,14 +766,6 @@ pub(crate) struct Targets {
     /// When each size of the size-keyed targets (scale, MSAA, HDR) was last asked for.
     pub(crate) target_use: HashMap<(u32, u32), std::time::Instant>,
     pub(crate) evicted_at: std::time::Instant,
-}
-
-/// The plain graphics' anti-aliased picture (see `Targets::classic_aa`): its view
-/// and the bind group the upscale reads it by.
-pub(crate) struct ClassicAaTarget {
-    pub(crate) size: (u32, u32),
-    pub(crate) view: wgpu::TextureView,
-    pub(crate) bind_group: wgpu::BindGroup,
 }
 
 /// Full-sized EASU output kept between frames, recreated when the window size changes.
@@ -809,6 +785,8 @@ pub(crate) struct Upscale {
     /// Render scale: the pipeline that scales the 3D picture up to the window, its
     /// parameters, and the smaller targets per size (with their bind groups).
     pub(crate) upscale_pipeline: wgpu::RenderPipeline,
+    /// ... round the inside of the bus, drawn before it (`Renderer::sharp_dashboard`).
+    pub(crate) under_cab_pipeline: wgpu::RenderPipeline,
     pub(crate) fsr: Option<crate::pipelines::upscale::Fsr1>,
     /// FSR 1's full-sized intermediate pictures by size (the window's, a VR eye's, a
     /// triple-screen panel's: a few, kept, not made anew each frame).
@@ -828,10 +806,23 @@ pub(crate) struct Upscale {
     pub(crate) panel_pipeline: wgpu::RenderPipeline,
     pub(crate) upscale_layout: wgpu::BindGroupLayout,
     pub(crate) upscale_buf: wgpu::Buffer,
-    /// The plain graphics' FXAA pass's own parameters, where it smooths into the
-    /// intermediate picture before the upscale presents it (`picture_group_with`).
-    pub(crate) upscale_buf_aa: wgpu::Buffer,
     /// The game's frame-rate governor on top of the render scale (1 = none; see
     /// `set_dynamic_scale`).
     pub(crate) dynamic_scale: std::cell::Cell<f32>,
+}
+
+#[cfg(test)]
+mod ao_sampling_tests {
+    use super::ao_sampling;
+
+    #[test]
+    fn cheap_ao_uses_a_quarter_of_each_dimension_and_eight_samples() {
+        assert_eq!(ao_sampling(false), (2, 12));
+        assert_eq!(ao_sampling(true), (4, 8));
+        let (divisor, _) = ao_sampling(true);
+        assert_eq!(
+            (1921u32.div_ceil(divisor), 1081u32.div_ceil(divisor)),
+            (481, 271)
+        );
+    }
 }
