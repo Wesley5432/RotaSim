@@ -190,6 +190,22 @@ impl TileWants {
                 &mut tiles,
             );
         }
+        // Diagnostic (RotaSim): helps investigate "streetlight light passes through objects".
+        // Throttled to ~once every 5 s at 60 fps.
+        static FRAME: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = FRAME.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if n % 300 == 0 {
+            log::info!(
+                "lamp_tiles: {} shadow tiles (level={}, beam_shadows={})",
+                tiles.len(),
+                eye.level,
+                if omsi_cfg::flags::OMSI_NO_BEAM_SHADOWS.is_set() {
+                    "DISABLED"
+                } else {
+                    "enabled"
+                }
+            );
+        }
         tiles
     }
 
