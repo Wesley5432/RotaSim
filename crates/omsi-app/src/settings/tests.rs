@@ -1277,7 +1277,7 @@ fn graphics_brightness_defaults_clamp_and_roundtrip() {
             defaults.nightmap_glow,
             defaults.brightness
         ),
-        (1.0, 1.0, 0.0, 1.0)
+        (1.0, 1.0, 1.0, 1.0)
     );
     let value = Settings::from_text(
         "graphics=enhanced\nroad_glare=0.25\ntraffic_headlights=1.75\nnightmap_glow=2.5\nbrightness=0.6\n",
@@ -1295,7 +1295,7 @@ fn graphics_brightness_defaults_clamp_and_roundtrip() {
         "road_glare=NaN\ntraffic_headlights=inf\nnightmap_glow=NaN\nbrightness=NaN\n",
     );
     assert_eq!((invalid.road_glare, invalid.traffic_headlights), (1.0, 1.0));
-    assert_eq!(invalid.nightmap_glow, 0.0);
+    assert_eq!(invalid.nightmap_glow, 1.0);
     assert_eq!(invalid.brightness, 1.0);
     let mut ui = omsi_launcher_lib::settings_from_text(None);
     ui["road_glare"] = serde_json::json!(0.3);
