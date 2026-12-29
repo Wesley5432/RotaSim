@@ -3885,7 +3885,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // the game is counted on the website's "playing now"
     for (k, d) in [
         ("update_check", json!(true)),
-        ("update_auto", json!(false)),
+        ("update_auto", json!(true)),
         ("update_notify", json!(true)),
         ("update_channel", json!("stable")),
         ("presence", json!(true)),
@@ -5140,7 +5140,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("lamp_shadows", true),
         f("ctrl_deadzone", 0.0).clamp(0.0, 0.3),
         b("update_check", true),
-        b("update_auto", false),
+        b("update_auto", true),
         b("update_notify", true),
         b("presence", true),
         b("hardware_id", true),
