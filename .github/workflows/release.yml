@@ -579,7 +579,7 @@ jobs:
   release:
     # (the platforms not built again are skipped, not failed)
     if: ${{ !failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
-    needs: [version, signing-key, windows, windows-tests, macos, linux, android]
+    needs: [version, signing-key, windows, windows-tests, linux, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
