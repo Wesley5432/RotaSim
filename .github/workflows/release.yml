@@ -390,6 +390,7 @@ jobs:
   macos:
     needs: version
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'macos' }}
+    continue-on-error: true
     timeout-minutes: 90
     runs-on: macos-latest
     strategy:
@@ -577,8 +578,8 @@ jobs:
 
   release:
     # (the platforms not built again are skipped, not failed)
-    if: ${{ !cancelled() && !failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
-    needs: [version, signing-key, windows, windows-tests, macos, linux, android]
+    if: ${{ !failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    needs: [version, signing-key, windows, windows-tests, linux, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write

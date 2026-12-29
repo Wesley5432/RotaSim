@@ -292,14 +292,15 @@ pub(crate) fn scene_shader_forms(gl: bool, amd_vulkan: bool, multisampled_shadin
             "let ag = ao_gi_at(in.clip.xy, in.world, surface_rt);",
             "let ag = vec4<f32>(1.0, 0.0, 0.0, 0.0);",
         )
-        .replace(
-            "rt_at(in.clip.xy, in.world)",
-            "vec4<f32>(1.0, 0.0, -1.0, 0.0)",
-        )
+        // ("no traced sample" through a function, not the constant itself: folded into the
+        // debug view's select, the constant left naga's SPIR-V writer an expression it never
+        // emitted, "Expression is not cached")
+        .replace("rt_at(in.clip.xy, in.world)", "rt_none()")
         .replace(
             "gi_at(in.clip.xy, in.world)",
             "vec4<f32>(0.0, 0.0, 0.0, -1.0)",
-        );
+        )
+        + "\nfn rt_none() -> vec4<f32> {\n    return vec4<f32>(1.0, 0.0, -1.0, 0.0);\n}\n";
     debug_assert!(!out.contains("s_tile, uv)") && !out.contains("s_tile, uv, "));
     debug_assert!(
         !out.contains("ao_at(in.")

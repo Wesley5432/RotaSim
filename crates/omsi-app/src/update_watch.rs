@@ -46,7 +46,7 @@ impl UpdateWatch {
             updater: Updater::default(),
             enabled,
             notify: on("update_notify", true),
-            auto: on("update_auto", false),
+            auto: on("update_auto", true),
             // (a test against OMSI_UPDATE_URL looks at once)
             next_check: Instant::now() + if testing { Duration::from_secs(3) } else { FIRST_CHECK },
             told_found: None,

@@ -52,13 +52,13 @@ fn quality_presets_set_the_mode_and_keep_the_rest() {
             "Photorealistic"
         ]
     );
-    // Medium is what the game starts with, except the AO: a fresh install's
-    // default is `auto` (the chip decides), the preset the player picks says `on`
+    // Medium is what the game starts with, every key of it (the AO included: `auto`,
+    // the chip decides, in both)
     let defaults = settings_from_text(None);
     assert_eq!(defaults["ssao"], "auto");
     let medium = &graphics_presets()[1].1;
-    assert_eq!(medium["ssao"], "on");
-    for (k, x) in medium.as_object().unwrap().iter().filter(|(k, _)| k.as_str() != "ssao") {
+    assert_eq!(medium["ssao"], "auto");
+    for (k, x) in medium.as_object().unwrap() {
         assert_eq!(
             defaults[k.as_str()].to_string().trim_matches('"'),
             x.to_string().trim_matches('"'),
@@ -210,7 +210,7 @@ fn low_then_back_to_vanilla_plus_sets_then_restores_the_shadows() {
     assert_eq!(effective_mode(&back), "vanilla_plus");
     assert_eq!(
         (&back["shadows"], &back["ssao"]),
-        (&json!(true), &json!("on"))
+        (&json!(true), &json!("auto"))
     );
     // the options that cost most are off in the defaults and in every preset below Extra
     let defaults = settings_from_text(None);
@@ -662,7 +662,10 @@ fn applying_a_preset_preserves_manual_choices() {
                 assert_eq!(v[*k], landed[0][*k], "{name}: {k} depends on the way there");
             }
         }
-        assert_eq!(landed[0]["upscaler"], "dlss", "{name}: the player's upscaler stands");
+        assert_eq!(
+            landed[0]["upscaler"], "dlss",
+            "{name}: the player's upscaler stands"
+        );
         assert_eq!(landed[0]["frame_generation"], "dlss2x", "{name}");
     }
     // Photorealistic -> Ultra in particular: the top level's own switches stand
@@ -715,7 +718,11 @@ fn applying_a_preset_preserves_manual_choices() {
 /// becomes `on` once and stays `on`; saving the saved file changes nothing.
 #[test]
 fn ssao_migration_is_idempotent() {
-    for (file, want) in [("ssao=1\n", "on"), ("ssao=0\n", "off"), ("ssao=auto\n", "auto")] {
+    for (file, want) in [
+        ("ssao=1\n", "on"),
+        ("ssao=0\n", "off"),
+        ("ssao=auto\n", "auto"),
+    ] {
         let v = settings_from_text(Some(file));
         assert_eq!(v["ssao"], want, "{file}");
         let saved = settings_to_text(&v, Some(file));
